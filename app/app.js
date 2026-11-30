@@ -1257,9 +1257,30 @@ function statusTag(text) {
   return s;
 }
 
+function hasRaw(r) {
+  return r.raw_tokens != null || r.raw_cards != null || r.raw_in != null || r.raw_out != null;
+}
+
 async function loadRecon() {
   try {
     const d = await api(`/api/recon?shop_id=${encodeURIComponent(S.shopId)}&day=${S.day}&kind=${S.kind}`);
+    // 纯手工店没有卡头，核对接口只给增量（第一次填全是空）：补一份当天填的累计读数
+    if (S.provider === 'manual') {
+      try {
+        const e = await api(`/api/entry?shop_id=${encodeURIComponent(S.shopId)}&day=${S.day}&kind=${S.kind}`);
+        const byId = {};
+        (e.rows || []).forEach((x) => { byId[x.unit_id] = x; });
+        (d.rows || []).forEach((r) => {
+          const x = byId[r.unit_id];
+          if (!x) return;
+          r.raw_in = x.in_r; r.raw_out = x.out_r;
+          r.raw_tokens = x.p_tokens; r.raw_cards = x.p_cards;
+          if (hasRaw(r) && (r.status === '第一次填' || r.status === '今天还没填')) {
+            r.status = '只抄表（无卡头）';
+          }
+        });
+      } catch (err) { /* 没读到就算了 */ }
+    }
     S.recon = d;
     renderRecon();
   } catch (e) {
@@ -1273,12 +1294,17 @@ function renderRecon() {
   if ($('btnExport')) $('btnExport').hidden = isPhone();
   if (!d) return;
   const s = d.summary || {};
+  const manual = S.provider === 'manual';
+  const rawN = manual ? (d.rows || []).filter(hasRaw).length : 0;
   $('reconLede').textContent = d.day + ' · '
-    + (S.kind === 'pachinko' ? '卡头投币 对比 码表投币' : '卡头收币 减 码表收币');
+    + (manual ? '只抄表，不做对比'
+      : (S.kind === 'pachinko' ? '卡头投币 对比 码表投币' : '卡头收币 减 码表收币'));
   $('fDiff').textContent = fmt1(s.diff_ok);
   $('fDiff').dataset.tone = Math.abs(s.diff_ok) >= 1000 ? 'bad' : '';
-  $('fMeta').textContent = `${s.ok} 台可核对 · 含异常合计 ${fmt1(s.diff_all)} · 误差超千 ${s.big} 台`
-    + (s.unfilled ? ` · 未填 ${s.unfilled} 台` : '');
+  $('fMeta').textContent = manual
+    ? `${rawN} 台已填 · 共 ${d.rows.length} 台 · 只抄表，不计算误差`
+    : `${s.ok} 台可核对 · 含异常合计 ${fmt1(s.diff_all)} · 误差超千 ${s.big} 台`
+      + (s.unfilled ? ` · 未填 ${s.unfilled} 台` : '');
 
   // 锁定状态只作为提示显示，锁定/解锁按钮已下线
   const fz = d.frozen;
@@ -1294,7 +1320,7 @@ function renderRecon() {
   const pach = S.kind === 'pachinko';
   // 空壳机台（没卡头也没读数）不进核对表——历史拆分留下的残骸
   d.rows = d.rows.filter((r) => (r.comms || []).length || r.in_r !== null || r.out_r !== null
-    || r.meter !== null);
+    || r.meter !== null || hasRaw(r) || manual);
   // 分组键：多卡头弹珠机按机台（一台机一组），只有 1 个卡头的弹珠机按品牌，推币机按机台
   const baseOf = (r) => baseName(r.name) || r.name;
   const size = {};
@@ -1582,14 +1608,14 @@ function reconColumns(rows, pach, mode = 'page') {
       cols.push({ key: 'up', label: '卡头投币', cls: 'num', text: (r) => num(r.up) });
     }
     if (hasF('p_tokens')) {
-      cols.push({ key: 'tokens', label: '码表投珠', cls: 'num', text: (r) => num(pm(r).tokens) });
+      cols.push({ key: 'tokens', label: '码表投珠', cls: 'num', text: (r) => num(r.raw_tokens != null ? r.raw_tokens : pm(r).tokens) });
     }
     // 中奖出珠：含首出珠的机器 = 总出珠 − 投币×一币几珠；只计中奖的机器 = 总出珠
     if (hasF('p_out')) {
       cols.push({ key: 'win', label: '中奖出珠', cls: 'num', text: (r) => num(pm(r).win) });
     }
     if (hasF('p_cards')) {
-      cols.push({ key: 'cards', label: '码表出卡', cls: 'num', text: (r) => num(pm(r).cards) });
+      cols.push({ key: 'cards', label: '码表出卡', cls: 'num', text: (r) => num(r.raw_cards != null ? r.raw_cards : pm(r).cards) });
     }
     cols.push({
       key: 'diff', label: '收币误差', cls: 'num lead', text: (r) => num(r.diff),
