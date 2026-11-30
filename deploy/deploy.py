@@ -37,6 +37,9 @@ TARGETS = {
         "seed_from_prod": False,
         "cert_watch": True,
         "bd_refresh": True,
+        # 正式也走任务平台登录：/cwsj/meter/ -> /cwsj/
+        "sso": "1",
+        "login_path": "../",
     },
     "stg": {
         "dir": "/opt/meter-stg",
@@ -46,6 +49,9 @@ TARGETS = {
         "seed_from_prod": True,
         "cert_watch": False,
         "bd_refresh": False,
+        # 单点登录先在 stg 试：没登录直接跳任务平台登录页，登录完回原页
+        "sso": "1",
+        "login_path": "../cwsj-stg/",
     },
 }
 
@@ -79,6 +85,8 @@ Environment=PORT={port}
 Environment=METER_HOST=127.0.0.1
 Environment=CWSJ_BASE=http://127.0.0.1:8789
 Environment=METER_PUBLIC_BASE={public}
+Environment=METER_SSO={sso}
+Environment=METER_LOGIN_PATH={login_path}
 ExecStart=/usr/bin/python3 {dir}/server.py
 Restart=always
 RestartSec=3
@@ -143,7 +151,8 @@ def main():
 
     # 4) systemd 单元
     unit = UNIT.format(label="正式" if name == "prod" else "测试",
-                       dir=remote, port=t["port"], public=t["public"])
+                       dir=remote, port=t["port"], public=t["public"],
+                       sso=t.get("sso", "0"), login_path=t.get("login_path", ""))
     sftp = c.open_sftp()
     with sftp.open("/etc/systemd/system/%s.service" % t["service"], "w") as f:
         f.write(unit)

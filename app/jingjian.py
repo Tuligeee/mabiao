@@ -146,9 +146,8 @@ def token(base: str = DEFAULT_BASE, shop_id: str = "", chain_id: str = "") -> st
     if tok and fresh:
         return tok
     if not tok:
-        if chain_id:
-            return login_shop(shop_id, chain_id, base)
-        raise JingjianError("鲸舰 token 未初始化（需要贴一次 HAR 里的 token）")
+        # 没有 token 就直接账密重登（chain_id 可以为空）
+        return login_shop(str(shop_id or ""), str(chain_id or ""), base)
     r = None
     for path in ("/basic/account/refresh/token", "/basic/login/refresh/token"):
         try:

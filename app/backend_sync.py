@@ -79,26 +79,21 @@ def shiruan_machines(d: dict, days: int = 7) -> list:
 # 只收「大类/小类里带推币」和「弹珠机」；推球机、卡片机、配套机台、抽卡机一律不收。
 # 注意：不看机台名——「黄金赛车」的小类就是推币机，按名字过滤会误杀。
 def jj_kind_of(name: str, kind_name: str, group_name: str):
-    """按鲸舰分类判机型：pusher / pachinko / None（不进码表）。
+    """鲸舰判机型（2026-11-29 用户口径）。
 
-    2026-11-27：以「机台分组」为准 —— 鲸舰的机种名称列一律写礼品机，
-    但分组里明确有「弹珠机类-潮弹社-刷卡出珠」「卡片类-推币机」这类真机型。
+    推币机只看「机台分组」——分组没绑就不收，让门店去鲸舰后台绑分组；
+    弹珠机看分组（含弹珠/出珠）或机台名（含「弹珠机」）。
     """
     g = (group_name or "").strip()
-    k = (kind_name or "").strip()
-    nm = (name or "").strip()      # 机台名 + bdszhMachineName，里面常带「弹珠机/推币机」
-    first = g or nm or k           # 分组 > 机台名 > 机种名
-    if "推球" in g or "推球" in k:
+    nm = (name or "").strip()      # 机台名 + 宝点机型名
+    if "推球" in g:
         return None
-    if "弹珠" in first or "出珠" in first:
-        return "pachinko"
-    if "推币" in first:
+    if "推币" in g:
         return "pusher"
-    # 分组和机台名都没写机型时，再看机种名兜底
-    if "弹珠" in k:
+    if "弹珠" in g or "出珠" in g:
         return "pachinko"
-    if "推币" in k:
-        return "pusher"
+    if "弹珠机" in nm:
+        return "pachinko"
     return None
 
 
@@ -121,7 +116,8 @@ def jingjian_machines(d: dict, days: int = 7) -> list:
                                       None, tok)
             except jingjian.JingjianError as e:
                 # 门店 token 失效：按知识库口径账密重登换一份新的，再试一次
-                if "401" not in str(e):
+                msg = str(e)
+                if "401" not in msg and "续期" not in msg and "token" not in msg:
                     raise
                 tok = jingjian.login_shop(shop_no, (d.get("jj_chain_id") or "").strip(), base)
                 j = jingjian._request(base, "GET", "%s?page=%d&limit=100" % (path, page),

@@ -220,7 +220,8 @@ const UI = (() => {
   }
 
   /* ---------------------------------------------------------- 确认框 */
-  function confirm({ title, body, okText = '确定', cancelText = '取消', danger = false }) {
+  function confirm({ title, body, warn = null, okText = '确定', cancelText = '取消',
+                    danger = false, extraCheckbox = null }) {
     return new Promise((resolve) => {
       const scrim = el('div', 'scrim');
       const dlg = el('div', 'dlg');
@@ -231,7 +232,17 @@ const UI = (() => {
       const t = el('h2', 'dlg__t', title);
       t.id = 'dlgT';
       dlg.appendChild(t);
+      if (warn) dlg.appendChild(el('p', 'dlg__warn', warn));
       if (body) dlg.appendChild(el('p', 'dlg__d', body));
+      let cb = null;
+      if (extraCheckbox) {
+        const lb = el('label', 'dlg__cb');
+        cb = document.createElement('input');
+        cb.type = 'checkbox';
+        lb.appendChild(cb);
+        lb.appendChild(el('span', null, extraCheckbox));
+        dlg.appendChild(lb);
+      }
 
       const acts = el('div', 'dlg__acts');
       const cancel = el('button', 'btn', cancelText);
@@ -253,14 +264,15 @@ const UI = (() => {
       function onKey(e) {
         if (e.key === 'Escape') done(false);
         if (e.key === 'Tab') {
-          const f = [cancel, ok];
+          const f = cb ? [cb, cancel, ok] : [cancel, ok];
           const i = f.indexOf(document.activeElement);
           e.preventDefault();
           f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
         }
       }
       cancel.addEventListener('click', () => done(false));
-      ok.addEventListener('click', () => done(true));
+      ok.addEventListener('click',
+        () => done(cb ? { ok: true, checked: !!cb.checked } : true));
       scrim.addEventListener('click', (e) => { if (e.target === scrim) done(false); });
       document.addEventListener('keydown', onKey);
     });

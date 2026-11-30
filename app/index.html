@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>码表核对</title>
 <link rel="stylesheet" href="theme.css?v=120">
-<link rel="stylesheet" href="app.css?v=131">
+<link rel="stylesheet" href="app.css?v=136">
 </head>
 <body>
 <a class="skip" href="#main">跳到主内容</a>
@@ -25,6 +25,11 @@
 </div>
 
 <div class="gate" id="gate" hidden>
+  <div class="gate__card" id="gateBlock" hidden>
+    <h1 class="gate__t">码表核对</h1>
+    <p class="gate__d" id="gateBlockMsg"></p>
+    <a class="btn btn--primary gate__btn" id="gateBlockLink" href="#">重新登录</a>
+  </div>
   <form class="gate__card" id="loginForm">
     <h1 class="gate__t">码表核对</h1>
     <p class="gate__d">用任务管理平台的账号登录</p>
@@ -262,7 +267,7 @@
 
 <script src="vendor/jsQR.js"></script>
   <script src="ui.js?v=120"></script>
-<script src="app.js?v=131"></script>
+<script src="app.js?v=137"></script>
 </body>
 </html>
 

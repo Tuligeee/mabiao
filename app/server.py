@@ -58,6 +58,10 @@ HIDDEN_SHOPS = ("\u60a6\u52a8\u4e91\u5c55\u5385\u5e97", "\u7535\u73a9\u4e91\u4f5
 
 # 任务管理平台（cwsj）：账号体系共用它的，不另建一套
 CWSJ_BASE = os.environ.get("CWSJ_BASE", "http://47.114.33.192/cwsj")
+# 单点登录：开了以后码表不再出自己的登录页，没登录就跳任务平台登录页再回来
+# 路径是同源相对路径（域名 /cwsj/meter-stg/ -> ../cwsj-stg/，IP /meter-stg/ -> /cwsj-stg/）
+SSO = (os.environ.get("METER_SSO") or "").strip() in ("1", "true", "yes")
+LOGIN_PATH = (os.environ.get("METER_LOGIN_PATH") or "").strip()
 ACTOR = threading.local()          # 当前请求的身份
 _ME_CACHE: dict[str, tuple] = {}   # token -> (expire_ts, me)
 
@@ -2066,9 +2070,12 @@ class Handler(BaseHTTPRequestHandler):
         q = parse_qs(u.query)
         p = u.path
         ACTOR.me = self._actor()
-        if p.startswith("/api/") and p != "/api/login" and actor() is None:
+        if p.startswith("/api/") and p not in ("/api/login", "/api/public/config") \
+                and actor() is None:
             return self._send(401, {"error": "未登录"})
         try:
+            if p == "/api/public/config":
+                return self._send(200, {"sso": SSO, "login_path": LOGIN_PATH})
             if p.endswith("/qr/img"):
                 from urllib.parse import parse_qs as _pqs
                 code = (q.get("c") or [""])[0]
@@ -2129,6 +2136,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, api_photos(q))
             if p == "/api/bd/status":
                 return self._send(200, api_bd_status(q))
+            if p == "/api/manage/delete-hint":
+                return self._send(200, delete_hint())
             if p == "/api/manage/bd-sync/progress":
                 return self._send(200, bd_sync_progress((q.get("job_id") or [""])[0]))
             if p == "/api/manage/bd-sync/preview":
@@ -2292,6 +2301,10 @@ class Handler(BaseHTTPRequestHandler):
                 r = merge_units(b["shop_id"], b.get("ids") or [], b.get("name") or "")
                 ensure_codes()
                 return self._send(200, r)
+            if p == "/api/manage/machine/delete":
+                return self._send(200, delete_machine(b["shop_id"], int(b["machine_id"])))
+            if p == "/api/manage/delete-hint":
+                return self._send(200, delete_hint(b.get("enabled")))
             if p == "/api/manage/unit/retire":
                 return self._send(200, retire_unit(int(b["id"]), b.get("day")))
             if p == "/api/manage/unit/remove":
@@ -2608,7 +2621,8 @@ def bd_device_list(shop_id: str) -> list:
         rows = j.get("listData") or []
         for x in rows:
             team = _bd_team(x.get("projectTeamName"))
-            if team in BD_PACHINKO_TEAMS:
+            # 2026-11-29 用户口径：推币机看子类型；弹珠机子类型或名字含「弹珠机」都收
+            if team in BD_PACHINKO_TEAMS or ("弹珠机" in (x.get("deviceName") or "")):
                 kind = "pachinko"
             elif team in BD_PUSHER_TEAMS:
                 kind = "pusher"
@@ -2772,6 +2786,63 @@ def bd_sync_progress(job_id: str) -> dict:
                     "pos_have": job.get("pos_have") or 0,
                     "devices": job["total"], "days": job.get("days") or 14})
     return out
+
+
+def delete_machine(shop_id: str, machine_id: int) -> dict:
+    """彻底删除一台机台：码表位、卡头、归属、读数、照片、核对备注一起删。
+
+    只有总部能删 —— 门店误删无法挽回，2026-11-30 用户口径。
+    """
+    if (actor() or {}).get("type") == "store":
+        raise AuthError("只有总部能删除机台，请联系总部")
+    shop_id = guard_shop(shop_id)
+    with conn() as c:
+        m = c.execute("SELECT id,name FROM machines WHERE id=? AND shop_id=?",
+                      (machine_id, shop_id)).fetchone()
+        if not m:
+            raise RuntimeError("找不到这台机台")
+        uids = [r["id"] for r in c.execute(
+            "SELECT id FROM units WHERE machine_id=? AND shop_id=?", (machine_id, shop_id))]
+        n_read = n_photo = 0
+        if uids:
+            qm = ",".join("?" * len(uids))
+            n_read = c.execute("SELECT COUNT(*) FROM readings WHERE unit_id IN (%s)" % qm,
+                               uids).fetchone()[0]
+            photos = [dict(r) for r in c.execute(
+                "SELECT id,path FROM photos WHERE unit_id IN (%s)" % qm, uids)]
+            n_photo = len(photos)
+            for ph in photos:
+                try:
+                    f = PHOTO_DIR / ph["path"]
+                    if f.exists():
+                        f.unlink()
+                except Exception:
+                    pass
+            c.execute("DELETE FROM photos WHERE unit_id IN (%s)" % qm, uids)
+            c.execute("DELETE FROM readings WHERE unit_id IN (%s)" % qm, uids)
+            c.execute("DELETE FROM recon_notes WHERE unit_id IN (%s)" % qm, uids)
+            c.execute("DELETE FROM comm_owner WHERE unit_id IN (%s)" % qm, uids)
+            c.execute("DELETE FROM comms WHERE unit_id IN (%s)" % qm, uids)
+            c.execute("DELETE FROM units WHERE machine_id=?", (machine_id,))
+        c.execute("DELETE FROM machines WHERE id=?", (machine_id,))
+        c.execute("INSERT INTO audit(ts,shop_id,day,unit_id,field,old_v,new_v,note) "
+                  "VALUES(?,?,?,?,?,?,?,?)",
+                  (now(), shop_id, date.today().isoformat(), None, "machine_delete",
+                   m["name"], None, "删除机台：%s（读数 %d 条、照片 %d 张）"
+                   % (m["name"], n_read, n_photo)))
+    return {"ok": True, "name": m["name"], "units": len(uids),
+            "readings": n_read, "photos": n_photo}
+
+
+def delete_hint(enabled=None) -> dict:
+    """「删除前的提醒」开关：账号级，存在 meta 里。"""
+    with conn() as c:
+        row = c.execute("SELECT v FROM meta WHERE k='delete_hint_off'").fetchone()
+        if enabled is not None:
+            c.execute("INSERT OR REPLACE INTO meta(k,v) VALUES('delete_hint_off',?)",
+                      ("1" if not enabled else "0",))
+            return {"ok": True, "hint": bool(enabled)}
+        return {"ok": True, "hint": not (row and str(row["v"]) == "1")}
 
 
 def bd_sync_apply(shop_id: str, items: list) -> dict:

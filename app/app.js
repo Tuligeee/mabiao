@@ -24,13 +24,16 @@ const signed = (v) => {
 
 const TOKEN_KEY = 'meter_token';
 const CWSJ_KEY = 'cwsj_token_v1';
+// 服务端下发：是否走任务平台单点登录、登录页在本站的相对路径（如 ../cwsj-stg/）
+let CFG = { sso: false, login_path: '' };
+let SSO_BAR = null;
 
 // 和任务平台同域时，直接复用它的登录态，不用二次登录
 // 但主动点过「退出」就不再复用，否则退不掉
 function getToken() {
-  // 点退出时已经把 token 清掉了，这里只认 token 本身
-  return localStorage.getItem(TOKEN_KEY)
-    || localStorage.getItem(CWSJ_KEY)
+  // 任务平台的 token 优先：码表自己的 meter_token 是旧登录页留下的，可能已经过期
+  return localStorage.getItem(CWSJ_KEY)
+    || localStorage.getItem(TOKEN_KEY)
     || '';
 }
 
@@ -53,7 +56,12 @@ async function api(path, body) {
   const r = await fetch(BASE + path.replace(/^\//, ''), opt);
   let data = null;
   try { data = await r.json(); } catch (_) { data = null; }
-  if (!r.ok) throw new Error((data && data.error) || ('HTTP ' + r.status));
+  if (!r.ok) {
+    const err = new Error((data && data.error) || ('HTTP ' + r.status));
+    err.status = r.status;
+    if (r.status === 401 && CFG.sso) showSsoBar();
+    throw err;
+  }
   return data;
 }
 
@@ -2673,23 +2681,34 @@ function renderMachineView(card, g) {
     foot.appendChild(sp);
   }
 
-  const del = el('button', 'btn btn--sm btn--quiet', '停用');
+  const del = el('button', 'btn btn--sm btn--danger-ghost', '删除');
   del.type = 'button';
-  del.setAttribute('aria-label', '停用机台 ' + g.key);
+  del.setAttribute('aria-label', '删除机台 ' + g.key);
   del.addEventListener('click', async () => {
-    const ok = await UI.confirm({
-      title: '停用机台',
-      body: '「' + g.key + '」今天起不再出现在核对页；今天已经填过数的会留最后一天，历史日期都保留。',
-      okText: '停用',
-    });
-    if (!ok) return;
+    const hint = await api('/api/manage/delete-hint').catch(() => ({ hint: true }));
+    if (hint.hint) {
+      const r = await UI.confirm({
+        title: '删除「' + g.key + '」？',
+        warn: '这台机的历史数据会全部消失，删了不能恢复。',
+        body: '读数、照片、核对记录会一起删掉。',
+        okText: '删除',
+        danger: true,
+        extraCheckbox: '以后不再提醒',
+      });
+      if (!r) return;
+      if (r && r.checked) await api('/api/manage/delete-hint', { enabled: false }).catch(() => {});
+    }
     try {
-      for (const u of g.units) await api('/api/manage/unit/retire', { id: u.id });
-      toast('已停用');
+      const res = await api('/api/manage/machine/delete',
+        { shop_id: MSHOP.id,
+          machine_id: (g.units && g.units[0] && g.units[0].machine_id) || g.machine_id });
+      toast('已删除「' + (res.name || g.key) + '」（读数 ' + (res.readings || 0)
+        + ' 条、照片 ' + (res.photos || 0) + ' 张）');
       renderUnits();
     } catch (e) { toast(String(e.message || e), 'bad'); }
   });
-  foot.appendChild(del);
+  if (S.role !== 'store') foot.appendChild(del);   // 门店不能删机台
+
 
   card.appendChild(foot);
 }
@@ -2904,22 +2923,93 @@ function showGate(msg) {
   }
 }
 
+/* 单点登录：没登录就跳任务平台登录页，登录完回到当前这一页（含 ?c= 和 #视图） */
+function ssoNext() {
+  return location.pathname + location.search + location.hash;
+}
+
+function ssoLoginUrl(next) {
+  try {
+    const u = new URL(CFG.login_path || '../', location.href);
+    if (next) u.searchParams.set('next', next);
+    return u.href;
+  } catch (_) {
+    return '';
+  }
+}
+
+function ssoRedirect() {
+  // 刚跳回来又要跳，说明登录了但码表不认这个账号，别死循环
+  const key = 'meter_sso_at';
+  const last = Number(sessionStorage.getItem(key) || 0);
+  if (Date.now() - last < 15000) {
+    showBlocked('登录成功了，但码表没认出你的账号，请联系总部');
+    return;
+  }
+  sessionStorage.setItem(key, String(Date.now()));
+  location.replace(ssoLoginUrl(ssoNext()));
+}
+
+function showSsoBar() {
+  if (SSO_BAR || !CFG.sso || !S.me || document.getElementById('ssoBar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'ssoBar';
+  bar.setAttribute('role', 'alert');
+  bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;display:flex;'
+    + 'gap:14px;align-items:center;justify-content:center;padding:10px 16px;'
+    + 'background:#fef3f2;border-top:1px solid #fecdca;color:#b42318;'
+    + 'font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+  const t = document.createElement('span');
+  t.textContent = '登录已过期，这次保存没有成功';
+  const a = document.createElement('a');
+  a.textContent = '去登录';
+  a.href = ssoLoginUrl(ssoNext());
+  a.style.cssText = 'color:#b42318;font-weight:600;text-decoration:underline';
+  a.addEventListener('click', () => sessionStorage.removeItem('meter_sso_at'));
+  bar.appendChild(t);
+  bar.appendChild(a);
+  document.body.appendChild(bar);
+  SSO_BAR = bar;
+}
+
+/* 不用码表登录页时的提示页（账号没绑定、登录后仍认不出） */
+function showBlocked(msg) {
+  $('gate').hidden = false;
+  document.querySelector('.app').hidden = true;
+  const form = $('loginForm');
+  if (form) form.hidden = true;
+  const box = $('gateBlock');
+  if (box) {
+    box.hidden = false;
+    $('gateBlockMsg').textContent = msg;
+    const a = $('gateBlockLink');
+    if (a) a.href = ssoLoginUrl(location.pathname) || '#';
+  }
+}
+
 async function boot() {
+  try { CFG = await api('/api/public/config'); } catch (_) { /* 老服务没有这个接口 */ }
+  if (CFG.sso && !getToken()) { ssoRedirect(); return; }
   let me = null;
   try {
     me = await api('/api/me');
   } catch (e) {
     localStorage.removeItem(TOKEN_KEY);
+    if (CFG.sso && e.status === 401) { ssoRedirect(); return; }
     showGate('');
     return;
   }
   S.me = me;
   S.role = me.type === 'store' ? 'store' : 'hq';
   $('gate').hidden = true;
+  const box = $('gateBlock');
+  if (box) box.hidden = true;
   document.querySelector('.app').hidden = false;
 
   if (me.type === 'store' && !me.bound) {
-    showGate('任务平台里你的门店是「' + (me.cwsj_name || '?') + '」，还没和码表系统对上，请联系总部');
+    const m = '任务平台里你的门店是「' + (me.cwsj_name || '?')
+      + '」，还没和码表系统对上，请联系总部';
+    if (CFG.sso) showBlocked(m); else showGate(m);
     return;
   }
 
@@ -3286,6 +3376,11 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.removeItem('meter_logout');
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(CWSJ_KEY);
+    sessionStorage.removeItem('meter_sso_at');
+    if (CFG.sso) {
+      location.href = ssoLoginUrl(location.pathname);
+      return;
+    }
     const back = location.href.split('?')[0].split('#')[0];
     location.href = '/cwsj/?next=' + encodeURIComponent(back);
   });
