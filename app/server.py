@@ -627,6 +627,11 @@ CREATE TABLE IF NOT EXISTS card_daily(
   shop_id TEXT, day TEXT, comm_id TEXT, up_native REAL, up_give REAL,
   up_a REAL, up_b REAL, down_qty REAL, fetched_at TEXT,
   PRIMARY KEY(shop_id, day, comm_id));
+-- 取数覆盖：这天真的拉过数没有（0 行也算「拉过，当天没流水」）
+-- 核对时靠它区分「机器没玩」和「这一天没取到」
+CREATE TABLE IF NOT EXISTS card_fetch(
+  shop_id TEXT, day TEXT, ok INTEGER DEFAULT 1, rows INTEGER DEFAULT 0,
+  err TEXT, fetched_at TEXT, PRIMARY KEY(shop_id, day));
 -- 码表照片：店长抄表时拍的凭证，只留 45 天
 CREATE TABLE IF NOT EXISTS photos(
   id TEXT PRIMARY KEY, shop_id TEXT, unit_id INTEGER, day TEXT,
@@ -649,6 +654,11 @@ def init_db():
         c.execute("CREATE TABLE IF NOT EXISTS recon_notes("
                   "shop_id TEXT, day TEXT, unit_id INTEGER, reason TEXT, note TEXT, "
                   "updated_at TEXT, updated_by TEXT, PRIMARY KEY(shop_id,day,unit_id))")
+        # 取数覆盖：老代码已经取过的天数补登记（0 行的日子不登记，下回取一次确认）
+        # 不补的话，升级后第一次提交会把最近 31 天全部重拉一遍
+        for tbl in ("card_daily", "machine_daily"):
+            c.execute("INSERT OR IGNORE INTO card_fetch(shop_id, day, ok, rows, fetched_at) "
+                      "SELECT shop_id, day, 1, COUNT(*), NULL FROM %s GROUP BY shop_id, day" % tbl)
     # 2) 补「机台」这一层：machines 表 + units.machine_id。
     #    必须排在 ensure_codes() 之前——ensure_codes() 要读 machine_id，
     #    顺序反了没迁移过的库（正式库）启动就崩：no such column: u.machine_id（2026-11-26 修）
@@ -689,6 +699,9 @@ def init_db():
         # 总出珠计法快照：1=含首出珠，0=只计中奖；改了品牌开关不改写历史
         if "out_incl_snap" not in rcols:
             c.execute("ALTER TABLE readings ADD COLUMN out_incl_snap INTEGER")
+        # 这次填报算的是哪一段：上次读数的次日；老数据没有这列 → 仍按单日核
+        if "win_from" not in rcols:
+            c.execute("ALTER TABLE readings ADD COLUMN win_from TEXT")
         for col in ("p_tokens", "p_out", "p_cards"):
             if col not in rcols:
                 c.execute("ALTER TABLE readings ADD COLUMN %s REAL" % col)
@@ -1240,6 +1253,7 @@ def fetch_jingjian_day(shop_id: str, day: str) -> dict:
                       "VALUES(?,?,?,?,?,?,?)",
                       (shop_id, day, name, r["coins"], r["count"],
                        json.dumps(r, ensure_ascii=False), ts))
+    card_fetch_set(shop_id, day, 1, len(rows))
     return {"ok": True, "provider": "jingjian", "machines": len(rows)}
 
 
@@ -1307,6 +1321,7 @@ def fetch_shiruan_day(shop_id: str, day: str) -> dict:
                       "VALUES(?,?,?,?,?,?,?)",
                       (shop_id, day, r["machine"], r["coins"], r["count"],
                        json.dumps(r, ensure_ascii=False), ts))
+    card_fetch_set(shop_id, day, 1, len(rows))
     return {"ok": True, "provider": "shiruan", "machines": len(rows)}
 
 
@@ -1365,7 +1380,108 @@ def fetch_day(shop_id: str, day: str) -> dict:
             if row:
                 c.execute("UPDATE comms SET console_no=COALESCE(?,console_no), updated_at=? "
                           "WHERE comm_id=?", (r.get("consoleNo"), ts, cid))
+    card_fetch_set(shop_id, day, 1, len(set(U) | set(D)))
     return {"up_rows": len(U), "down_rows": len(D), "_up": up, "_down": down}
+
+
+def shift_day(day: str, n: int) -> str:
+    return (date.fromisoformat(day) + timedelta(days=n)).isoformat()
+
+
+def card_fetch_set(shop_id: str, day: str, ok: bool, rows: int = 0, err: str = ""):
+    """记一笔「这天取过没有」。ok=0 的日子下次提交会自动重试。"""
+    with conn() as c:
+        c.execute("INSERT INTO card_fetch(shop_id,day,ok,rows,err,fetched_at) "
+                  "VALUES(?,?,?,?,?,?) ON CONFLICT(shop_id,day) DO UPDATE SET "
+                  "ok=excluded.ok, rows=excluded.rows, err=excluded.err, "
+                  "fetched_at=excluded.fetched_at",
+                  (shop_id, day, 1 if ok else 0, int(rows or 0), (err or "")[:200], now()))
+
+
+def prev_days(shop_id: str, day: str) -> dict:
+    """每块码表在 day 之前最后一次有数的日期。
+
+    取「上一条读数」而不是「昨天」——店长隔一周才填，也得对得上。
+    """
+    out = {}
+    with conn() as c:
+        for r in c.execute("SELECT * FROM readings WHERE shop_id=? AND day<? ORDER BY day",
+                           (shop_id, day)):
+            if (r["in_r"] is None and r["out_r"] is None and r["p_tokens"] is None
+                    and r["p_out"] is None and r["p_cards"] is None):
+                continue
+            out[r["unit_id"]] = r["day"]
+    return out
+
+
+def fetch_window(shop_id: str, day: str, max_days: int = 31) -> dict:
+    """把「上次填报的次日 ~ day」之间缺的日子逐天拉齐。
+
+    码表是累计计数器，跨几天就用几天的差值比；宝点只给单日流水，所以必须逐天取。
+    已经取过的日子跳过（card_fetch 记着），失败的日子记 ok=0。
+    顺带自愈：最近 max_days 内每次填报的窗口，缺哪天补哪天——上次取数失败、
+    或者存了数没提交，下次提交时都能补回来。
+    """
+    d = shop_row(shop_id) or {}
+    prov = d.get("provider") or "baodian"
+    if prov == "manual":
+        return {"ok": True, "provider": "manual", "skipped": "纯手工门店，不用取数"}
+    lo = shift_day(day, -max_days)
+    with conn() as c:
+        reads = [dict(r) for r in c.execute(
+            "SELECT * FROM readings WHERE shop_id=? AND day BETWEEN ? AND ? ORDER BY day",
+            (shop_id, lo, day))]
+        covered = {r["day"] for r in c.execute(
+            "SELECT day FROM card_fetch WHERE shop_id=? AND ok=1", (shop_id,))}
+    prevs = prev_days(shop_id, day)
+
+    def _rng(a, b):
+        out, cur = [], date.fromisoformat(a)
+        stop = date.fromisoformat(b)
+        while cur <= stop:
+            out.append(cur.isoformat())
+            cur += timedelta(days=1)
+        return out
+
+    # 每块码表这次填报的窗口（存下来的 win_from）；老数据没这列就不参与
+    need, starts = set(), {}
+    for r in reads:
+        wf = r.get("win_from")
+        if r["day"] == day and not wf:
+            # 直接调接口/老代码存的数：按上次读数补算
+            wf = shift_day(prevs[r["unit_id"]], 1) if prevs.get(r["unit_id"]) else day
+        if wf and wf <= r["day"]:
+            need |= set(_rng(wf, r["day"]))
+            if r["day"] == day:
+                starts[r["unit_id"]] = wf
+    start = min(starts.values()) if starts else day
+    days = _rng(start, day)
+    if len(days) > max_days:
+        raise RuntimeError("这次要补 %d 天（%s ~ %s），超过 %d 天上限；"
+                           "更长的区间请总部用「回填」跑" % (len(days), start, day, max_days))
+    todo = sorted(x for x in need if x not in covered)
+    ups, downs, errs = {}, {}, []
+    for x in todo:
+        try:
+            r = fetch_day(shop_id, x)
+            for row in r.get("_up") or []:
+                cid = str(row.get("commId") or "")
+                if cid:
+                    ups[cid] = row
+            for row in r.get("_down") or []:
+                cid = str(row.get("commId") or "")
+                if cid:
+                    downs[cid] = row
+        except Exception as e:
+            errs.append("%s（%s）" % (x, str(e)[:80]))
+            card_fetch_set(shop_id, x, 0, 0, str(e))
+        time.sleep(0.3)
+    if errs:
+        raise RuntimeError("窗口内有 %d 天没取到：%s" % (len(errs), "；".join(errs[:5])))
+    return {"ok": True, "provider": prov, "from": start, "to": day, "days": len(days),
+            "fetched": len(todo), "skipped": len(need) - len(todo),
+            "repaired": len([x for x in todo if x not in days]),
+            "_up": list(ups.values()), "_down": list(downs.values())}
 
 
 # 抄表在次日早上做：码表读数是当天日终值，第二天来填。
@@ -1469,22 +1585,16 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
                 "diff_ok": round(sum(r["diff"] for r in ok if r["diff"] is not None), 1),
                 "warn": len([r for r in rows if r["status"] in
                              ("读数比昨天小", "第一次填", "今天还没填",
-                              "卡头今天没有数据")]),
+                              "卡头今天没有数据", "卡头窗口内没有数据")
+                             or r["status"].startswith("窗口内有")]),
                 "big": len([r for r in rows if r["diff"] is not None and abs(r["diff"]) >= 1000]),
             },
         }
     units = units_of(shop_id, kind=kind, day=day)
     prov = (shop_row(shop_id) or {}).get("provider") or "baodian"
     with conn() as c:
-        cards = {}
-        for r in c.execute("SELECT * FROM card_daily WHERE shop_id=? AND day=?", (shop_id, day)):
-            cards[r["comm_id"]] = dict(r)
-        mcards = {}
-        for r in c.execute("SELECT * FROM machine_daily WHERE shop_id=? AND day=?", (shop_id, day)):
-            mcards[r["machine_name"]] = dict(r)
-        reads = {}
-        for r in c.execute("SELECT * FROM readings WHERE shop_id=? AND day=?", (shop_id, day)):
-            reads[r["unit_id"]] = dict(r)
+        all_reads = [dict(r) for r in c.execute(
+            "SELECT * FROM readings WHERE shop_id=? ORDER BY day", (shop_id,))]
         notes = {}
         for r in c.execute("SELECT * FROM recon_notes WHERE shop_id=? AND day=?", (shop_id, day)):
             notes[r["unit_id"]] = dict(r)
@@ -1499,6 +1609,61 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
                            "WHERE shop_id=? AND day=? GROUP BY unit_id", (shop_id, day)):
             ph[r["unit_id"]] = {"n": r["n"], "expired": bool(r["ex"])}
         mach = {r["id"]: dict(r) for r in c.execute("SELECT * FROM machines")}
+        all_units = [dict(r) for r in c.execute(
+            "SELECT id, machine_id FROM units WHERE shop_id=?", (shop_id,))]
+        # 哪天真的拉过数（0 行也算拉过），用来区分「机器没玩」和「这天没取到」
+        fetch_ok = {r["day"]: bool(r["ok"]) for r in c.execute(
+            "SELECT day, ok FROM card_fetch WHERE shop_id=?", (shop_id,))}
+
+    # 每块码表：今天这次填之前最后一条读数（不是「昨天」——隔几天才填也对得上）
+    reads, prev_of, read_at = {}, {}, {}
+    for r in all_reads:
+        if not any(r[k] is not None for k in ("in_r", "out_r", "p_tokens", "p_out", "p_cards")):
+            continue
+        read_at[(r["unit_id"], r["day"])] = r
+        if r["day"] < day:
+            prev_of[r["unit_id"]] = r
+        elif r["day"] == day:
+            reads[r["unit_id"]] = r
+
+    # 这次要算的区间：读数里存了 win_from 就用它（日填=当天，周填=上次次日至今天）；
+    # 老数据没这列 → 只算当天，历史结果不变
+    win_of = {}
+    for u in units:
+        rd0 = reads.get(u["id"])
+        wf = (rd0.get("win_from") if rd0 else None) or day
+        win_of[u["id"]] = wf if wf <= day else day
+    min_start = min([win_of[u["id"]] for u in units] or [day])
+
+    with conn() as c:
+        cards = {}
+        for r in c.execute("SELECT * FROM card_daily WHERE shop_id=? AND day BETWEEN ? AND ?",
+                           (shop_id, min_start, day)):
+            cards[(r["comm_id"], r["day"])] = dict(r)
+        mcards = {}
+        for r in c.execute("SELECT * FROM machine_daily WHERE shop_id=? AND day BETWEEN ? AND ?",
+                           (shop_id, min_start, day)):
+            mcards[(r["machine_name"], r["day"])] = dict(r)
+        owners = [dict(r) for r in c.execute(
+            "SELECT comm_id, unit_id, from_day, to_day FROM comm_owner "
+            "WHERE shop_id=? AND from_day<=? AND (to_day IS NULL OR to_day>?)",
+            (shop_id, day, min_start))]
+
+    # 卡头归属按天摊开：一台机的卡头可能中途被换走，不能拿今天的归属乘天数
+    end_next = shift_day(day, 1)
+    own_day = {}
+    for o in owners:
+        fd = max(o["from_day"] or "1970-01-01", min_start)
+        td = o["to_day"] or end_next
+        if td > end_next:
+            td = end_next
+        if fd >= td:
+            continue
+        cur = date.fromisoformat(fd)
+        stop = date.fromisoformat(td)
+        while cur < stop:
+            own_day.setdefault(cur.isoformat(), {}).setdefault(o["unit_id"], set()).add(o["comm_id"])
+            cur += timedelta(days=1)
 
     # 共用一块码表的机台：只留一行，卡头算整台机的（按机台去重，不看 pos）
     seen_shared = set()
@@ -1509,46 +1674,93 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             if mu["id"] in seen_shared:
                 continue
             seen_shared.add(mu["id"])
+            # 共用码表：店长填的是其中一块表，优先拿今天有数的那块，别拿错行
+            if u["id"] not in reads:
+                alt = next((x for x in units
+                            if x.get("machine_id") == mu["id"] and x["id"] in reads), None)
+                if alt is not None:
+                    u = alt
             u = dict(u)
             u["name"] = mu["name"]
-            u["comms"] = [{"comm_id": x} for x in machine_comms(mu["id"], day)]
         shown.append(u)
     units = shown
     today = date.today().isoformat()
     rows = []
     seen_shared = set()
     for u in units:
+        uid = u["id"]
+        mu = mach.get(u.get("machine_id")) or {}
+        rd = reads.get(uid)
+        pv = prev_of.get(uid)
+        # 窗口起点那天有读数就用它当基准：后来在窗口里补填/删数也不会让两边错位
+        if rd:
+            base = read_at.get((uid, shift_day(win_of[uid], -1)))
+            if base is not None:
+                pv = base
         # 已停用的机台：当天没填过数就不再占核对页一格（停用当天填过的留最后一天）
-        if not u["active"] and not reads.get(u["id"]) and day >= today:
+        if not u["active"] and not rd and day >= today:
             continue
         # 共用一块码表的机台只出一行
-        mu = mach.get(u.get("machine_id")) or {}
         if mu.get("shared"):
             if mu["id"] in seen_shared:
                 continue
             seen_shared.add(mu["id"])
-        hist = machine_comms(mu["id"], day) if mu.get("shared") else comms_on(u["id"], day)
-        comms = hist if hist else [str(x["comm_id"]) for x in u["comms"]]
+
+        # 这次算哪些天：新数据按存下的 win_from；老数据 win_from 为空 → 只有当天
+        days_all = []
+        cur = date.fromisoformat(win_of[uid])
+        stop = date.fromisoformat(day)
+        while cur <= stop:
+            days_all.append(cur.isoformat())
+            cur += timedelta(days=1)
+        missing = 0
+        # 区间内有没有取不全的日子（只对跨天的窗口报；日填跟以前一样）
+        if len(days_all) > 1:
+            win_days = days_all
+            if prov != "manual":
+                missing = len([x for x in days_all if not fetch_ok.get(x)])
+        else:
+            win_days = days_all
+
+        def comms_on_day(ds, u=u, mu=mu, uid=uid):
+            """这台机在 ds 那天挂的卡头；共用码表按整台机算。"""
+            if mu.get("shared"):
+                out = set()
+                for x in all_units:
+                    if x["machine_id"] == mu["id"]:
+                        out |= own_day.get(ds, {}).get(x["id"], set())
+                return out or set(machine_comms(mu["id"], ds))
+            mine = own_day.get(ds, {}).get(uid)
+            if mine is None:
+                return {str(x["comm_id"]) for x in u["comms"]}
+            return mine
+
+        comms_set = set()
+        got = []
+        for ds in win_days:
+            for cid in comms_on_day(ds):
+                cid = str(cid)
+                comms_set.add(cid)
+                if (cid, ds) in cards:
+                    got.append(cards[(cid, ds)])
+        comms = sorted(comms_set)
         # 卡头ID 按 P 位排（P1 在前），和墙上/Excel 的顺序对得上
         comms_sorted = sorted(comms, key=lambda x: (cno.get(x, "~"), x))
-        got = [cards[c] for c in comms if c in cards]
         up = sum((g["up_native"] or 0) + (g["up_give"] or 0) for g in got) if got else None
-        # 机台维度（鲸舰 / 世软）：一台机多个卡头时要把各卡头的收币加起来
-        if not got and mcards:
-            hits = [mcards[c] for c in comms if c in mcards]
-            if not hits:
-                hit = mcards.get(u["name"])
-                if hit:
-                    hits = [hit]
-            if hits:
-                # 这类系统只有投币额，没有下币
-                up = sum((h["coins"] or 0) for h in hits)
-                got = [{"up_native": up, "up_give": 0, "down_qty": 0}]
         down = sum((g["down_qty"] or 0) for g in got) / RATE if got else None
-        rd = reads.get(u["id"])
-        pv = prev_reading(shop_id, u["id"], day) if rd else None
+        # 机台维度（鲸舰 / 世软）：按机台名逐天把投币额加起来，这类系统没有下币
+        if prov in ("jingjian", "shiruan"):
+            names = {u["name"]}
+            if mu.get("name"):
+                names.add(mu["name"])
+            hits = [mcards[(nm, ds)] for ds in win_days for nm in names if (nm, ds) in mcards]
+            if hits:
+                up = sum((h["coins"] or 0) for h in hits)
+                down = 0.0
+                got = hits
+
         # 这天码表归零了：增量直接取当天读数
-        reset = (u["id"] in resets)
+        reset = (uid in resets)
 
         is_p = (u.get("kind") == "pachinko")
         def delta(field):
@@ -1613,6 +1825,10 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
         else:
             meter = (tin - tout) if (tin is not None and tout is not None) else None
 
+        if missing:
+            # 窗口里有日子没拉到：宁可不给数，也不拿半截数跟码表比
+            up = down = head = None
+
         # 读数本身的毛病优先于「有没有卡头数据」：先报第一次填、再报倒退
         neg = any(v is not None and v < 0 for v in (tin, tout, d_tokens, d_out, d_cards))
         if not rd:
@@ -1621,10 +1837,12 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             status = "第一次填"
         elif neg and not reset:
             status = "读数比昨天小"
+        elif missing:
+            status = "窗口内有 %d 天没取到数" % missing
         elif not got and prov == "manual":
             status = "只抄表（无卡头）"
         elif not got:
-            status = "卡头今天没有数据"
+            status = "卡头窗口内没有数据"
         else:
             status = "正常"
 
@@ -1640,6 +1858,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             "shared": bool(u["shared"]), "comm_count": len(comms),
             "comms": comms_sorted,
             "poss": _poss_one(cno, comms_sorted),
+            "win_from": win_days[0], "win_days": len(win_days), "win_missing": missing,
             "up": up, "down": down, "head": head, "meter_in": tin, "meter_out": tout,
             "meter": meter, "diff": diff, "rate": rate, "status": status,
             "in_r": rd["in_r"] if rd else None, "out_r": rd["out_r"] if rd else None,
@@ -1662,7 +1881,9 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             "ok": len(ok),
             "diff_all": round(sum(r["diff"] for r in rows if r["diff"] is not None), 1),
             "diff_ok": round(sum(r["diff"] for r in ok if r["diff"] is not None), 1),
-            "warn": len([r for r in rows if r["status"] in ("读数比昨天小", "第一次填", "今天还没填", "卡头今天没有数据")]),
+            "warn": len([r for r in rows if r["status"] in
+                         ("读数比昨天小", "第一次填", "今天还没填", "卡头窗口内没有数据")
+                         or r["status"].startswith("窗口内有")]),
             "big": len([r for r in rows if r["diff"] is not None and abs(r["diff"]) >= 1000]),
         },
     }
@@ -1700,19 +1921,27 @@ def save_readings(shop_id: str, day: str, items: list) -> dict:
             shop_v = shop_row(shop_id) or {}
             per_snap = ((shop_v.get("beads_per_coin") or brand_per_coin(b_key)) if is_p else None)
             incl_snap = (1 if brand_out_incl(b_key) else 0) if is_p else None
+            # 这次算哪一段：上次读数日的次日。没读过就是当天（第一次填，只算一天）
+            prev_row = c.execute(
+                "SELECT day FROM readings WHERE shop_id=? AND unit_id=? AND day<? "
+                "AND (in_r IS NOT NULL OR out_r IS NOT NULL OR p_tokens IS NOT NULL "
+                "     OR p_out IS NOT NULL OR p_cards IS NOT NULL) "
+                "ORDER BY day DESC LIMIT 1", (shop_id, uid, day)).fetchone()
+            win_from = shift_day(prev_row["day"], 1) if prev_row else day
             c.execute("INSERT INTO readings(shop_id,unit_id,day,in_r,out_r,note,updated_at,"
-                      "p_tokens,p_out,p_cards,unit_snap,per_coin_snap,out_incl_snap) "
-                      "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) "
+                      "p_tokens,p_out,p_cards,unit_snap,per_coin_snap,out_incl_snap,win_from) "
+                      "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
                       "ON CONFLICT(shop_id,unit_id,day) DO UPDATE SET "
                       "in_r=excluded.in_r, out_r=excluded.out_r, note=excluded.note, "
                       "updated_at=excluded.updated_at, p_tokens=excluded.p_tokens, "
                       "p_out=excluded.p_out, p_cards=excluded.p_cards, "
                       "unit_snap=COALESCE(readings.unit_snap, excluded.unit_snap), "
                       "per_coin_snap=COALESCE(readings.per_coin_snap, excluded.per_coin_snap), "
-                      "out_incl_snap=COALESCE(readings.out_incl_snap, excluded.out_incl_snap)",
+                      "out_incl_snap=COALESCE(readings.out_incl_snap, excluded.out_incl_snap), "
+                      "win_from=COALESCE(readings.win_from, excluded.win_from)",
                       (shop_id, uid, day, new_in, new_out, it.get("note"), ts,
                        it.get("p_tokens"), it.get("p_out"), it.get("p_cards"),
-                       unit_snap, per_snap, incl_snap))
+                       unit_snap, per_snap, incl_snap, win_from))
 
             pv = prev_reading(shop_id, uid, day)
             if pv and new_in is not None and new_in < (pv["in_r"] or 0):
@@ -1760,6 +1989,10 @@ def entry_view(shop_id: str, day: str, kind: str | None = None) -> dict:
                                 key=lambda x: (x["console_no"] or "~", x["comm_id"]))
         rd = reads.get(u["id"])
         pv = prev_reading(shop_id, u["id"], day)
+        # 这次要填的是哪一段：上次读数的次日 ~ 这天（周填时这里就是 7 天）
+        wf = (rd.get("win_from") if rd else None) or (shift_day(pv["day"], 1) if pv else day)
+        if wf > day:
+            wf = day
         comms = [str(x["comm_id"]) for x in u["comms"]]
         # 卡头清单：P 位取 comms.console_no（units.pos 是老字段，拆完都还是 1）
         pcomms = [{"p": (x.get("console_no") or "").strip(), "comm": str(x["comm_id"])}
@@ -1778,6 +2011,8 @@ def entry_view(shop_id: str, day: str, kind: str | None = None) -> dict:
             "prev_in": pv["in_r"] if pv else None,
             "prev_out": pv["out_r"] if pv else None,
             "prev_day": pv["day"] if pv else None,
+            "win_from": wf,
+            "win_days": ((date.fromisoformat(day) - date.fromisoformat(wf)).days + 1),
             "in_r": rd["in_r"] if rd else None,
             "out_r": rd["out_r"] if rd else None,
             "p_tokens": rd["p_tokens"] if rd else None,
@@ -2230,7 +2465,7 @@ class Handler(BaseHTTPRequestHandler):
                     # 纯手工店没有卡头，不需要跟任何系统取数
                     return self._send(200, {"ok": True, "provider": "manual",
                                             "skipped": "纯手工门店，不用取数"})
-                r = retry_locked(lambda: fetch_day(sid, day))
+                r = retry_locked(lambda: fetch_window(sid, day))
                 # 宝点店：取完数再按「卡头自己的 P 位」归位（鲸舰/世软是机台维度，不归位）
                 if prov not in ("jingjian", "shiruan"):
                     up = r.pop("_up", []) or []
@@ -2333,7 +2568,7 @@ class Handler(BaseHTTPRequestHandler):
                 day = b["day"]
                 names = [x["name"] for x in shops_with_units() if x["units"]]
                 run_job("fetch", names,
-                        lambda name: fetch_day(shop_row_by_name(name)["id"], day), sleep=1.2)
+                        lambda name: fetch_window(shop_row_by_name(name)["id"], day), sleep=1.2)
                 return self._send(200, {"ok": True, "task": len(names), "day": day})
             if p == "/api/baodian/reset":
                 reset_baodian()
@@ -4076,6 +4311,9 @@ def api_recon_range(q) -> dict:
                 "down": row["down"],
                 "head": row["head"],
                 "meter": row["meter"],
+                "win_from": row.get("win_from") or day,
+                "win_days": row.get("win_days") or 1,
+                "win_missing": row.get("win_missing") or 0,
                 "diff": row["diff"],
                 "rate": row["rate"],
                 "status": row["status"],

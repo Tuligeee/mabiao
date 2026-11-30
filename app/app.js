@@ -16,6 +16,7 @@ const el = UI.el;
 
 const fmt = (v) => (v === null || v === undefined || v === '' ? '-' : nf.format(Math.round(v)));
 const fmt1 = (v) => (v === null || v === undefined || v === '' ? '-' : nf1.format(v));
+const md = (v) => String(v || '').slice(5);   // 2026-11-23 → 11-23
 const signed = (v) => {
   if (v === null || v === undefined) return '';
   const n = Math.round(v);
@@ -641,9 +642,11 @@ function renderEntry() {
     if (r.shared) id.appendChild(el('span', 'lrow__meta', '共用码表'));
     else if (pc.length > 1) id.appendChild(el('span', 'lrow__meta', pc.length + ' 个卡头'));
     if (r.prev_in !== null && r.prev_in !== undefined) {
+      const gap = r.win_days && r.win_days > 1;
+      const head = gap ? '上次 ' + md(r.prev_day) + '（' + r.win_days + ' 天）' : '昨日';
       const pv = (r.kind === 'pachinko')
-        ? '昨日 投币 ' + fmt(r.prev_in)
-        : '昨日 入 ' + fmt(r.prev_in) + ' · 出 ' + fmt(r.prev_out);
+        ? head + ' 投币 ' + fmt(r.prev_in)
+        : head + ' 入 ' + fmt(r.prev_in) + ' · 出 ' + fmt(r.prev_out);
       id.appendChild(el('span', 'lrow__prev', pv));
     }
     li.appendChild(id);
@@ -1154,12 +1157,19 @@ const TONE = {
   '读数比昨天小': 'bad',
   '今天还没填': 'warn',
   '卡头今天没有数据': 'warn',
+  '卡头窗口内没有数据': 'warn',
   '只抄表（无卡头）': 'mute',
 };
 
+function toneOf(text) {
+  if (TONE[text]) return TONE[text];
+  if (text && text.indexOf('窗口内有') === 0) return 'bad';
+  return '';
+}
+
 function statusTag(text) {
   const s = el('span', 'st');
-  s.dataset.tone = TONE[text] || '';
+  s.dataset.tone = toneOf(text);
   s.appendChild(el('span', 'st__dot'));
   s.appendChild(el('span', null, text));
   return s;
@@ -1192,6 +1202,10 @@ function renderRecon() {
   if (fz) {
     $('reconLede').textContent = d.day + ' · 已锁定'
       + (fz.at ? '（' + fz.at.slice(0, 16) + ' ' + (fz.by || '') + '）' : '');
+  }
+  // 隔几天才填的店：这天的数不是「昨天到今天」，要说清楚算到哪一天
+  if ((d.rows || []).some((r) => (r.win_days || 1) > 1)) {
+    $('reconLede').textContent += ' · 区间自上次填报';
   }
 
   const pach = S.kind === 'pachinko';
@@ -1295,6 +1309,10 @@ function renderRecon() {
         if (!ps.length && !cid) {
           tdName.textContent = baseName(r.name) || r.name;
         }
+        if (r.win_days && r.win_days > 1) {
+          tdName.appendChild(el('span', 'lrow__meta',
+            '区间 ' + md(r.win_from) + '~' + md(d.day) + '（' + r.win_days + ' 天）'));
+        }
         // 照片：有就点开看，没有就提示（核对页也能翻这一天的照片）
         const n = r.photos || 0;
         const ex = !!r.photos_expired;
@@ -1383,6 +1401,15 @@ function reconColumns(rows, pach, mode = 'page') {
       text: (r) => ((r.comms && r.comms.length) ? r.comms.join(' / ') : null),
     });
     cols.push({ key: 'poss', label: '卡头P位', cls: 'comm', text: posLabel });
+    // 周填/隔几天填：这一行算的是哪一段，导出时标出来，不然没法复盘
+    cols.push({
+      key: 'win_from', label: '起始日', cls: 'comm', raw: true,
+      text: (r) => ((r.win_days || 1) > 1 ? (r.win_from || '') : null),
+    });
+    cols.push({
+      key: 'win_days', label: '天数', cls: 'num', raw: true,
+      text: (r) => (r.win_days || 1),
+    });
   }
   // 页面上的 P 位写在机台格子里（P2：733670），不再单占一列
   if (pach) {

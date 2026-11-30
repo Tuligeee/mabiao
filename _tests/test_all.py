@@ -665,6 +665,127 @@ def t_recon_range():
     eq(row["status"], "正常", "有卡头有读数 → 正常")
 
 
+def t_week_fill():
+    """隔一周才填一次：宝点侧按整段累加，码表侧照旧取上次读数到今天。"""
+    sid = mk_shop("测试店-周填")
+    uid = mk_unit(sid, "周弹珠机-001", brand="周")
+    attach_comm(sid, uid, "C930")
+    put_reading(sid, uid, "2026-11-01", in_r=100, p_tokens=1000)
+    # 窗口 11-02 ~ 11-08 每天都有流水：上币 10、下分 10（单位 0.1 币）
+    for i in range(2, 9):
+        d = "2026-11-%02d" % i
+        card(sid, d, "C930", up_native=10, down=10)
+        S.card_fetch_set(sid, d, 1, 1)
+    put_reading(sid, uid, "2026-11-08", in_r=170, p_tokens=1000)
+    r, _ = row_of(sid, "2026-11-08", "周弹珠机-001")
+    eq(r["win_days"], 7, "窗口应覆盖 7 天")
+    eq(r["win_from"], "2026-11-02", "窗口从上次填的次日算起")
+    eq(r["up"], 70, "7 天上币累加")
+    eq(r["down"], 7, "7 天下分累加后 ÷10")
+    eq(r["meter_in"], 70, "码表增量照旧是差值")
+    eq(r["head"], 70, "弹珠机卡头投币 = 上币（不扣下分）")
+    eq(r["status"], "正常", "区间取齐 → 正常")
+
+
+def t_week_missing():
+    """窗口里有一天没取到数：不给数、状态点出来，别拿半截数比。"""
+    sid = mk_shop("测试店-周填缺数")
+    uid = mk_unit(sid, "缺弹珠机-001", brand="缺")
+    attach_comm(sid, uid, "C940")
+    put_reading(sid, uid, "2026-10-01", in_r=100)
+    for i in range(2, 8):
+        d = "2026-10-%02d" % i
+        card(sid, d, "C940", up_native=10)
+        if i != 4:
+            S.card_fetch_set(sid, d, 1, 1)
+    put_reading(sid, uid, "2026-10-07", in_r=170)
+    r, _ = row_of(sid, "2026-10-07", "缺弹珠机-001")
+    eq(r["win_days"], 6, "窗口 10-02 ~ 10-07 共 6 天")
+    eq(r["win_missing"], 1, "缺一天")
+    eq(r["up"], None, "缺数时不给上币")
+    eq(r["head"], None, "缺数时不给卡头投币")
+    assert r["status"].startswith("窗口内有"), "状态要报缺数，实际 %r" % r["status"]
+
+
+def t_week_legacy_single_day():
+    """没有 win_from 的旧数据：保持原来的单日口径，历史结果不变。"""
+    sid = mk_shop("测试店-旧数据")
+    uid = mk_unit(sid, "旧弹珠机-001", brand="旧")
+    attach_comm(sid, uid, "C950")
+    with S.conn() as c:
+        for d, v in (("2026-08-01", 100), ("2026-08-08", 170)):
+            c.execute("INSERT INTO readings(shop_id,unit_id,day,in_r,updated_at) "
+                      "VALUES(?,?,?,?,?)", (sid, uid, d, v, S.now()))
+    card(sid, "2026-08-08", "C950", up_native=40)
+    r, _ = row_of(sid, "2026-08-08", "旧弹珠机-001")
+    eq(r["win_days"], 1, "没 win_from → 单日口径")
+    eq(r["up"], 40, "只用当天上币")
+    eq(r["meter_in"], 70, "码表仍是跨天差值")
+
+
+def t_fetch_window_days():
+    """提交时只补「上次填的次日 ~ 今天」；取过的日子不重复拉。"""
+    sid = mk_shop("测试店-窗口补数")
+    uid = mk_unit(sid, "窗弹珠机-001", brand="窗")
+    attach_comm(sid, uid, "C960")
+    put_reading(sid, uid, "2026-09-01", in_r=10)
+    put_reading(sid, uid, "2026-09-08", in_r=80)
+    seen = []
+
+    def fake_fetch(shop_id, day):
+        seen.append(day)
+        S.card_fetch_set(shop_id, day, 1, 1)
+        return {"up_rows": 1, "down_rows": 0,
+                "_up": [{"commId": "C960", "actualNativeCoinNum": 10, "deviceName": "窗机"}],
+                "_down": []}
+
+    orig = S.fetch_day
+    S.fetch_day = fake_fetch
+    try:
+        r = S.fetch_window(sid, "2026-09-08")
+        # 今天这段 09-02~09-08；顺手把上次第一次填的 09-01 也补上
+        eq(seen, ["2026-09-01"] + ["2026-09-%02d" % i for i in range(2, 9)], "补窗口 + 自愈")
+        eq(r["days"], 7, "窗口 7 天")
+        eq(r["fetched"], 8, "第一次全补（含上次首填那天）")
+        eq(r["repaired"], 1, "自愈补了 1 天")
+        seen.clear()
+        r2 = S.fetch_window(sid, "2026-09-08")
+        eq(seen, [], "取过的日子不再拉")
+        eq(r2["skipped"], 8, "第二次全跳过")
+        # 40 天没填：超过上限直接拒，别在提交里憋着
+        put_reading(sid, uid, "2026-10-20", in_r=200)
+        try:
+            S.fetch_window(sid, "2026-10-20")
+        except RuntimeError as e:
+            assert "上限" in str(e), "超上限要提示，实际 %r" % str(e)
+        else:
+            raise AssertionError("40 天窗口应该被拒")
+    finally:
+        S.fetch_day = orig
+
+
+def t_week_base_snapshot():
+    """窗口里后来补插一条读数：基准仍取窗口起点前一天，两边不错位。"""
+    sid = mk_shop("测试店-窗口基准")
+    uid = mk_unit(sid, "基弹珠机-001", brand="基")
+    attach_comm(sid, uid, "C970")
+    put_reading(sid, uid, "2026-12-01", in_r=100)
+    put_reading(sid, uid, "2026-12-08", in_r=170)
+    for i in range(2, 9):
+        d = "2026-12-%02d" % i
+        card(sid, d, "C970", up_native=10)
+        S.card_fetch_set(sid, d, 1, 1)
+    # 总部事后往窗口中间补了一条：不该改变这次填数的区间和基准
+    with S.conn() as c:
+        c.execute("INSERT INTO readings(shop_id,unit_id,day,in_r,updated_at) "
+                  "VALUES(?,?,'2026-12-04',120,?)", (sid, uid, S.now()))
+    r, _ = row_of(sid, "2026-12-08", "基弹珠机-001")
+    eq(r["win_days"], 7, "窗口不变")
+    eq(r["meter_in"], 70, "基准仍是 12-01 的 100")
+    eq(r["up"], 70, "7 天上币之和")
+    eq(r["diff"], 0, "两边对得上")
+
+
 CASES = [
     ("门店编号与机台编码自动分配", t_shops),
     ("加机台后老 P 位不变", t_pos_stable),
@@ -703,6 +824,11 @@ CASES = [
     ("门店可填今天和昨天", t_store_can_edit),
     ("宝点门店仍走宝点", t_baodian_routing),
     ("区间核对覆盖每一天", t_recon_range),
+    ("周填：整段上币累加", t_week_fill),
+    ("周填：缺数不给半截数", t_week_missing),
+    ("旧数据保持单日口径", t_week_legacy_single_day),
+    ("提交只补上次填到今天", t_fetch_window_days),
+    ("窗口里补数不改基准", t_week_base_snapshot),
 ]
 
 
