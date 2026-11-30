@@ -786,6 +786,25 @@ def t_week_base_snapshot():
     eq(r["diff"], 0, "两边对得上")
 
 
+def t_unfilled_meta():
+    """没填的机台带上「上次哪天填的」，汇总里也数得出来——混周期显示要用。"""
+    sid = mk_shop("测试店-未填标记")
+    u1 = mk_unit(sid, "填弹珠机-001", brand="填")
+    u2 = mk_unit(sid, "没弹珠机-001", brand="没")
+    attach_comm(sid, u1, "C980")
+    attach_comm(sid, u2, "C981")
+    put_reading(sid, u1, "2026-10-01", in_r=100)
+    put_reading(sid, u1, "2026-10-02", in_r=150)
+    card(sid, "2026-10-02", "C980", up_native=50)
+    d = S.recon(sid, "2026-10-03", "pachinko")
+    eq(d["summary"]["unfilled"], 2, "两天后都没填 → 2 台未填")
+    r1 = [r for r in d["rows"] if r["name"] == "填弹珠机-001"][0]
+    eq(r1["last_fill"], "2026-10-02", "上次填 10-02")
+    eq(r1["last_days"], 1, "隔 1 天")
+    r2 = [r for r in d["rows"] if r["name"] == "没弹珠机-001"][0]
+    eq(r2["last_fill"], None, "没填过就没有上次")
+
+
 CASES = [
     ("门店编号与机台编码自动分配", t_shops),
     ("加机台后老 P 位不变", t_pos_stable),
@@ -829,6 +848,7 @@ CASES = [
     ("旧数据保持单日口径", t_week_legacy_single_day),
     ("提交只补上次填到今天", t_fetch_window_days),
     ("窗口里补数不改基准", t_week_base_snapshot),
+    ("未填机台带上次填报", t_unfilled_meta),
 ]
 
 
