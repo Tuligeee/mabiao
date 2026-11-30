@@ -686,14 +686,12 @@ function focusUnit(uid) {
 
 function updateProgress() {
   const total = S.entry.length;
-  const filled = S.entry.filter(
-    (r) => r.in_r !== null || r.out_r !== null || r.p_tokens !== null
-      || r.p_out !== null || r.p_cards !== null).length;
+  const filled = S.entry.filter(hasReading).length;
   const box = $('entryProgress');
   if (!total) { box.hidden = true; return; }
   box.hidden = false;
   $('progText').textContent = filled + ' / ' + total;
-  $('progHint').textContent = filled === total ? '填完了，可以保存' : '';
+  $('progHint').textContent = filled === total ? '全店都填了' : '';
   const ticks = $('progTicks');
   if (ticks.childElementCount !== total) {
     ticks.innerHTML = '';
@@ -707,19 +705,22 @@ function updateProgress() {
     t.dataset.on = i < filled ? 'true' : 'false';
   });
   $('btnSave').disabled = filled === 0;
-  const noPic = S.entry.filter((r) => r.active !== false
+  // 没填的机台不算「没拍照」：有的是按周/按月填的，今天本来就不该填
+  const noPic = S.entry.filter((r) => r.active !== false && hasReading(r)
     && !(r.photos && r.photos.some((p) => !p.expired))).length;
-  const allFilled = filled === total && total > 0;
-  const canSubmit = allFilled && noPic === 0;
+  const canSubmit = filled > 0 && noPic === 0;
   const sub = $('btnSubmit');
-  if (sub) sub.disabled = !canSubmit;
+  if (sub) {
+    sub.disabled = !canSubmit;
+    sub.textContent = filled ? '提交本次 ' + filled + ' 台' : '提交';
+  }
   $('saveHint').textContent = filled === 0
     ? '先填至少一台'
-    : (!allFilled
-      ? '还剩 ' + (total - filled) + ' 台没填'
-      : (noPic
-        ? '还差 ' + noPic + ' 台没拍照'
-        : '都填完了，可以提交'));
+    : (noPic
+      ? '还差 ' + noPic + ' 台没拍照'
+      : '本次填了 ' + filled + ' 台'
+        + (filled < total ? '，其余 ' + (total - filled) + ' 台留到下次' : '')
+        + '，可以提交');
   $('btnToRecon').hidden = !canSubmit;
 }
 
@@ -1114,32 +1115,41 @@ async function saveDraft(btn) {
 
 async function submitDay(btn) {
   const rows = S.entry.filter((r) => r.active !== false);
-  const lack = rows.filter((r) => !hasReading(r));
-  if (lack.length) {
-    toast('还有 ' + lack.length + ' 台没填', 'bad');
-    focusUnit(lack[0].unit_id);
+  const filled = rows.filter(hasReading);
+  if (!filled.length) {
+    toast('还没填读数', 'bad');
     return;
   }
-  const noPic = rows.filter((r) => !(r.photos && r.photos.some((p) => !p.expired)));
+  const noPic = filled.filter((r) => !(r.photos && r.photos.some((p) => !p.expired)));
   if (noPic.length) {
     toast(noPic[0].name + ' 还没拍照', 'bad');
     focusUnit(noPic[0].unit_id);
     return;
   }
+  // 混着周期填：这次没填的机台不拦提交，但要说清楚留给下次
+  const skipped = rows.filter((r) => !hasReading(r));
+  if (skipped.length) {
+    const names = skipped.slice(0, 6).map((r) => (baseName(r.name) || r.name)
+      + (r.prev_day ? '（上次 ' + md(r.prev_day) + '）' : '（还没填过）')).join('、');
+    const more = skipped.length > 6 ? ' 等 ' + skipped.length + ' 台' : '';
+    const ok = window.confirm('这次只提交 ' + filled.length + ' 台，另有 ' + skipped.length
+      + ' 台不填：\n' + names + more + '\n\n这些机台留到下次再填？');
+    if (!ok) return;
+  }
   btn.disabled = true;
   $('saveHint').textContent = '提交中';
   try {
-    await api('/api/entry', { shop_id: S.shopId, day: S.day, items: filledItems(rows) });
+    await api('/api/entry', { shop_id: S.shopId, day: S.day, items: filledItems(filled) });
     if (S.provider === 'manual') {
       $('saveHint').textContent = '已提交';
-      toast('已提交');
+      toast('已提交 ' + filled.length + ' 台');
       setView('recon');
       return;
     }
-    $('saveHint').textContent = '已存 ' + rows.length + ' 台，正在取数';
+    $('saveHint').textContent = '已存 ' + filled.length + ' 台，正在取数';
     await api('/api/fetch', { shop_id: S.shopId, day: S.day });
     $('saveHint').textContent = '已提交';
-    toast('已提交');
+    toast('已提交 ' + filled.length + ' 台');
     setView('recon');
   } catch (e) {
     $('saveHint').textContent = '取数失败，读数已保存';
@@ -1195,7 +1205,8 @@ function renderRecon() {
     + (S.kind === 'pachinko' ? '卡头投币 对比 码表投币' : '卡头收币 减 码表收币');
   $('fDiff').textContent = fmt1(s.diff_ok);
   $('fDiff').dataset.tone = Math.abs(s.diff_ok) >= 1000 ? 'bad' : '';
-  $('fMeta').textContent = `${s.ok} 台可核对 · 含异常合计 ${fmt1(s.diff_all)} · 误差超千 ${s.big} 台`;
+  $('fMeta').textContent = `${s.ok} 台可核对 · 含异常合计 ${fmt1(s.diff_all)} · 误差超千 ${s.big} 台`
+    + (s.unfilled ? ` · 未填 ${s.unfilled} 台` : '');
 
   // 锁定状态只作为提示显示，锁定/解锁按钮已下线
   const fz = d.frozen;
@@ -1203,9 +1214,9 @@ function renderRecon() {
     $('reconLede').textContent = d.day + ' · 已锁定'
       + (fz.at ? '（' + fz.at.slice(0, 16) + ' ' + (fz.by || '') + '）' : '');
   }
-  // 隔几天才填的店：这天的数不是「昨天到今天」，要说清楚算到哪一天
+  // 隔几天才填的店：每行算到哪一天不一样，要说清楚
   if ((d.rows || []).some((r) => (r.win_days || 1) > 1)) {
-    $('reconLede').textContent += ' · 区间自上次填报';
+    $('reconLede').textContent += ' · 每行按各自区间';
   }
 
   const pach = S.kind === 'pachinko';
@@ -1228,10 +1239,6 @@ function renderRecon() {
     hr.appendChild(th);
   });
   head.appendChild(hr);
-
-  const body = $('reconBody');
-  body.innerHTML = '';
-  $('reconEmpty').hidden = d.rows.length > 0;
 
   // 一台机一组：组头写机台名（弹珠机写品牌），组里一行一个卡头；合并的只有一行
   const keyOf = (r) => (pach ? (r.brand || '未分品牌') : (baseName(r.name) || r.name));
@@ -1272,9 +1279,24 @@ function renderRecon() {
       sharedGroup.add(keyOf(r));
     }
   });
-  let lastGroup = null;
+  // 本次填了 / 没填分开看：没填不等于漏填，周填月填的会显示上次哪天
+  const emptyRows = d.rows.filter((r) => r.status === '今天还没填');
+  const filledRows = d.rows.filter((r) => r.status !== '今天还没填');
+  const f = S.reconFilter || 'filled';
+  const nF = $('nFilled'), nE = $('nEmpty'), nA = $('nAll');
+  if (nF) nF.textContent = filledRows.length;
+  if (nE) nE.textContent = emptyRows.length;
+  if (nA) nA.textContent = d.rows.length;
+  document.querySelectorAll('#reconFilter .seg__b').forEach((b) => {
+    b.setAttribute('aria-selected', b.dataset.f === f ? 'true' : 'false');
+  });
 
-  d.rows.forEach((r) => {
+  const body = $('reconBody');
+  body.innerHTML = '';
+
+  const paint = (list) => {
+    let lastGroup = null;
+    list.forEach((r) => {
     const g = keyOf(r);
     if (g !== lastGroup) {
       const gtr = el('tr', 'recon-group');
@@ -1310,8 +1332,13 @@ function renderRecon() {
           tdName.textContent = baseName(r.name) || r.name;
         }
         if (r.win_days && r.win_days > 1) {
-          tdName.appendChild(el('span', 'lrow__meta',
+          tdName.appendChild(el('span', 'recon-win',
             '区间 ' + md(r.win_from) + '~' + md(d.day) + '（' + r.win_days + ' 天）'));
+        }
+        // 没填的机台：把上次哪天填的写出来，周填/月填的一看就知道不是漏
+        if (r.status === '今天还没填') {
+          tdName.appendChild(el('span', 'recon-win recon-win--mute',
+            r.last_fill ? '上次 ' + md(r.last_fill) + '（' + r.last_days + ' 天前）' : '还没填过'));
         }
         // 照片：有就点开看，没有就提示（核对页也能翻这一天的照片）
         const n = r.photos || 0;
@@ -1356,8 +1383,30 @@ function renderRecon() {
     [...tr.children].forEach((td, i) => {
       if (cols[i]) td.dataset.label = cols[i].label;
     });
-    body.appendChild(tr);
-  });
+      body.appendChild(tr);
+    });
+  };
+
+  if (f !== 'empty') paint(filledRows);
+  if (f !== 'filled' && emptyRows.length) {
+    const sep = el('tr', 'recon-sep');
+    const std = el('td');
+    std.colSpan = Math.max(1, cols.length);
+    std.textContent = '未填 · ' + emptyRows.length + ' 台';
+    sep.appendChild(std);
+    body.appendChild(sep);
+    paint(emptyRows);
+  }
+  const shown = (f === 'empty' ? 0 : filledRows.length)
+    + (f === 'filled' ? 0 : emptyRows.length);
+  $('reconEmpty').hidden = shown > 0;
+  if (!shown) {
+    const t = $('reconEmpty').querySelector('.empty__t');
+    if (t) {
+      t.textContent = f === 'filled' ? '这次还没有填的机台'
+        : (f === 'empty' ? '没有未填的机台' : '这一天还没有核对结果');
+    }
+  }
 }
 
 // P 位：连着的一组写成 P1–P4，其它情况用斜杠拼
@@ -3356,6 +3405,15 @@ document.addEventListener('DOMContentLoaded', () => {
       await loadRecon();
     });
   });
+  const rf = $('reconFilter');
+  if (rf) {
+    rf.addEventListener('click', (e) => {
+      const b = e.target.closest('.seg__b');
+      if (!b || !b.dataset.f) return;
+      S.reconFilter = b.dataset.f;
+      renderRecon();
+    });
+  }
   $('btnConfirm').addEventListener('click', confirmUnits);
   if ($('btnBdSync')) $('btnBdSync').addEventListener('click', () => openBdSync($('btnBdSync')));
   if ($('btnJjSync')) $('btnJjSync').addEventListener('click', () => syncJjComms($('btnJjSync')));

@@ -1587,6 +1587,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
                              ("读数比昨天小", "第一次填", "今天还没填",
                               "卡头今天没有数据", "卡头窗口内没有数据")
                              or r["status"].startswith("窗口内有")]),
+                "unfilled": len([r for r in rows if r["status"] == "今天还没填"]),
                 "big": len([r for r in rows if r["diff"] is not None and abs(r["diff"]) >= 1000]),
             },
         }
@@ -1692,6 +1693,10 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
         mu = mach.get(u.get("machine_id")) or {}
         rd = reads.get(uid)
         pv = prev_of.get(uid)
+        # 空行也要知道它上次是哪天填的：混着周期填时，「今天还没填」不等于漏填
+        last_fill = pv["day"] if pv else None
+        last_days = ((date.fromisoformat(day) - date.fromisoformat(last_fill)).days
+                     if last_fill else None)
         # 窗口起点那天有读数就用它当基准：后来在窗口里补填/删数也不会让两边错位
         if rd:
             base = read_at.get((uid, shift_day(win_of[uid], -1)))
@@ -1859,6 +1864,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             "comms": comms_sorted,
             "poss": _poss_one(cno, comms_sorted),
             "win_from": win_days[0], "win_days": len(win_days), "win_missing": missing,
+            "last_fill": last_fill, "last_days": last_days,
             "up": up, "down": down, "head": head, "meter_in": tin, "meter_out": tout,
             "meter": meter, "diff": diff, "rate": rate, "status": status,
             "in_r": rd["in_r"] if rd else None, "out_r": rd["out_r"] if rd else None,
@@ -1884,6 +1890,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             "warn": len([r for r in rows if r["status"] in
                          ("读数比昨天小", "第一次填", "今天还没填", "卡头窗口内没有数据")
                          or r["status"].startswith("窗口内有")]),
+            "unfilled": len([r for r in rows if r["status"] == "今天还没填"]),
             "big": len([r for r in rows if r["diff"] is not None and abs(r["diff"]) >= 1000]),
         },
     }

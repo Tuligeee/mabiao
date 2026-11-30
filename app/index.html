@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>码表核对</title>
 <link rel="stylesheet" href="theme.css?v=120">
-<link rel="stylesheet" href="app.css?v=136">
+<link rel="stylesheet" href="app.css?v=138">
 </head>
 <body>
 <a class="skip" href="#main">跳到主内容</a>
@@ -146,7 +146,7 @@
       <div class="savebar">
         <button class="btn" type="button" id="btnSave">保存</button>
         <button class="btn btn--primary" type="button" id="btnSubmit" disabled>提交</button>
-        <p class="savebar__hint" id="saveHint">填完并拍完照才能提交</p>
+        <p class="savebar__hint" id="saveHint">填哪几台就提交哪几台；没填的留到下次</p>
       </div>
     </section>
 
@@ -163,11 +163,16 @@
         <button class="btn btn--sm recon-export" type="button" id="btnExport">导出表格</button>
       </div>
 
-      <div class="card">
+      <div class="card recon-sum">
         <div class="figure">
         <span class="figure__k">误差合计 · 仅正常行</span>
         <span class="figure__v" id="fDiff">0</span>
           <span class="figure__meta" id="fMeta">-</span>
+        </div>
+        <div class="seg recon-filter" id="reconFilter" role="tablist" aria-label="显示范围">
+          <button class="seg__b" type="button" role="tab" data-f="filled" aria-selected="true">本次已填 <span id="nFilled">0</span></button>
+          <button class="seg__b" type="button" role="tab" data-f="empty" aria-selected="false">未填 <span id="nEmpty">0</span></button>
+          <button class="seg__b" type="button" role="tab" data-f="all" aria-selected="false">全部 <span id="nAll">0</span></button>
         </div>
       </div>
 
@@ -267,7 +272,7 @@
 
 <script src="vendor/jsQR.js"></script>
   <script src="ui.js?v=120"></script>
-<script src="app.js?v=138"></script>
+<script src="app.js?v=141"></script>
 </body>
 </html>
 

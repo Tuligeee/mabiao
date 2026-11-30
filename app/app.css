@@ -1712,3 +1712,32 @@ body[data-scanning="1"] { overflow: hidden; }
 .btn--danger-ghost:hover { background: var(--bad); color: var(--on-solid); }
 
 .dlg__warn { color: var(--bad); font-weight: 600; margin: 4px 0 10px; }
+
+/* 核对页：本次已填 / 未填 / 全部 —— 混着周期填时只看这次要看的 */
+.recon-sum { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); flex-wrap: wrap; }
+.recon-sum .seg { margin-block-start: 0; }
+.recon-filter .seg__b span { font-variant-numeric: tabular-nums; opacity: .65; margin-inline-start: 2px; }
+.recon-sep td {
+  padding-block: var(--space-2);
+  border-block-start: 1px solid var(--line);
+  background: var(--surface-2, #f6f7f9);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+/* 核对行上的区间 / 上次填报：小标签，扫一眼就知道这段算的是几天 */
+.recon-win {
+  display: inline-block;
+  margin-inline-start: var(--space-2);
+  padding: 0 6px;
+  border-radius: var(--radius-sm, 6px);
+  font-size: var(--text-xs);
+  color: var(--accent, #3452ff);
+  background: var(--accent-soft, #eef2ff);
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.recon-win--mute { color: var(--ink-3); background: var(--surface-2, #f6f7f9); }
+@media (max-width: 48em) {
+  .recon-filter { inline-size: 100%; display: flex; }
+  .recon-filter .seg__b { flex: 1; }
+}
