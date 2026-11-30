@@ -156,7 +156,7 @@ function syncDayLock() {
 }
 
 /* 手机（竖屏/窄屏）：不提供设置页，页头也不放门店选择器 */
-const PHONE_MQ = window.matchMedia('(max-width: 47.99em)');
+const PHONE_MQ = window.matchMedia('(max-width: 767px)');
 function isPhone() { return PHONE_MQ.matches; }
 
 /* 取数方式的中文名：客服用什么词，界面就用什么词 */
@@ -177,6 +177,10 @@ function setView(v, opts) {
     $('view-' + k).hidden = k !== v;
   });
   document.querySelectorAll('.nav__item').forEach((b) => {
+    if (b.dataset.view === v) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.tabbar__b').forEach((b) => {
     if (b.dataset.view === v) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
@@ -502,7 +506,8 @@ async function loadEntry() {
       : '这家店没有参与核对的机台，去设置里加';
     return;
   }
-  const bits = [S.kind === 'pachinko' ? '弹珠机' : '推币机', S.entry.length + ' 台'];
+  const nMach = new Set(S.entry.map((r) => baseName(r.name) || r.name)).size;
+  const bits = [S.kind === 'pachinko' ? '弹珠机' : '推币机', nMach + ' 台'];
   if (S.kind === 'pachinko') {
     const ns = [...new Set(S.entry.map((r) => (r.fields || []).length))].filter((x) => x > 0);
     if (ns.length === 1) bits.push('每台填 ' + ns[0] + ' 个数');
@@ -511,7 +516,7 @@ async function loadEntry() {
     bits.push('每台填 2 个累计读数');
   }
   if (S.role === 'store') {
-    bits.push(window.matchMedia('(max-width: 47.99em)').matches ? S.day.slice(5) : S.day);
+    bits.push(window.matchMedia('(max-width: 767px)').matches ? S.day.slice(5) : S.day);
   }
   $('entryLede').textContent = bits.join(' · ');
   if (!S.confirmed) {
@@ -529,40 +534,49 @@ function renderConfirm() {
   // 空壳（没卡头也没读数）是同步/拆分留下的旧行，不占确认清单
   const rows = S.allRows.filter((r) => (r.comms || []).length
     || r.in_r !== null || r.out_r !== null);
+  // 一台机一行：多卡头的机台勾一次带整台，跟抄表页的分组口径一致
+  const groups = new Map();
   rows.forEach((r) => {
+    const k = baseName(r.name) || r.name;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  });
+  groups.forEach((us, name) => {
     const li = el('li', 'sheet__row');
-    li.dataset.off = r.active === false ? 'true' : 'false';
+    const active = us.some((r) => r.active !== false);
+    li.dataset.off = active ? 'false' : 'true';
 
     const cb = el('label', 'cbx');
     const inp = el('input');
     inp.type = 'checkbox';
-    inp.checked = r.active !== false;
-    inp.dataset.unit = r.unit_id;
+    inp.checked = active;
+    inp.dataset.units = us.map((r) => r.unit_id).join(',');
     inp.addEventListener('change', () => { li.dataset.off = inp.checked ? 'false' : 'true'; });
     const box = el('span', 'cbx__box');
     box.setAttribute('aria-hidden', 'true');
     box.innerHTML = '<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     cb.appendChild(inp);
     cb.appendChild(box);
-    cb.appendChild(el('span', 'sheet__name',
-      (S.kind === 'pachinko') ? r.name : (baseName(r.name) || r.name)));
+    cb.appendChild(el('span', 'sheet__name', name));
     li.appendChild(cb);
 
     const meta = [];
-    const pc = (r.pcomms || []).filter((x) => x && x.comm);
+    const pc = us.flatMap((r) => (r.pcomms || []).filter((x) => x && x.comm));
     if (pc.length) meta.push(pc.map((x) => x.p || '未标').join(' / '));
-    if (r.shared) meta.push('共用码表');
-    if (!r.has_card && (S.provider || 'baodian') !== 'manual') meta.push(provLabel() + '无数据');
+    if (pc.length > 1) meta.push(pc.length + ' 个卡头');
+    if (us.some((r) => r.shared)) meta.push('共用码表');
+    if (!us.some((r) => r.has_card) && (S.provider || 'baodian') !== 'manual') meta.push(provLabel() + '无数据');
     li.appendChild(el('span', 'sheet__meta', meta.join(' · ')));
     ul.appendChild(li);
   });
-  $('confirmHint').textContent = '共 ' + rows.length + ' 台，勾选的要填';
+  $('confirmHint').textContent = '共 ' + groups.size + ' 台，勾选的要填';
 }
 
 async function confirmUnits() {
   const ids = [...document.querySelectorAll('#confirmList input[type=checkbox]')]
     .filter((cb) => cb.checked)
-    .map((cb) => Number(cb.dataset.unit));
+    .flatMap((cb) => String(cb.dataset.units || '').split(','))
+    .map((x) => Number(x)).filter(Boolean);
   if (!ids.length) { toast('至少留一台', 'bad'); return; }
   const btn = $('btnConfirm');
   btn.disabled = true;
@@ -581,6 +595,12 @@ function baseName(n) {
   // 「冰淇淋嘉年华 (2)」「可乐风暴 733586」「可乐风暴 P2」都归到同一台机
   return String(n || '').replace(/\s*\(\d+\)\s*$/, '').replace(/\s+\d{5,}$/, '')
     .replace(/\s+P\d+$/, '').trim();
+}
+
+function pNum(p) {
+  // P2 要排在 P10 前面：P 位按数字比，不能按字符串比
+  const m = /^P(\d+)$/.exec(String(p || ''));
+  return m ? Number(m[1]) : 999;
 }
 
 /* 同名/同品牌的排在一起：推币机按机台名，弹珠机按品牌；组内按 P 位 */
@@ -603,24 +623,43 @@ function renderEntry() {
   ul.innerHTML = '';
 
   // 推币机：一台机（几个卡头）归一组，组头写机台名，卡上只写 P 位 + 通讯ID
-  // 弹珠机：按品牌分组，卡上写整台机名 + P 位：通讯ID
+  // 弹珠机：多卡头的按机台归组（一台机一组，组里一行一个卡头）；只有 1 个卡头的仍按品牌
   const isPach = S.kind === 'pachinko';
-  const groupKey = (r) => (isPach ? (r.brand || '未分品牌') : (baseName(r.name) || r.name));
+  const baseOf = (r) => baseName(r.name) || r.name;
+  const rows = S.entry.slice();
+  const size = {};
+  rows.forEach((r) => { const b = baseOf(r); size[b] = (size[b] || 0) + 1; });
+  const headsOf = (r) => ((r.pcomms || []).filter((x) => x && x.comm).length || 1);
+  const isMulti = (r) => isPach && (headsOf(r) > 1 || (size[baseOf(r)] || 1) > 1);
+  const groupKeyOf = (r) => (isMulti(r) ? 'A\t' + baseOf(r)
+    : (isPach ? 'B\t' + (r.brand || '未分品牌') : 'K\t' + baseOf(r)));
+  rows.sort((a, b) => String(groupKeyOf(a)).localeCompare(String(groupKeyOf(b)), 'zh-Hans')
+    || pNum(((a.pcomms || [])[0] || {}).p) - pNum(((b.pcomms || [])[0] || {}).p)
+    || String(a.name).localeCompare(String(b.name), 'zh-Hans'));
+
   const counts = {};
-  S.entry.forEach((r) => {
-    const b = groupKey(r);
+  rows.forEach((r) => {
+    const b = groupKeyOf(r);
     counts[b] = (counts[b] || 0) + 1;
   });
   let lastBase = null;
 
-  S.entry.forEach((r) => {
-    const base = groupKey(r);
+  rows.forEach((r) => {
+    const base = groupKeyOf(r);
+    const multi = isMulti(r);
     if (base !== lastBase) {
       const gh = el('li', 'entry-group');
-      gh.appendChild(el('span', 'entry-group__name', base));
-      const n = counts[base];
-      if (isPach) gh.appendChild(el('span', 'entry-group__n', n + ' 台'));
-      else if (n > 1) gh.appendChild(el('span', 'entry-group__n', n + ' 个卡头'));
+      if (multi) {
+        gh.appendChild(el('span', 'entry-group__name', baseOf(r)));
+        if (r.brand) gh.appendChild(el('span', 'entry-group__tag machine__tag', r.brand));
+        gh.appendChild(el('span', 'entry-group__n', counts[base] + ' 个卡头'));
+      } else if (isPach) {
+        gh.appendChild(el('span', 'entry-group__name', r.brand || '未分品牌'));
+        gh.appendChild(el('span', 'entry-group__n', counts[base] + ' 台'));
+      } else {
+        gh.appendChild(el('span', 'entry-group__name', baseOf(r)));
+        if (counts[base] > 1) gh.appendChild(el('span', 'entry-group__n', counts[base] + ' 个卡头'));
+      }
       ul.appendChild(gh);
       lastBase = base;
     }
@@ -631,9 +670,10 @@ function renderEntry() {
     const id = el('div', 'lrow__id');
     const pc = (r.pcomms || []).filter((x) => x && x.comm);
     const nm = /^(.*?)\s+(\d{5,})$/.exec(r.name || '');
-    // 两种机台都带机台名：凤凰城001 P1：671567 / 塔兰弹珠机-001 P1：817879
-    // 拆分出来的「(2)(3)」不显示——同组里靠 P 位区分
-    id.appendChild(el('span', 'lrow__name', baseName(nm ? nm[1] : r.name) || r.name));
+    // 组头已经写了机台名：多卡头的组里卡上只写 P 位；单卡头（按品牌分组）才写机台名
+    if (!multi) {
+      id.appendChild(el('span', 'lrow__name', baseName(nm ? nm[1] : r.name) || r.name));
+    }
     if (pc.length) {
       pc.forEach((x) => id.appendChild(el('span', 'lrow__comm', (x.p || '未标') + '：' + x.comm)));
     } else if (nm) {
@@ -899,7 +939,7 @@ function photoBox(row, shopId, day, poi) {
   const file = document.createElement('input');
   file.type = 'file';
   file.accept = 'image/*';
-  file.capture = 'environment';     // 手机上只让拍，不从相册挑
+  // 不写 capture：交给手机自己弹「拍照 / 相册 / 文件」，店长自己选
   file.hidden = true;
 
   const paint = () => {
@@ -922,12 +962,17 @@ function photoBox(row, shopId, day, poi) {
   thumb.addEventListener('click', () => {
     const live = row.photos.filter((p) => !p.expired);
     if (!live.length) { file.click(); return; }
-    openViewer(live, 0, row.name);   // 从第一张开始看
+    openViewer(live, 0, row.name, (it) => {
+      row.photos = (row.photos || []).filter((p) => p.id !== it.id);
+      paint();
+      if (typeof updateProgress === 'function') updateProgress();
+    });   // 从第一张开始看
   });
   thumb.appendChild(img);
   thumb.appendChild(badge);
 
   btn.addEventListener('click', () => file.click());
+
   file.addEventListener('change', async () => {
     const f = file.files && file.files[0];
     file.value = '';
@@ -957,7 +1002,7 @@ function photoBox(row, shopId, day, poi) {
 /* ------------------------------------------------------------ 看大图 */
 let _viewer = null;
 
-function openViewer(list, start, title) {
+function openViewer(list, start, title, onDelete) {
   const items = (list || []).filter((x) => x && !x.expired);
   if (!items.length) { toast('照片已过期'); return; }
   if (_viewer) { _viewer.remove(); _viewer = null; }
@@ -976,6 +1021,9 @@ function openViewer(list, start, title) {
   close.setAttribute('aria-label', '关闭');
   const dl = el('button', 'vw__dl', '保存到相册');
   dl.type = 'button';
+  const del = el('button', 'vw__del', '删除');
+  del.type = 'button';
+  del.setAttribute('aria-label', '删除这张照片');
 
   prev.type = 'button'; next.type = 'button';
 
@@ -1018,6 +1066,28 @@ function openViewer(list, start, title) {
   };
   dl.addEventListener('click', (e) => { e.stopPropagation(); saveCurrent(); });
 
+  // 传错了、拍糊了：当场删掉，不用回总部
+  del.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const it = items[idx];
+    if (!it) return;
+    if (!window.confirm('删掉这张照片？删了就找不回来')) return;
+    del.disabled = true;
+    try {
+      await api('/api/photo/delete', { id: it.id });
+      items.splice(idx, 1);
+      if (typeof onDelete === 'function') onDelete(it);
+      toast('照片已删');
+      if (!items.length) { done(); return; }
+      if (idx > items.length - 1) idx = items.length - 1;
+      show(idx);
+    } catch (err) {
+      toast(String(err.message || err), 'bad');
+    } finally {
+      del.disabled = false;
+    }
+  });
+
   const show = async (n) => {
     idx = n;
     counter.textContent = (n + 1) + ' / ' + items.length;
@@ -1051,6 +1121,7 @@ function openViewer(list, start, title) {
   box.appendChild(counter);
   box.appendChild(close);
   box.appendChild(dl);
+  box.appendChild(del);
   stage.appendChild(img);
   root.appendChild(box);
   document.body.appendChild(root);
@@ -1063,7 +1134,7 @@ async function openDayPhotos(r) {
   try {
     const d = await api('/api/photos?shop_id=' + encodeURIComponent(S.shopId)
       + '&day=' + encodeURIComponent(S.day) + '&unit_id=' + encodeURIComponent(r.unit_id));
-    openViewer(d.photos || [], 0, r.name);
+    openViewer(d.photos || [], 0, r.name, () => loadRecon());
   } catch (e) {
     toast(String(e.message || e), 'bad');
   }
@@ -1177,6 +1248,7 @@ function toneOf(text) {
   return '';
 }
 
+
 function statusTag(text) {
   const s = el('span', 'st');
   s.dataset.tone = toneOf(text);
@@ -1223,8 +1295,16 @@ function renderRecon() {
   // 空壳机台（没卡头也没读数）不进核对表——历史拆分留下的残骸
   d.rows = d.rows.filter((r) => (r.comms || []).length || r.in_r !== null || r.out_r !== null
     || r.meter !== null);
-  // 同一台机的几行排在一起（弹珠机按品牌），组内按 P 位
-  d.rows = groupByName(d.rows.slice(), pach);
+  // 分组键：多卡头弹珠机按机台（一台机一组），只有 1 个卡头的弹珠机按品牌，推币机按机台
+  const baseOf = (r) => baseName(r.name) || r.name;
+  const size = {};
+  d.rows.forEach((r) => { const b = baseOf(r); size[b] = (size[b] || 0) + 1; });
+  const isMulti = (r) => pach && (size[baseOf(r)] > 1 || (r.comms || []).length > 1);
+  const keyOf = (r) => (isMulti(r) ? 'A\t' + baseOf(r)
+    : (pach ? 'B\t' + (r.brand || '未分品牌') : 'K\t' + baseOf(r)));
+  d.rows.sort((a, b) => String(keyOf(a)).localeCompare(String(keyOf(b)), 'zh-Hans')
+    || pNum((a.poss || [])[0]) - pNum((b.poss || [])[0])
+    || String(a.name).localeCompare(String(b.name), 'zh-Hans'));
   document.querySelectorAll('#reconKind .seg__b').forEach((b) => {
     b.setAttribute('aria-selected', b.dataset.kind === S.kind ? 'true' : 'false');
   });
@@ -1240,8 +1320,7 @@ function renderRecon() {
   });
   head.appendChild(hr);
 
-  // 一台机一组：组头写机台名（弹珠机写品牌），组里一行一个卡头；合并的只有一行
-  const keyOf = (r) => (pach ? (r.brand || '未分品牌') : (baseName(r.name) || r.name));
+  // 一台机一组：组头写机台名（单卡头弹珠机写品牌），组里一行一个卡头；合并的只有一行
   // 同一个卡头在组里只留一行：优先保留有照片 / 有读数 / 有宝点数的那行（拆分合并留下的空壳会被挤掉）
   const weight = (r) => ((r.photos || 0) ? 4 : 0)
     + ((r.in_r !== null && r.in_r !== undefined) || (r.out_r !== null && r.out_r !== undefined) ? 2 : 0)
@@ -1279,22 +1358,42 @@ function renderRecon() {
       sharedGroup.add(keyOf(r));
     }
   });
+  // 区间里有几天没取到数：不出数、不参与合计，状态直接写清楚（下次提交会自动补）
+  d.rows.forEach((r) => {
+    if (r.win_missing > 0) {
+      r._gap = r.win_missing;
+      r.up = null;
+      r.head = null;
+      r.diff = null;
+      r.status = '缺数';
+    }
+  });
+
   // 本次填了 / 没填分开看：没填不等于漏填，周填月填的会显示上次哪天
   const emptyRows = d.rows.filter((r) => r.status === '今天还没填');
   const filledRows = d.rows.filter((r) => r.status !== '今天还没填');
-  const f = S.reconFilter || 'filled';
+  // 默认看「本次已填」，但一次都没填时直接展示未填，否则整页空着像坏了
+  let f = S.reconFilter || 'filled';
+  if (f === 'filled' && !filledRows.length && emptyRows.length) f = 'empty';
   const nF = $('nFilled'), nE = $('nEmpty'), nA = $('nAll');
   if (nF) nF.textContent = filledRows.length;
   if (nE) nE.textContent = emptyRows.length;
   if (nA) nA.textContent = d.rows.length;
+  // 手机上标签用短名，否则「本次已填 + 数字」会被挤成两行
+  const segName = { filled: '已填', empty: '未填', all: '全部' };
   document.querySelectorAll('#reconFilter .seg__b').forEach((b) => {
     b.setAttribute('aria-selected', b.dataset.f === f ? 'true' : 'false');
+    const txt = isPhone() ? segName[b.dataset.f] : { filled: '本次已填', empty: '未填', all: '全部' }[b.dataset.f];
+    if (txt && b.firstChild && b.firstChild.nodeType === 3) {
+      b.firstChild.nodeValue = txt + ' ';
+    }
   });
 
   const body = $('reconBody');
   body.innerHTML = '';
 
   const paint = (list) => {
+    S._painted = list;
     let lastGroup = null;
     list.forEach((r) => {
     const g = keyOf(r);
@@ -1302,9 +1401,17 @@ function renderRecon() {
       const gtr = el('tr', 'recon-group');
       const gtd = el('td');
       gtd.colSpan = Math.max(1, cols.length);
-      gtd.appendChild(el('span', 'recon-group__name', g));
-      gtd.appendChild(el('span', 'recon-group__n',
-        pach ? (counts[g] + ' 台') : (counts[g] + ' 个卡头')));
+      if (isMulti(r)) {
+        gtd.appendChild(el('span', 'recon-group__name', baseOf(r)));
+        if (r.brand) gtd.appendChild(el('span', 'recon-group__tag machine__tag', r.brand));
+        gtd.appendChild(el('span', 'recon-group__n', counts[g] + ' 个卡头'));
+      } else if (pach) {
+        gtd.appendChild(el('span', 'recon-group__name', r.brand || '未分品牌'));
+        gtd.appendChild(el('span', 'recon-group__n', counts[g] + ' 台'));
+      } else {
+        gtd.appendChild(el('span', 'recon-group__name', baseOf(r)));
+        gtd.appendChild(el('span', 'recon-group__n', counts[g] + ' 个卡头'));
+      }
       if (sharedGroup.has(g)) {
         gtd.appendChild(el('span', 'recon-group__tag machine__tag machine__tag--shared', '共用码表'));
       }
@@ -1314,12 +1421,16 @@ function renderRecon() {
     }
 
     const tr = el('tr');
+    tr.__row = r;                     // 只有真正的数据行才有，分段标题行没有
+    tr.dataset.uid = String(r.unit_id);
+    S._rowByUid = S._rowByUid || {};
+    S._rowByUid[String(r.unit_id)] = r;
     cols.forEach((c) => {
       if (c.key === 'name') {
         const tdName = el('td', 'name');
         // 组头已经有名字了，卡上写「P位：通讯ID」（合并的写 P1–P4）
-        // 弹珠机一台一行，行里还得带机台名，不然同品牌下分不出是哪台
-        if (pach) tdName.appendChild(el('span', 'tbl__mach', baseName(r.name) + ' '));
+        // 多卡头的组里机台名已经在组头，卡上不再重复
+        if (pach && !isMulti(r)) tdName.appendChild(el('span', 'tbl__mach', baseName(r.name) + ' '));
         const ps = (r.poss || []).filter(Boolean);
         const one = ps.length === 1;
         const nm2 = /^(.*?)\s+(\d{5,})$/.exec(r.name || '');
@@ -1334,6 +1445,10 @@ function renderRecon() {
         if (r.win_days && r.win_days > 1) {
           tdName.appendChild(el('span', 'recon-win',
             '区间 ' + md(r.win_from) + '~' + md(d.day) + '（' + r.win_days + ' 天）'));
+        }
+        if (r._gap) {
+          tdName.appendChild(el('span', 'recon-win recon-win--bad',
+            '窗口内 ' + r._gap + ' 天没取到数'));
         }
         // 没填的机台：把上次哪天填的写出来，周填/月填的一看就知道不是漏
         if (r.status === '今天还没填') {
@@ -1495,6 +1610,10 @@ function reconColumns(rows, pach, mode = 'page') {
     if (file) {
       cols.push({ key: 'up', label: '卡头上币', cls: 'num', text: (r) => num(r.up) });
       cols.push({ key: 'down', label: '卡头下币', cls: 'num', text: (r) => num(r.down) });
+      // 三路下分明细：蓝票/红票是原始张数，币是原始数量；合计在「卡头下币」
+      cols.push({ key: 'down_blue', label: '蓝票', cls: 'num', text: (r) => num(r.down_blue) });
+      cols.push({ key: 'down_red', label: '红票', cls: 'num', text: (r) => num(r.down_red) });
+      cols.push({ key: 'down_coin', label: '币', cls: 'num', text: (r) => num(r.down_coin) });
     }
     cols.push({ key: 'head', label: '卡头收币', cls: 'num', text: (r) => num(r.head) });
     if (file) {
@@ -1727,28 +1846,116 @@ function buildReconCsv(d, pach) {
 
 /* ------------------------------------------------------------ 全链 */
 async function loadOverview() {
-  try {
-    const d = await api(`/api/overview?day=${S.day}`);
-    $('ovLede').textContent = d.day + ' · ' + d.total.shops + ' 家门店';
-    $('ovDiff').textContent = fmt1(d.total.diff_ok);
-    $('ovDiff').dataset.tone = Math.abs(d.total.diff_ok) >= 1000 ? 'bad' : '';
-    $('ovMeta').textContent = `${d.total.units} 个码表 · ${d.total.ok} 台可核对 · 误差超千 ${d.total.big} 台`;
+  const paint = (d, dy) => {
+    const rows = d.rows || [];
+    const yMap = {};
+    ((dy && dy.rows) || []).forEach((r) => { yMap[r.shop_id] = r; });
 
+    // 指标条
+    const filled = rows.filter((r) => (r.ok || 0) > 0).length;
+    const bad = rows.filter((r) => Math.abs(r.diff_ok || 0) >= 500).length;
+    const miss = rows.filter((r) => !(r.ok > 0)).length;
+    const sum = rows.reduce((t, r) => t + (r.diff_ok || 0), 0);
+    const stats = $('ovStats');
+    if (stats) {
+      stats.innerHTML = '';
+      const mk = (k, v, tone) => {
+        const c = el('div', 'ov-stat');
+        c.appendChild(el('span', 'ov-stat__k', k));
+        const val = el('span', 'ov-stat__v', v);
+        if (tone) val.dataset.tone = tone;
+        c.appendChild(val);
+        stats.appendChild(c);
+      };
+      mk('已填报', filled + ' / ' + rows.length);
+      mk('还没填完', String(miss), miss ? 'warn' : '');
+      mk('有差异', String(bad), bad ? 'bad' : '');
+      mk('差异合计', fmt1(sum), Math.abs(sum) >= 500 ? 'bad' : '');
+    }
+
+    $('ovTitle').textContent = '今天 ' + rows.length + ' 家店';
+    $('ovLede').textContent = d.day + ' · 已填报 ' + filled + ' 家 · 还没填完 ' + miss + ' 家';
+
+    // 矩阵
     const body = $('ovBody');
     body.innerHTML = '';
-    $('ovEmpty').hidden = d.rows.length > 0;
-    d.rows.forEach((r) => {
+    $('ovEmpty').hidden = rows.length > 0;
+    const cmp = (r) => (r.ok > 0 ? r.diff_ok : null);
+    rows.slice().sort((x, y) => Math.abs(cmp(y) || 0) - Math.abs(cmp(x) || 0)).forEach((r) => {
       const tr = el('tr');
+      tr.dataset.shop = r.shop_id;
       tr.appendChild(el('td', 'name', r.shop));
-      tr.appendChild(el('td', 'num', nf.format(r.units)));
-      tr.appendChild(el('td', 'num', nf.format(r.ok)));
-      const td = el('td', 'num lead', fmt1(r.diff_ok));
-      if (Math.abs(r.diff_ok) >= 1000) td.dataset.tone = 'bad';
-      tr.appendChild(td);
-      tr.appendChild(el('td', 'num', fmt1(r.diff_all)));
-      tr.appendChild(el('td', 'num', nf.format(r.big)));
+      const cell = (v, isToday) => {
+        const td = el('td', 'num');
+        if (v === null) { td.textContent = '未填'; td.dataset.tone = 'mute'; return td; }
+        td.textContent = (v > 0 ? '+' : '') + fmt1(v);
+        if (Math.abs(v) >= 500) td.dataset.tone = 'bad';
+        else if (v !== 0) td.dataset.tone = 'warn';
+        else td.dataset.tone = 'ok';
+        return td;
+      };
+      tr.appendChild(cell(cmp(r), true));
+      const y = yMap[r.shop_id];
+      tr.appendChild(cell(y && y.ok > 0 ? y.diff_ok : null));
+      const td7 = el('td', 'num');
+      td7.textContent = '—';
+      td7.dataset.tone = 'mute';
+      tr.appendChild(td7);
+      const tdM = el('td', 'num');
+      const missN = Math.max(0, (r.units || 0) - (r.ok || 0));
+      tdM.textContent = missN ? missN + ' 台' : '—';
+      if (missN) tdM.dataset.tone = 'mute';
+      tr.appendChild(tdM);
       body.appendChild(tr);
     });
+
+    // 今天要处理
+    const tasks = $('ovTasks');
+    tasks.innerHTML = '';
+    const list = [];
+    rows.forEach((r) => {
+      if (r.ok > 0 && Math.abs(r.diff_ok) >= 1) {
+        list.push({ shop: r.shop, id: r.shop_id, v: r.diff_ok, kind: 'bad' });
+      } else if (!(r.ok > 0)) {
+        list.push({ shop: r.shop, id: r.shop_id, v: null, kind: 'miss', n: r.units });
+      }
+    });
+    list.sort((x, y) => Math.abs(y.v || 1e9) - Math.abs(x.v || 1e9));
+    $('ovTaskN').textContent = list.length + ' 件';
+    list.forEach((t) => {
+      const b = el('button', 'ov-task');
+      b.type = 'button';
+      b.dataset.shop = t.id;
+      b.dataset.act = 'openShop';
+      const dot = el('i', 'dot');
+      dot.dataset.tone = t.kind === 'miss' ? 'warn' : 'bad';
+      b.appendChild(dot);
+      const box = el('span', 'ov-task__b');
+      box.appendChild(el('span', 'ov-task__n', t.shop));
+      box.appendChild(el('span', 'ov-task__d',
+        t.kind === 'miss' ? (t.n || 0) + ' 台还没填' : '差异 ' + fmt1(t.v)));
+      b.appendChild(box);
+      const val = el('span', 'ov-task__v');
+      val.textContent = t.kind === 'miss' ? '未填' : fmt1(t.v);
+      val.dataset.tone = t.kind === 'miss' ? 'warn' : 'bad';
+      b.appendChild(val);
+      tasks.appendChild(b);
+    });
+    if (!list.length) {
+      tasks.appendChild(el('p', 'hint', '今天没有要处理的店'));
+    }
+  };
+
+  try {
+    const d = await api(`/api/overview?day=${S.day}`);
+    let dy = null;
+    try {
+      const yDay = new Date(S.day + 'T00:00:00');
+      yDay.setDate(yDay.getDate() - 1);
+      const ys = yDay.toISOString().slice(0, 10);
+      dy = await api(`/api/overview?day=${ys}`);
+    } catch (_) {}
+    paint(d, dy);
   } catch (e) {
     toast(String(e.message || e), 'bad');
   }
@@ -3161,7 +3368,9 @@ async function boot() {
         if (sp) sp.hidden = false;
         await loadSettings();
       }
-      await loadEntry();
+            // 切店后首页机型卡要重拉，否则还显示上一家店的机型
+      await loadHome().catch(() => {});
+await loadEntry();
       if (S.view === 'recon') loadRecon();
       if (S.view === 'overview') loadOverview();
       refreshBdState();
@@ -3379,6 +3588,9 @@ function applyRole() {
   const store = S.role === 'store';
   document.body.dataset.role = store ? 'store' : 'hq';
   $('tools').hidden = false;
+  // 总部看的是「概览 / 门店」，门店自己看的是「设置」
+  const navSet = $('navSettings');
+  if (navSet) navSet.textContent = store ? '设置' : '门店';
   const navOv = document.querySelector('.nav__item[data-view="overview"]');
   if (navOv) navOv.hidden = store || isPhone();   // 门店、手机都看不到全链
   const shopPick = $('shopPick');
@@ -3390,6 +3602,9 @@ function applyRole() {
 
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.nav__item').forEach((b) => {
+    b.addEventListener('click', () => setView(b.dataset.view));
+  });
+  document.querySelectorAll('.tabbar__b').forEach((b) => {
     b.addEventListener('click', () => setView(b.dataset.view));
   });
   $('btnSave').addEventListener('click', () => saveDraft($('btnSave')));
@@ -3472,3 +3687,215 @@ document.addEventListener('DOMContentLoaded', () => {
 
   boot().catch((e) => toast(String(e.message || e), 'bad'));
 });
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   核对页：点一行展开这台机这一段的账（上币 − 下分 = 卡头收币，比码表）
+   区间按一周一条：上币/下分都是区间合计，不按天摊开
+   ══════════════════════════════════════════════════════════════════════ */
+function reconRowDetail(r) {
+  const dl = el('dl', 'rdl');
+  const money = (v) => (v === null || v === undefined ? null : nf.format(Math.round(v)));
+  const add = (k, v, tone) => {
+    if (v === null || v === undefined || v === '') return;
+    const row = el('div', 'rdl__row');
+    row.appendChild(el('dt', 'rdl__k', k));
+    const dd = el('dd', 'rdl__v', v);
+    if (tone) dd.dataset.tone = tone;
+    row.appendChild(dd);
+    dl.appendChild(row);
+  };
+  const isPach = (r.fields || []).some((f) => f !== 'in_r') || r.kind === 'pachinko';
+
+  // 区间说明：一周一条，标清楚从哪天到哪天
+  if ((r.win_days || 1) > 1) {
+    add('这一段', (r.win_from || '') + ' ~ ' + (S.day || '') + '（' + r.win_days + ' 天）');
+  } else {
+    add('这一段', S.day + '（1 天）');
+  }
+
+  // 推币机：上币 − 三路下分（蓝/10 + 红/50 + 币/1）= 卡头收币
+  if (!isPach) {
+    add('上币（区间合计）', money(r.up));
+    const dec = (v) => (v === null || v === undefined ? null : String(Math.round(v * 100) / 100));
+    const hasMix = (r.down_blue || 0) + (r.down_red || 0) + (r.down_coin || 0) > 0;
+    if (hasMix) {
+      if (r.down_blue) {
+        add('蓝票（÷10）', dec(r.down_blue) + ' 张 → ' + dec((r.down_blue || 0) / 10) + ' 币');
+      }
+      if (r.down_red) {
+        add('红票（÷50）', dec(r.down_red) + ' 张 → ' + dec((r.down_red || 0) / 50) + ' 币');
+      }
+      if (r.down_coin) {
+        add('币（÷1）', dec(r.down_coin) + ' 币');
+      }
+    }
+    add('下分（区间合计）', money(r.down));
+    if (r.up !== null && r.up !== undefined) {
+      add('折算收币', money(r.up - (r.down || 0)));
+    }
+    add('卡头收币', money(r.head), null);
+    add('码表收币', money(r.meter));
+    add('误差', money(r.diff), r.diff !== null && Math.abs(r.diff) >= 1 ? 'bad' : null);
+  } else {
+    const pm = r.p || {};
+    add('码表投币', money(r.meter_in));
+    add('卡头投币', money(r.up));
+    add('码表投珠', money(pm.tokens));
+    add('中奖出珠', money(pm.win));
+    add('码表出卡', money(pm.cards));
+    add('收币误差', money(r.diff), r.diff !== null && Math.abs(r.diff) >= 1 ? 'bad' : null);
+    add('出卡率', pm.card_rate === null || pm.card_rate === undefined ? null
+      : (pm.card_rate * 100).toFixed(1) + '%');
+    add('成本率', pm.cost_rate === null || pm.cost_rate === undefined ? null
+      : (pm.cost_rate * 100).toFixed(1) + '%');
+  }
+
+  add('卡头', (r.comms || []).join(' / '));
+  add('状态', r.status);
+  if (r.win_missing > 0) {
+    add('缺数', '窗口内 ' + r.win_missing + ' 天没取到数（下次提交自动补）', 'bad');
+  }
+  if (!dl.childElementCount) dl.appendChild(el('div', 'rdl__row', '这台还没有可核对的数'));
+  return dl;
+}
+
+document.addEventListener('click', (e) => {
+  // 电脑端表格里所有列都摊开了，不需要再展开；只有手机端要点击看明细
+  if (!isPhone()) return;
+  const td = e.target.closest('#reconBody td');
+  if (!td) return;
+  if (e.target.closest('button, a, input, label, .pic-chip')) return;
+  const tr = td.parentElement;
+  if (!tr || tr.classList.contains('recon-group') || tr.classList.contains('recon-detail')) return;
+
+  const next = tr.nextElementSibling;
+  if (next && next.classList.contains('recon-detail')) {
+    next.remove();
+    tr.removeAttribute('data-open');
+    return;
+  }
+  document.querySelectorAll('#reconBody .recon-detail').forEach((x) => x.remove());
+  document.querySelectorAll('#reconBody tr[data-open]').forEach((x) => x.removeAttribute('data-open'));
+
+  // 分段标题（未填·N 台）不是数据行，靠 __row 区分，别按序号猜
+  const r = tr.__row;
+  if (!r) return;
+  const det = el('tr', 'recon-detail');
+  const cell = el('td');
+  const head = document.querySelectorAll('#reconHead th').length || 1;
+  cell.colSpan = Math.max(1, head);
+  cell.appendChild(reconRowDetail(r));
+  det.appendChild(cell);
+  tr.after(det);
+  tr.setAttribute('data-open', 'true');
+});
+
+
+/* 概览：点一行/一条任务 → 切到那家店的对账 */
+document.addEventListener('click', (e) => {
+  if (!document.getElementById('view-overview')
+      || document.getElementById('view-overview').hidden) return;
+  const tr = e.target.closest('#ovBody tr');
+  const task = e.target.closest('.ov-task');
+  const target = tr || task;
+  if (!target) return;
+  const id = target.dataset.shop;
+  if (!id) return;
+  S.shopId = id;
+  const sh = (S.shops || []).find((x) => x.id === id);
+  if (sh && typeof shopPicker !== 'undefined' && shopPicker) shopPicker.set(sh.name);
+  setView('recon');
+});
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   操作记录抽屉：这家店的改动一条条列出来（谁、哪天、哪台机、改了什么）
+   ══════════════════════════════════════════════════════════════════════ */
+function fmtTs(ts) {
+  if (!ts) return '';
+  return String(ts).replace('T', ' ').slice(5, 16);
+}
+
+async function openAuditDrawer() {
+  if (!MSHOP) { toast('先选一家门店', 'bad'); return; }
+  let d;
+  try {
+    d = await api('/api/audit?shop_id=' + encodeURIComponent(MSHOP.id));
+  } catch (e) {
+    toast(String(e.message || e), 'bad');
+    return;
+  }
+
+  const scrim = el('div', 'scrim scrim--drawer');
+  const drawer = el('aside', 'drawer');
+  drawer.setAttribute('role', 'dialog');
+  drawer.setAttribute('aria-modal', 'true');
+  drawer.setAttribute('aria-label', '操作记录');
+
+  const head = el('header', 'drawer__head');
+  const hb = el('div', 'drawer__hb');
+  hb.appendChild(el('h2', 'drawer__t', '操作记录'));
+  hb.appendChild(el('p', 'drawer__sub',
+    MSHOP.name + ' · ' + (d.rows || []).length + ' 条'));
+  head.appendChild(hb);
+  const close = el('button', 'btn btn--sm btn--quiet', '关闭');
+  close.type = 'button';
+  head.appendChild(close);
+  drawer.appendChild(head);
+
+  const body = el('div', 'drawer__body');
+  const rows = d.rows || [];
+  if (!rows.length) {
+    const em = el('div', 'empty');
+    em.appendChild(el('p', 'empty__t', '还没有记录'));
+    em.appendChild(el('p', 'empty__d', '改机台、改读数都会记在这里'));
+    body.appendChild(em);
+  } else {
+    const list = el('ul', 'alist');
+    rows.forEach((r) => {
+      const li = el('li', 'alist__i');
+      const top = el('div', 'alist__top');
+      top.appendChild(el('span', 'alist__t', fmtTs(r.ts)));
+      top.appendChild(el('span', 'alist__who', r.actor || r.by || ''));
+      li.appendChild(top);
+      const what = el('div', 'alist__what');
+      what.appendChild(el('span', 'alist__mach', r.name || (r.unit_id ? '机台 ' + r.unit_id : '门店')));
+      if (r.day) what.appendChild(el('span', 'alist__day', r.day));
+      li.appendChild(what);
+      if (r.field) {
+        const ch = el('div', 'alist__chg');
+        ch.appendChild(el('span', 'alist__k', r.field));
+        const before = (r.old_v === null || r.old_v === undefined) ? '空' : nf.format(Math.round(r.old_v));
+        const after = (r.new_v === null || r.new_v === undefined) ? '空' : nf.format(Math.round(r.new_v));
+        ch.appendChild(el('span', 'alist__v', before));
+        ch.appendChild(el('span', 'alist__arrow', '→'));
+        ch.appendChild(el('span', 'alist__v alist__v--new', after));
+        li.appendChild(ch);
+      }
+      if (r.note) li.appendChild(el('p', 'alist__note', r.note));
+      list.appendChild(li);
+    });
+    body.appendChild(list);
+  }
+  drawer.appendChild(body);
+
+  const closeAll = () => {
+    untrackDlg(closeAll);
+    drawer.remove();
+    scrim.remove();
+  };
+  close.addEventListener('click', closeAll);
+  scrim.addEventListener('click', closeAll);
+  trackDlg(closeAll);
+
+  document.body.appendChild(scrim);
+  document.body.appendChild(drawer);
+  requestAnimationFrame(() => drawer.dataset.open = 'true');
+  close.focus();
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#btnAudit')) openAuditDrawer();
+});
+

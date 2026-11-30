@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>码表核对</title>
-<link rel="stylesheet" href="theme.css?v=120">
-<link rel="stylesheet" href="app.css?v=138">
+<link rel="stylesheet" href="theme.css?v=173">
+<link rel="stylesheet" href="app.css?v=178">
 </head>
 <body>
 <a class="skip" href="#main">跳到主内容</a>
@@ -53,10 +53,10 @@
   <header class="topbar">
     <span class="brand">码表核对</span>
     <nav class="nav" aria-label="主视图">
-      <button class="nav__item" type="button" data-view="home" aria-current="page">首页</button>
+      <button class="nav__item" type="button" data-view="home" aria-current="page">填写</button>
       <button class="nav__item" type="button" data-view="recon">核对</button>
-      <button class="nav__item" type="button" data-view="overview" hidden>全链</button>
-      <button class="nav__item" type="button" data-view="settings">设置</button>
+      <button class="nav__item" type="button" data-view="overview" hidden>概览</button>
+      <button class="nav__item" type="button" data-view="settings" id="navSettings">设置</button>
     </nav>
     <div class="tools" id="tools" hidden>
       <div class="pick pick--sm" id="shopPick">
@@ -81,6 +81,7 @@
         <span class="conn__dot" aria-hidden="true"></span>
         <span id="connText">检查中</span>
       </button>
+      <a class="btn btn--sm btn--quiet" href="https://mancado.cn/cwsj/" title="回到任务平台">任务平台 ↗</a>
       <button class="btn btn--sm btn--quiet" type="button" id="btnLogout">退出</button>
     </div>
   </header>
@@ -95,11 +96,11 @@
     <!-- ============ 首页 ============ -->
     <section class="pane" id="view-home" hidden>
       <div class="pane__head">
-        <p class="eyebrow">首页</p>
-        <h1 class="h1">选择机台</h1>
-        <p class="lede">推币机和弹珠机分开抄，码表不混在一起。</p>
+        <p class="eyebrow">填写</p>
+        <h1 class="h1">填写码表</h1>
+        <p class="lede">推币机和弹珠机分开填，填完在核对页看差异。</p>
       </div>
-      <button class="scan-cta" type="button" id="btnScan">
+      <button class="scan-cta" type="button" id="btnScan" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V6a2 2 0 012-2h3M20 9V6a2 2 0 00-2-2h-3M4 15v3a2 2 0 002 2h3M20 15v3a2 2 0 01-2 2h-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M3 12h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         <span>扫码填数</span>
         <small>对准机台上的二维码</small>
@@ -124,7 +125,7 @@
       </div>
 
       <section class="sheet" id="confirmPanel" hidden>
-        <h2 class="sheet__h">先核对这家店的推币机</h2>
+        <h2 class="sheet__h">先核对这家店的机台</h2>
         <p class="sheet__p">自动拉到的清单。不该核对的取消勾选，确认后进入填写。</p>
         <ul class="sheet__list" id="confirmList"></ul>
         <div class="row">
@@ -190,43 +191,43 @@
       </div>
     </section>
 
-    <!-- ============ 全链 ============ -->
+    <!-- ============ 概览（总部） ============ -->
     <section class="pane" id="view-overview" hidden>
       <div class="pane__head">
-        <p class="eyebrow">全链</p>
-        <h1 class="h1">全链</h1>
-        <p class="lede" id="ovLede">所有门店当天的误差汇总</p>
+        <p class="eyebrow">概览</p>
+        <h1 class="h1" id="ovTitle">今天 0 家店</h1>
+        <p class="lede" id="ovLede">各店当天对账汇总</p>
       </div>
 
-      <div class="card">
-        <div class="figure">
-        <span class="figure__k">全链误差合计 · 仅正常行</span>
-        <span class="figure__v" id="ovDiff">0</span>
-          <span class="figure__meta" id="ovMeta">-</span>
+      <div class="ov-stats" id="ovStats"></div>
+
+      <div class="ov-grid">
+        <div class="ov-main">
+          <div class="ov-head">
+            <b>各店差异</b><span>点一行进这家店</span>
+          </div>
+          <div class="ov-tablewrap">
+            <table class="ov-table">
+              <thead>
+                <tr>
+                  <th>门店</th><th class="num">今天</th><th class="num">昨天</th>
+                  <th class="num">近 7 天</th><th class="num">未填</th>
+                </tr>
+              </thead>
+              <tbody id="ovBody"></tbody>
+            </table>
+          </div>
         </div>
-      </div>
 
-
-      <div class="card card--flush">
-      <table class="tbl">
-        <caption class="sr-only">各门店当天核对汇总</caption>
-        <thead>
-          <tr>
-            <th scope="col">门店</th>
-            <th scope="col" class="num">码表</th>
-            <th scope="col" class="num">可核对</th>
-            <th scope="col" class="num">误差合计</th>
-            <th scope="col" class="num">含异常</th>
-            <th scope="col" class="num">≥1000</th>
-          </tr>
-        </thead>
-        <tbody id="ovBody"></tbody>
-      </table>
+        <aside class="ov-side">
+          <div class="ov-head"><b>今天要处理</b><span id="ovTaskN">0 件</span></div>
+          <div id="ovTasks"></div>
+        </aside>
       </div>
 
       <div class="empty" id="ovEmpty" hidden>
-        <p class="empty__t">还没有门店接入</p>
-        <p class="empty__d">去设置点「从宝点导入门店和机台」</p>
+        <p class="empty__t">还没有可汇总的门店</p>
+        <p class="empty__d">先在设置里把机台同步进来</p>
       </div>
     </section>
 
@@ -235,7 +236,7 @@
 
       <div id="shopPane">
         <div class="pane__head">
-          <p class="eyebrow">设置</p>
+          <p class="eyebrow">门店</p>
         <h1 class="h1">门店</h1>
           <p class="lede">门店和机台在这里维护，改完立刻生效。</p>
         </div>
@@ -260,6 +261,7 @@
           <button class="btn" type="button" id="btnQr">打印机台二维码</button>
           <button class="btn" type="button" id="btnBdSync" hidden>从后台同步机台信息</button>
           <button class="btn" type="button" id="btnJjSync" hidden>从鲸舰同步卡头</button>
+          <button class="btn btn--quiet" type="button" id="btnAudit">操作记录</button>
         </div>
 
         <p class="sr-only" id="machineLive" aria-live="polite"></p>
@@ -268,13 +270,28 @@
       </div>
     </section>
   </main>
+
 </div>
 
 <script src="vendor/jsQR.js"></script>
   <script src="ui.js?v=120"></script>
-<script src="app.js?v=141"></script>
+<script src="app.js?v=180"></script>
+
+  <nav class="tabbar" id="tabbar" aria-label="底部导航">
+    <button class="tabbar__b" type="button" data-view="home" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+      填写
+    </button>
+    <button class="tabbar__b" type="button" data-view="recon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      核对
+    </button>
+  </nav>
 </body>
 </html>
+
 
 
 
