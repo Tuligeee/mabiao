@@ -748,7 +748,7 @@ function updateProgress() {
   // 没填的机台不算「没拍照」：有的是按周/按月填的，今天本来就不该填
   const noPic = S.entry.filter((r) => r.active !== false && hasReading(r)
     && !(r.photos && r.photos.some((p) => !p.expired))).length;
-  const canSubmit = filled > 0 && noPic === 0;
+  const canSubmit = filled > 0;
   const sub = $('btnSubmit');
   if (sub) {
     sub.disabled = !canSubmit;
@@ -757,11 +757,11 @@ function updateProgress() {
   $('saveHint').textContent = filled === 0
     ? '先填至少一台'
     : (noPic
-      ? '还差 ' + noPic + ' 台没拍照'
+      ? '还差 ' + noPic + ' 台没拍照 · 仍可提交'
       : '本次填了 ' + filled + ' 台'
         + (filled < total ? '，其余 ' + (total - filled) + ' 台留到下次' : '')
         + '，可以提交');
-  $('btnToRecon').hidden = !canSubmit;
+  $('btnToRecon').hidden = filled === 0;
 }
 
 function makeCell(row, field, label, prevField, onChange) {
@@ -1193,9 +1193,11 @@ async function submitDay(btn) {
   }
   const noPic = filled.filter((r) => !(r.photos && r.photos.some((p) => !p.expired)));
   if (noPic.length) {
-    toast(noPic[0].name + ' 还没拍照', 'bad');
-    focusUnit(noPic[0].unit_id);
-    return;
+    const names = noPic.slice(0, 6).map((r) => baseName(r.name) || r.name).join('、');
+    const more = noPic.length > 6 ? ' 等 ' + noPic.length + ' 台' : '';
+    const ok = window.confirm('还有 ' + noPic.length + ' 台没拍照：\n' + names + more
+      + '\n\n照片只是核对凭证，不影响提交。仍要提交吗？');
+    if (!ok) return;
   }
   // 混着周期填：这次没填的机台不拦提交，但要说清楚留给下次
   const skipped = rows.filter((r) => !hasReading(r));
@@ -1361,7 +1363,7 @@ function renderRecon() {
     const out = [];
     groups.forEach((list) => {
       list.sort((a, b) => weight(b) - weight(a)
-        || String(((a.poss || [])[0] || '')).localeCompare(String(((b.poss || [])[0] || ''))));
+        || pNum((a.poss || [])[0]) - pNum((b.poss || [])[0]));
       const seen = new Set();
       list.forEach((r) => {
         const cs = (r.comms || []).map(String);
@@ -3409,8 +3411,8 @@ await loadEntry();
     pop: $('dayPop'),
     valueEl: $('dayVal'),
     value: S.day,
-    // 门店只能填/看昨天和今天，更早更晚的日期都是灰的；总部可以往前翻历史
-    min: () => (S.role === 'store' ? S.editDay : ''),
+    // 门店：填写页只能昨天/今天；核对页可以往前翻任意历史
+    min: () => (S.role === 'store' && S.view !== 'recon' ? S.editDay : ''),
     max: () => (S.role === 'store' ? S.today : (S.maxDay || S.editDay)),
     onChange: async (v) => {
       S.day = v;
@@ -3843,6 +3845,25 @@ function fmtTs(ts) {
   return String(ts).replace('T', ' ').slice(5, 16);
 }
 
+
+/* 操作记录里的字段名：库里存的是列名，页面上给人看中文 */
+const FIELD_CN = {
+  in_r: '入币读数',
+  out_r: '出币读数',
+  p_tokens: '投珠数',
+  p_out: '出珠数',
+  p_cards: '出卡数',
+  machine_delete: '删除机台',
+  machine_add: '新增机台',
+  machine_rename: '改名',
+  shared: '共用码表',
+  photo: '照片',
+};
+
+function fieldName(k) {
+  return FIELD_CN[k] || k;
+}
+
 async function openAuditDrawer() {
   if (!MSHOP) { toast('先选一家门店', 'bad'); return; }
   let d;
@@ -3891,12 +3912,16 @@ async function openAuditDrawer() {
       li.appendChild(what);
       if (r.field) {
         const ch = el('div', 'alist__chg');
-        ch.appendChild(el('span', 'alist__k', r.field));
-        const before = (r.old_v === null || r.old_v === undefined) ? '空' : nf.format(Math.round(r.old_v));
-        const after = (r.new_v === null || r.new_v === undefined) ? '空' : nf.format(Math.round(r.new_v));
-        ch.appendChild(el('span', 'alist__v', before));
-        ch.appendChild(el('span', 'alist__arrow', '→'));
-        ch.appendChild(el('span', 'alist__v alist__v--new', after));
+        ch.appendChild(el('span', 'alist__k', fieldName(r.field)));
+        const num = (v) => (v === null || v === undefined || typeof v !== 'number'
+          || !isFinite(v)) ? null : nf.format(Math.round(v));
+        const before = num(r.old_v);
+        const after = num(r.new_v);
+        if (before !== null || after !== null) {
+          ch.appendChild(el('span', 'alist__v', before === null ? '—' : before));
+          ch.appendChild(el('span', 'alist__arrow', '→'));
+          ch.appendChild(el('span', 'alist__v alist__v--new', after === null ? '—' : after));
+        }
         li.appendChild(ch);
       }
       if (r.note) li.appendChild(el('p', 'alist__note', r.note));
