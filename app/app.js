@@ -908,18 +908,19 @@ function blobToBase64(blob) {
 }
 
 // 照片带登录态取回来（<img src> 带不了 Authorization）
-async function loadPhoto(id) {
+async function loadPhoto(id, thumb) {
   S.photoUrls = S.photoUrls || {};
-  if (S.photoUrls[id]) return S.photoUrls[id];
+  const key = thumb ? id + '#t' : id;      // 缩略图与原图分开缓存，互不顶掉
+  if (S.photoUrls[key]) return S.photoUrls[key];
   const tok = getToken();
-  const r = await fetch(BASE + 'api/photo?id=' + encodeURIComponent(id),
+  const r = await fetch(BASE + 'api/photo' + (thumb ? '/thumb' : '') + '?id=' + encodeURIComponent(id),
     { headers: tok ? { Authorization: 'Bearer ' + tok } : {} });
   if (!r.ok) return null;
   const blob = await r.blob();
   S.photoBlobs = S.photoBlobs || {};
-  S.photoBlobs[id] = blob;
+  if (!thumb) S.photoBlobs[id] = blob;     // 存图/分享只认原图
   const url = URL.createObjectURL(blob);
-  S.photoUrls[id] = url;
+  S.photoUrls[key] = url;
   return url;
 }
 
@@ -979,7 +980,7 @@ function photoBox(row, shopId, day, poi, ro) {
     setLabel('加一张');
     badge.hidden = live.length < 2;
     badge.textContent = String(live.length);
-    loadPhoto(last.id).then((u) => { if (u) { img.src = u; img.hidden = false; } }).catch(() => {});
+    loadPhoto(last.id, true).then((u) => { if (u) { img.src = u; img.hidden = false; } }).catch(() => {});
   };
   paint();
 
