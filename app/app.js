@@ -441,6 +441,15 @@ async function saveScan(btn) {
 }
 
 /* ------------------------------------------------------------ 导航 */
+// 只有一种机型的店（嘻哈卡卡 36 台全是弹珠机）：进店就落在有数据的那个页签。
+// 不然核对/填写开在「推币机」上，一张空表，看着像系统坏了。
+function fitKind() {
+  const ks = new Set((S.units || []).map((u) => u.kind || 'pusher'));
+  if (!ks.size || ks.has(S.kind)) return false;
+  S.kind = ks.has('pachinko') ? 'pachinko' : 'pusher';
+  return true;
+}
+
 async function loadHome() {
   const d = await api(`/api/kinds?shop_id=${encodeURIComponent(S.shopId)}&day=${S.day}`);
   const wrap = $('kindList');
@@ -484,13 +493,14 @@ async function loadHome() {
 
 /* ------------------------------------------------------------ 录入 */
 async function loadEntry() {
-  // 门店可以填今天和昨天，选哪天就填哪天；只有日期不可用时才退回昨天
-  if (S.role === 'store' && S.editDay && (!S.day || S.day < S.editDay || S.day > S.today)) {
+  // 门店能改的只有今天和昨天；更早的日期可以翻出来看，但只读
+  if (!S.day || (S.today && S.day > S.today)) {
     S.day = S.editDay;
     if (dayPicker) dayPicker.set(S.day);
   }
   refreshBdState();
   const d = await api(`/api/entry?shop_id=${encodeURIComponent(S.shopId)}&day=${S.day}&kind=${S.kind}`);
+  S.canEdit = d.can_edit !== false;
   S.allRows = groupByName(d.rows.map((r) => Object.assign({}, r, { comm_count: r.comms.length })),
     S.kind === 'pachinko');
   S.confirmed = !!d.confirmed;
@@ -518,6 +528,7 @@ async function loadEntry() {
   if (S.role === 'store') {
     bits.push(window.matchMedia('(max-width: 767px)').matches ? S.day.slice(5) : S.day);
   }
+  if (!S.canEdit) bits.push('只能看，不能改');
   $('entryLede').textContent = bits.join(' · ');
   if (!S.confirmed) {
     $('confirmPanel').hidden = false;
@@ -625,6 +636,7 @@ function renderEntry() {
   // 推币机：一台机（几个卡头）归一组，组头写机台名，卡上只写 P 位 + 通讯ID
   // 弹珠机：多卡头的按机台归组（一台机一组，组里一行一个卡头）；只有 1 个卡头的仍按品牌
   const isPach = S.kind === 'pachinko';
+  const ro = S.canEdit === false;      // 更早的日期：门店只能看，不能改
   const baseOf = (r) => baseName(r.name) || r.name;
   const rows = S.entry.slice();
   const size = {};
@@ -696,16 +708,16 @@ function renderEntry() {
       const flds = r.fields || S.pachFields || [];
       const has = (k) => flds.indexOf(k) >= 0;
       inputs.dataset.n = String(flds.length);
-      if (has('in_r')) inputs.appendChild(makeCell(r, 'in_r', r.unit === 'bead' ? '投珠数' : '投币数', 'prev_in'));
-      if (has('p_tokens')) inputs.appendChild(makeCell(r, 'p_tokens', '投珠数', 'prev_tokens'));
-      if (has('p_out')) inputs.appendChild(makeCell(r, 'p_out', '出珠数', 'prev_out_total'));
-      if (has('p_cards')) inputs.appendChild(makeCell(r, 'p_cards', '出卡', 'prev_cards'));
+      if (has('in_r')) inputs.appendChild(makeCell(r, 'in_r', r.unit === 'bead' ? '投珠数' : '投币数', 'prev_in', null, ro));
+      if (has('p_tokens')) inputs.appendChild(makeCell(r, 'p_tokens', '投珠数', 'prev_tokens', null, ro));
+      if (has('p_out')) inputs.appendChild(makeCell(r, 'p_out', '出珠数', 'prev_out_total', null, ro));
+      if (has('p_cards')) inputs.appendChild(makeCell(r, 'p_cards', '出卡', 'prev_cards', null, ro));
     } else {
-      inputs.appendChild(makeCell(r, 'in_r', '入', 'prev_in'));
-      inputs.appendChild(makeCell(r, 'out_r', '出', 'prev_out'));
+      inputs.appendChild(makeCell(r, 'in_r', '入', 'prev_in', null, ro));
+      inputs.appendChild(makeCell(r, 'out_r', '出', 'prev_out', null, ro));
     }
     li.appendChild(inputs);
-    li.appendChild(photoBox(r, S.shopId, S.day, shopName()));
+    li.appendChild(photoBox(r, S.shopId, S.day, shopName(), ro));
 
     ul.appendChild(li);
   });
@@ -762,9 +774,15 @@ function updateProgress() {
         + (filled < total ? '，其余 ' + (total - filled) + ' 台留到下次' : '')
         + '，可以提交');
   $('btnToRecon').hidden = filled === 0;
+
+  // 只读的日期（更早的）：按钮收起来，别让人填半天再被服务端拒
+  const ro = S.canEdit === false;
+  $('btnSave').hidden = ro;
+  if (sub) sub.hidden = ro;
+  if (ro) $('saveHint').textContent = '这一天只能看，不能改；要补数据请找总部';
 }
 
-function makeCell(row, field, label, prevField, onChange) {
+function makeCell(row, field, label, prevField, onChange, ro) {
   const cell = el('label', 'cell');
   cell.appendChild(el('span', 'cell__k', label));
 
@@ -772,6 +790,11 @@ function makeCell(row, field, label, prevField, onChange) {
   input.type = 'text';
   input.inputMode = 'numeric';
   input.autocomplete = 'off';
+  if (ro) {
+    input.readOnly = true;
+    input.classList.add('input--ro');
+    input.setAttribute('aria-readonly', 'true');
+  }
   input.setAttribute('aria-label', row.name + ' 今日' + (label === '入' ? '入币' : '出币'));
   input.placeholder = '';
   if (row[field] !== null && row[field] !== undefined) input.value = String(row[field]);
@@ -792,6 +815,7 @@ function makeCell(row, field, label, prevField, onChange) {
     d.dataset.neg = diff < 0 ? 'true' : 'false';
   };
   input.addEventListener('input', () => {
+    if (ro) return;                 // 只读日期：就算有脚本改值，也不写进行数据
     const raw = String(input.value || '').replace(/[,\s]/g, '');
     const v = raw === '' ? null : Number(raw);
     input.setAttribute('aria-invalid', raw !== '' && !isFinite(v) ? 'true' : 'false');
@@ -800,9 +824,9 @@ function makeCell(row, field, label, prevField, onChange) {
     if (onChange) onChange();
     else updateProgress();
   });
-  input.addEventListener('focus', () => input.select());
+  input.addEventListener('focus', () => { if (!ro) input.select(); });
   input.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
+    if (ro || e.key !== 'Enter') return;
     e.preventDefault();
     const all = [...document.querySelectorAll('#entryList .input--num')];
     const i = all.indexOf(input);
@@ -913,7 +937,7 @@ async function uploadPhoto(shopId, day, row, file, poi) {
 }
 
 // 每台机：缩略图（点开看大图）+ 拍照按钮；一块码表一天可以拍多张
-function photoBox(row, shopId, day, poi) {
+function photoBox(row, shopId, day, poi, ro) {
   const box = el('div', 'pic');
   row.photos = row.photos || [];
 
@@ -994,43 +1018,200 @@ function photoBox(row, shopId, day, poi) {
   });
 
   box.appendChild(thumb);
-  box.appendChild(btn);
-  box.appendChild(file);
+  if (!ro) box.appendChild(btn);   // 只读的日期不给拍照按钮，照片照样能点开看
+  if (!ro) box.appendChild(file);
   return box;
 }
 
 /* ------------------------------------------------------------ 看大图 */
 let _viewer = null;
 
+// 工具条图标：线框 + currentColor，不引外部资源
+const VW_ICON = {
+  rotl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4.5V9h4.5"/></svg>',
+  rotr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M21 4.5V9h-4.5"/></svg>',
+  zoomOut: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M7.5 10.5h6"/></svg>',
+  zoomIn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M7.5 10.5h6M10.5 7.5v6"/></svg>',
+  fit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>',
+  save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M4 20h16"/></svg>',
+  del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="m6.5 7 1 13h9l1-13"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>',
+};
+
 function openViewer(list, start, title, onDelete) {
   const items = (list || []).filter((x) => x && !x.expired);
   if (!items.length) { toast('照片已过期'); return; }
   if (_viewer) { _viewer.remove(); _viewer = null; }
   let idx = Math.min(Math.max(0, start | 0), items.length - 1);
+  // 看图状态：旋转角度 / 缩放倍数 / 拖动位移（都在当前这张图上，换图即复位）
+  let rot = 0, zoom = 1, panX = 0, panY = 0, drag = null;
 
   const root = el('div', 'vw');
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
+  root.setAttribute('aria-label', (title ? title + ' · ' : '') + '照片');
+  root.tabIndex = -1;
+
   const box = el('div', 'vw__box');
+  const bar = el('div', 'vw__bar');
+  bar.setAttribute('role', 'toolbar');
+  bar.setAttribute('aria-label', '照片操作');
   const stage = el('div', 'vw__stage');
   const img = el('img', 'vw__img');
+  img.alt = '';
   const counter = el('div', 'vw__count');
   const prev = el('button', 'vw__nav vw__nav--prev', '‹');
   const next = el('button', 'vw__nav vw__nav--next', '›');
-  const close = el('button', 'vw__close', '×');
-  close.setAttribute('aria-label', '关闭');
-  const dl = el('button', 'vw__dl', '保存到相册');
-  dl.type = 'button';
-  const del = el('button', 'vw__del', '删除');
-  del.type = 'button';
-  del.setAttribute('aria-label', '删除这张照片');
+  prev.type = 'button';
+  next.type = 'button';
+  prev.setAttribute('aria-label', '上一张');
+  next.setAttribute('aria-label', '下一张');
 
-  prev.type = 'button'; next.type = 'button';
+  const mk = (act, label, cls) => {
+    const b = el('button', 'vw__b' + (cls ? ' ' + cls : ''));
+    b.type = 'button';
+    b.dataset.act = act;
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    b.innerHTML = VW_ICON[act];
+    bar.appendChild(b);
+    return b;
+  };
+  const bRotL = mk('rotl', '向左旋转');
+  const bRotR = mk('rotr', '向右旋转');
+  bar.appendChild(el('span', 'vw__sep'));
+  const bOut = mk('zoomOut', '缩小');
+  const bIn = mk('zoomIn', '放大');
+  const bFit = mk('fit', '适应窗口');
+  bar.appendChild(el('span', 'vw__sep'));
+  const bSave = mk('save', '保存');
+  const bDel = mk('del', '删除', 'vw__b--del');
+  const bClose = el('button', 'vw__close');
+  bClose.type = 'button';
+  bClose.setAttribute('aria-label', '关闭');
+  bClose.title = '关闭';
+  bClose.innerHTML = VW_ICON.close;
+
+  // 图片按 contain 铺进 stage，再整体 transform；旋转 90° 后按长宽互换重新算适应倍数
+  const view = () => {
+    const r = stage.getBoundingClientRect();
+    const nw = img.naturalWidth || 1;
+    const nh = img.naturalHeight || 1;
+    const s0 = Math.min(r.width / nw, r.height / nh) || 1;
+    let w = nw * s0, h = nh * s0;
+    if (rot % 180) { const t = w; w = h; h = t; }
+    const k = (Math.min(1, r.width / w, r.height / h) || 1) * zoom;
+    const mx = Math.max(0, (w * k - r.width) / 2);
+    const my = Math.max(0, (h * k - r.height) / 2);
+    panX = Math.max(-mx, Math.min(mx, panX));
+    panY = Math.max(-my, Math.min(my, panY));
+    img.style.transform = 'translate(' + panX.toFixed(1) + 'px,' + panY.toFixed(1) + 'px)'
+      + ' rotate(' + rot + 'deg) scale(' + k.toFixed(3) + ')';
+    img.style.cursor = (mx > 0.5 || my > 0.5) ? 'grab' : 'default';
+    bIn.disabled = zoom >= 5;
+    bOut.disabled = zoom <= 1;
+    bFit.disabled = rot === 0 && zoom === 1 && !panX && !panY;
+  };
+  const setZoom = (v) => {
+    zoom = Math.max(1, Math.min(5, v));
+    if (zoom === 1) { panX = 0; panY = 0; }
+    view();
+  };
+  const turn = (d) => {
+    rot = (rot + d + 360) % 360;
+    panX = 0; panY = 0;
+    view();
+  };
+  const fitAll = () => { rot = 0; zoom = 1; panX = 0; panY = 0; view(); };
+
+  bRotL.addEventListener('click', () => turn(-90));
+  bRotR.addEventListener('click', () => turn(90));
+  bOut.addEventListener('click', () => setZoom(zoom / 1.25));
+  bIn.addEventListener('click', () => setZoom(zoom * 1.25));
+  bFit.addEventListener('click', fitAll);
+  img.addEventListener('load', view);
+
+  // 手势：单指拖动（放大后）/ 双指捏合 / 单击显隐操作栏 / 双击缩放 / 左右滑换图 / 下滑关闭
+  const pts = new Map();
+  let pinch = null, moved = false, tapTimer = null, downAt = null;
+  const uiToggle = () => { if (isPhone()) root.classList.toggle('vw--bare'); };
+
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { stage.setPointerCapture(e.pointerId); } catch (err) { /* 老浏览器忽略 */ }
+    if (pts.size === 1) {
+      moved = false;
+      downAt = { x: e.clientX, y: e.clientY };
+      drag = zoom > 1 ? { x: e.clientX, y: e.clientY, px: panX, py: panY } : null;
+      if (drag) img.style.cursor = 'grabbing';
+    } else if (pts.size === 2) {
+      drag = null;
+      const [a, b] = [...pts.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: zoom };
+    }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pts.size >= 2) {
+      const [a, b] = [...pts.values()];
+      setZoom(pinch.z * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
+      moved = true;
+      return;
+    }
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+    panX = drag.px + dx;
+    panY = drag.py + dy;
+    view();
+    img.style.cursor = 'grabbing';
+  });
+  const endDrag = (e) => {
+    pts.delete(e.pointerId);
+    if (pts.size < 2) pinch = null;
+    if (pts.size) return;
+    drag = null;
+    img.style.cursor = 'default';
+    view();
+    if (!downAt) return;
+    const dx = e.clientX - downAt.x, dy = e.clientY - downAt.y;
+    downAt = null;
+    if (zoom > 1) return;                 // 放大状态只拖图，不翻页也不关
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      moved = true;
+      if (dx < 0 && idx < items.length - 1) show(idx + 1);
+      else if (dx > 0 && idx > 0) show(idx - 1);
+    } else if (dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+      moved = true;
+      done();
+    }
+  };
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+
+  // 单击显隐操作栏；双击缩放（所以单击要等一下，避免双击时闪一下）
+  stage.addEventListener('click', () => {
+    if (moved) { moved = false; return; }
+    if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; return; }
+    tapTimer = setTimeout(() => { tapTimer = null; uiToggle(); }, 240);
+  });
+  stage.addEventListener('dblclick', () => {
+    if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; }
+    setZoom(zoom > 1 ? 1 : 2.5);
+  });
+  stage.addEventListener('wheel', (e) => {
+    if (!img.naturalWidth) return;
+    e.preventDefault();
+    setZoom(zoom * (e.deltaY < 0 ? 1.15 : 0.87));
+  }, { passive: false });
 
   // iOS Safari 不认 <a download>，会变成「下载到文件」；有分享能力就走系统分享面板
   // （里面才有「存储图像」＝存进相册），没有才退回下载。
   const saveCurrent = async () => {
     const it = items[idx];
+    if (!it) return;
     const base = (title || 'meter') + '_' + String(it.at || '').replace(/[^\d]/g, '').slice(0, 12);
     const name = base + '.jpg';
     // 大图已经加载过，blob 就在缓存里：先走同步分享，iOS 才不会把手势判失效
@@ -1040,11 +1221,7 @@ function openViewer(list, start, title, onDelete) {
       const file = new File([blob], name, { type: 'image/jpeg' });
       if (!navigator.canShare({ files: [file] })) return false;
       navigator.share({ files: [file], title: name })
-        .then(() => {
-          toast('已保存到相册');
-          dl.textContent = '已保存 ✓';
-          setTimeout(() => { dl.textContent = '保存到相册'; }, 2000);
-        })
+        .then(() => toast('已保存到相册'))
         .catch((e) => {
           if (e && e.name === 'AbortError') return;      // 用户自己取消了
           toast('没存上，长按图片也能存', 'bad');
@@ -1064,15 +1241,19 @@ function openViewer(list, start, title, onDelete) {
     document.body.removeChild(a);
     toast('浏览器不支持直接存相册，已下载到文件；长按图片也能存');
   };
-  dl.addEventListener('click', (e) => { e.stopPropagation(); saveCurrent(); });
+  bSave.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    bSave.disabled = true;
+    try { await saveCurrent(); } finally { bSave.disabled = false; }
+  });
 
   // 传错了、拍糊了：当场删掉，不用回总部
-  del.addEventListener('click', async (e) => {
+  bDel.addEventListener('click', async (e) => {
     e.stopPropagation();
     const it = items[idx];
     if (!it) return;
     if (!window.confirm('删掉这张照片？删了就找不回来')) return;
-    del.disabled = true;
+    bDel.disabled = true;
     try {
       await api('/api/photo/delete', { id: it.id });
       items.splice(idx, 1);
@@ -1084,12 +1265,13 @@ function openViewer(list, start, title, onDelete) {
     } catch (err) {
       toast(String(err.message || err), 'bad');
     } finally {
-      del.disabled = false;
+      bDel.disabled = false;
     }
   });
 
   const show = async (n) => {
     idx = n;
+    rot = 0; zoom = 1; panX = 0; panY = 0;
     counter.textContent = (n + 1) + ' / ' + items.length;
     prev.disabled = n <= 0;
     next.disabled = n >= items.length - 1;
@@ -1098,36 +1280,56 @@ function openViewer(list, start, title, onDelete) {
     const u = await loadPhoto(items[n].id).catch(() => null);
     stage.dataset.loading = 'false';
     if (u) img.src = u;
+    view();
   };
   prev.addEventListener('click', (e) => { e.stopPropagation(); if (idx > 0) show(idx - 1); });
   next.addEventListener('click', (e) => { e.stopPropagation(); if (idx < items.length - 1) show(idx + 1); });
-  close.addEventListener('click', (e) => { e.stopPropagation(); done(); });
+  bClose.addEventListener('click', (e) => { e.stopPropagation(); done(); });
   root.addEventListener('click', (e) => { if (e.target === root || e.target === box) done(); });
+
   const onKey = (e) => {
-    if (e.key === 'Escape') done();
+    if (e.key === 'Escape') { done(); return; }
     if (e.key === 'ArrowLeft' && idx > 0) show(idx - 1);
     if (e.key === 'ArrowRight' && idx < items.length - 1) show(idx + 1);
+    if (e.key === '+' || e.key === '=') setZoom(zoom * 1.25);
+    if (e.key === '-') setZoom(zoom / 1.25);
+    if (e.key === '0') fitAll();
+    if (e.key === 'r' || e.key === 'R') turn(90);
   };
   document.addEventListener('keydown', onKey);
+  // Tab 不跑出弹层（背后页面此时不可操作）
+  const onTab = (e) => {
+    if (e.key !== 'Tab') return;
+    const list2 = [...root.querySelectorAll('button:not([disabled])')];
+    if (!list2.length) return;
+    const first = list2[0], last = list2[list2.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+  root.addEventListener('keydown', onTab);
+  const onResize = () => view();
+  window.addEventListener('resize', onResize);
+
   const done = () => {
     document.removeEventListener('keydown', onKey);
+    window.removeEventListener('resize', onResize);
     root.remove();
     _viewer = null;
     document.body.style.overflow = '';
   };
 
   if (items.length > 1) { box.appendChild(prev); box.appendChild(next); }
+  box.appendChild(bar);
   box.appendChild(stage);
   box.appendChild(counter);
-  box.appendChild(close);
-  box.appendChild(dl);
-  box.appendChild(del);
+  box.appendChild(bClose);
   stage.appendChild(img);
   root.appendChild(box);
   document.body.appendChild(root);
   document.body.style.overflow = 'hidden';
   _viewer = root;
   show(idx);
+  root.focus();
 }
 
 async function openDayPhotos(r) {
@@ -1146,7 +1348,7 @@ function refreshNote() {
   const note = $('entryNote');
   if (!bad.length) { note.hidden = true; return; }
   note.hidden = false;
-  $('noteT').textContent = '有 ' + bad.length + ' 个读数比昨天小';
+  $('noteT').textContent = '有 ' + bad.length + ' 个码表比昨天小';
   $('noteD').textContent = bad.map((r) => r.name).join('、') + '。保存后在核对里标成待确认。';
 }
 
@@ -1235,13 +1437,14 @@ async function submitDay(btn) {
 
 /* ------------------------------------------------------------ 核对 */
 const TONE = {
-  '正常': 'ok',
-  '第一次填': 'warn',
-  '读数比昨天小': 'bad',
-  '今天还没填': 'warn',
-  '卡头今天没有数据': 'warn',
-  '卡头窗口内没有数据': 'warn',
+  '正常': 'ok',                    // 绿
+  '有误差': 'warn',                // 黄：两边都有数但差不为 0
+  '码表比昨天小': 'bad',           // 红：读数倒退，要人查
+  '卡头窗口内没有数据': 'mute',     // 灰：宝点没数，不是错
+  '卡头今天没有数据': 'mute',
   '只抄表（无卡头）': 'mute',
+  '第一次填': 'warn',
+  '今天还没填': 'warn',
 };
 
 function toneOf(text) {
@@ -1545,10 +1748,15 @@ function renderRecon() {
   $('reconEmpty').hidden = shown > 0;
   if (!shown) {
     const t = $('reconEmpty').querySelector('.empty__t');
+    const dsc = $('reconEmpty').querySelector('.empty__d');
+    // 这家店压根没有这一类机台：别说「还没填」，会让人以为漏抄了
+    const noKind = !(S.units || []).some((u) => (u.kind || 'pusher') === S.kind);
     if (t) {
-      t.textContent = f === 'filled' ? '这次还没有填的机台'
-        : (f === 'empty' ? '没有未填的机台' : '这一天还没有核对结果');
+      t.textContent = noKind ? ('这家店没有' + (S.kind === 'pachinko' ? '弹珠机' : '推币机'))
+        : (f === 'filled' ? '这次还没有填的机台'
+          : (f === 'empty' ? '没有未填的机台' : '这一天还没有核对结果'));
     }
+    if (dsc) dsc.hidden = noKind;
   }
 }
 
@@ -1727,7 +1935,7 @@ function reasonDialog(r) {
   const cancel = el('button', 'btn btn--quiet', '取消');
   cancel.type = 'button';
   const closeAll = () => {
-    pops.forEach((p) => p.remove());
+    untrackDlg(closeAll);
     scrim.remove();
   };
   cancel.addEventListener('click', closeAll);
@@ -1743,6 +1951,7 @@ function reasonDialog(r) {
       });
       r.reason = picked;
       r.reason_note = note.value.trim();
+      untrackDlg(closeAll);
       scrim.remove();
       renderRecon();
       toast('已记录');
@@ -1756,7 +1965,7 @@ function reasonDialog(r) {
   dlg.appendChild(acts);
   scrim.appendChild(dlg);
   document.body.appendChild(scrim);
-  trackDlg(closeBrand);
+  trackDlg(closeAll);
   save.focus();
 }
 
@@ -1805,6 +2014,7 @@ function exportDialog() {
   const cancel = el('button', 'btn btn--quiet', '取消');
   cancel.type = 'button';
   const closeAll = () => {
+    untrackDlg(closeAll);
     pops.forEach((p) => p.remove());
     scrim.remove();
   };
@@ -1913,6 +2123,14 @@ async function loadOverview() {
     $('ovEmpty').hidden = rows.length > 0;
     const cmp = (r) => (r.ok > 0 ? r.diff_ok : null);
     const none = (r) => (r.filled || 0) === 0;   // 一台都没填
+    // 填了但算不出误差：说清是哪一种，别一律写「等卡头」
+    const waitWhy = (r) => {
+      if (r.manual && r.manual >= (r.filled || 0)) return '只抄表';
+      if (r.nocards) return '等卡头';
+      if (r.back) return '读数倒退';
+      if (r.first) return '第一次填';
+      return '待核对';
+    };
     rows.slice().sort((x, y) => Math.abs(cmp(y) || 0) - Math.abs(cmp(x) || 0)).forEach((r) => {
       const tr = el('tr');
       tr.dataset.shop = r.shop_id;
@@ -1933,7 +2151,7 @@ async function loadOverview() {
         return td;
       })() : (cmp(r) === null ? (() => {
         const td = el('td', 'num');
-        td.textContent = '已填 · 等卡头';
+        td.textContent = '已填 · ' + waitWhy(r);
         td.dataset.tone = 'mute';
         return td;
       })() : cell(cmp(r), true));
@@ -2819,7 +3037,7 @@ async function brandCfg() {
   const tb = el('table', 'tbl tbl--tight brand-tbl');
   const thead = el('thead');
   const hr = el('tr');
-  ['品牌', '台数', '玩法', '总出珠计法', '操作'].forEach((t, i) => {
+  ['品牌', '台数', '玩法', '总出珠计法', '投币数', '操作'].forEach((t, i) => {
     const th = el('th', i === 1 ? 'num' : '', t);
     th.scope = 'col';
     hr.appendChild(th);
@@ -2838,12 +3056,15 @@ async function brandCfg() {
     tr.appendChild(bUnits);
     const modeName = ({ swipe_bead_card: '刷卡出珠出卡', swipe_card: '刷卡出卡',
       bead_card: '投珠出卡', bead_out_card: '投珠出珠出卡' })[b.mode] || b.mode;
-    const bMode = el('td', '', modeName);
+    const bMode = el('td', '', modeName + ' · ' + ((b.fields || []).length || 0) + ' 个数');
     bMode.dataset.label = '玩法';
     tr.appendChild(bMode);
     const bIncl = el('td', '', b.out_incl === false ? '总出珠不含投币出珠' : '总出珠含投币出珠');
     bIncl.dataset.label = '总出珠计法';
     tr.appendChild(bIncl);
+    const bIn = el('td', '', b.hide_in ? '不显示' : '显示');
+    bIn.dataset.label = '投币数';
+    tr.appendChild(bIn);
     const td = el('td');
     const b2 = el('button', 'btn btn--sm brand-edit', '编辑');
     b2.type = 'button';
@@ -2882,8 +3103,28 @@ function brandDialog(b) {
   ];
   let mode = b.mode;
   let outIncl = b.out_incl === false ? '0' : '1';
+  // 每种玩法下面补一行「机器怎么走」：光看名称看不出刷完卡以后是取珠还是直接出卡
+  const MODE_FIELDS = {
+    swipe_bead_card: ['in_r', 'p_tokens', 'p_out', 'p_cards'],
+    swipe_card: ['in_r', 'p_cards'],
+    bead_card: ['p_tokens', 'p_cards'],
+    bead_out_card: ['p_tokens', 'p_out', 'p_cards'],
+  };
+  const MODE_FLOW = {
+    swipe_bead_card: ['刷卡取珠', '投珠', '出珠、出卡'],
+    swipe_card: ['刷卡', '出卡'],
+    bead_card: ['投珠', '出卡'],
+    bead_out_card: ['投珠', '出珠', '出卡'],
+  };
+  let hideIn = !!b.hide_in;
+  const modeSub = (k) => {
+    const parts = (MODE_FLOW[k] || []).filter((p) => !(hideIn && p.indexOf('刷卡') === 0));
+    const fs = (MODE_FIELDS[k] || []).filter((f) => !(hideIn && f === 'in_r'));
+    return parts.join(' → ') + '（' + fs.length + ' 个）';
+  };
+  const subNodes = [];
 
-  const mkGroup = (label, opts, cur, onPick) => {
+  const mkGroup = (label, opts, cur, onPick, subFn) => {
     dlg.appendChild(el('p', 'brand-cfg__sub', label));
     const list = el('div', 'mode-list mode-list--row');
     const rs = [];
@@ -2898,6 +3139,11 @@ function brandDialog(b) {
       f.appendChild(r);
       const txt = el('span', 'mode__txt');
       txt.appendChild(el('b', null, text));
+      if (subFn) {
+        const d = el('span', 'mode__d', subFn(k));
+        txt.appendChild(d);
+        subNodes.push({ k, d });
+      }
       f.appendChild(txt);
       if (k === cur) f.dataset.on = 'true';
       r.addEventListener('change', () => {
@@ -2911,12 +3157,31 @@ function brandDialog(b) {
     return rs;
   };
 
-  mkGroup('玩法', MODES, mode, (v) => { mode = v; });
+  mkGroup('玩法', MODES, mode, (v) => { mode = v; }, modeSub);
   mkGroup('总出珠怎么算', [['1', '含投币出珠'], ['0', '不含投币出珠']], outIncl,
     (v) => { outIncl = v; });
   dlg.appendChild(el('p', 'brand-cfg__sub',
     '含投币出珠：机器上显示的总出珠，把投币换出来的珠也算进去了。'
     + '不含投币出珠：总出珠里只有中奖出的珠，投币换的不算。'));
+
+  // 有些机器的码表上看不到「投币数」：勾上之后，玩法里就算有这一项也不显示
+  dlg.appendChild(el('p', 'brand-cfg__sub', '码表'));
+  const hideWrap = el('label', 'mode');
+  const hideCb = el('input');
+  hideCb.type = 'checkbox';
+  hideCb.checked = hideIn;
+  hideCb.addEventListener('change', () => {
+    hideIn = hideCb.checked;
+    hideWrap.dataset.on = hideIn ? 'true' : 'false';
+    subNodes.forEach((s) => { s.d.textContent = modeSub(s.k); });
+  });
+  if (hideIn) hideWrap.dataset.on = 'true';
+  hideWrap.appendChild(hideCb);
+  const hideTxt = el('span', 'mode__txt');
+  hideTxt.appendChild(el('b', null, '不显示投币数'));
+  hideTxt.appendChild(el('span', null, '勾上后抄表只填投珠、出珠、出卡'));
+  hideWrap.appendChild(hideTxt);
+  dlg.appendChild(hideWrap);
 
   const acts = el('div', 'dlg__acts');
   const cancel = el('button', 'btn btn--quiet', '取消');
@@ -2930,7 +3195,7 @@ function brandDialog(b) {
     try {
       await api('/api/manage/brand/flags',
         { brand: b.brand, label: nameIn.value.trim() || b.brand, mode,
-          out_incl: outIncl });
+          out_incl: outIncl, hide_in: hideIn ? 1 : 0 });
       BRANDS = null;
       closeBrand();
       await renderUnits();
@@ -2947,10 +3212,13 @@ function brandDialog(b) {
   dlg.appendChild(acts);
   scrim.appendChild(dlg);
   document.body.appendChild(scrim);
+  trackDlg(closeBrand);
   save.focus();
 }
 
 function renderMachineView(card, g) {
+  const isOff = g.active === false;
+  if (isOff) card.classList.add('machine--off');
   card.setAttribute('aria-labelledby', 'm-' + slug(g.key));
 
   const head = el('header', 'machine__head');
@@ -2958,6 +3226,7 @@ function renderMachineView(card, g) {
   h.id = 'm-' + slug(g.key);
   head.appendChild(h);
   if (g.kind === 'pachinko') head.appendChild(el('span', 'machine__tag', '弹珠'));
+  if (isOff) head.appendChild(el('span', 'machine__tag machine__tag--off', '已停用'));
   head.appendChild(el('span', 'machine__meta',
     g.heads + ' 个卡头'));
   if (g.merged) head.appendChild(el('span', 'machine__tag machine__tag--shared', '共用码表'));
@@ -2981,7 +3250,7 @@ function renderMachineView(card, g) {
   edit.addEventListener('click', () => { EDIT_KEY = g.key; renderUnits(); });
   foot.appendChild(edit);
 
-  if (!g.merged && g.heads > 1) {
+  if (!isOff && !g.merged && g.heads > 1) {
     const b = el('button', 'btn btn--sm btn--quiet', '合并成一台');
     b.type = 'button';
     b.setAttribute('aria-label', '把 ' + g.key + ' 的 ' + g.heads + ' 个卡头合并成一台');
@@ -2989,7 +3258,7 @@ function renderMachineView(card, g) {
     foot.appendChild(b);
   }
 
-  if (g.merged) {
+  if (!isOff && g.merged) {
     const sp = el('button', 'btn btn--sm btn--quiet', '拆分');
     sp.type = 'button';
     sp.setAttribute('aria-label', '把 ' + g.key + ' 拆回每个卡头一个码表');
@@ -3012,6 +3281,29 @@ function renderMachineView(card, g) {
     });
     foot.appendChild(sp);
   }
+
+  const ret = el('button', 'btn btn--sm btn--quiet', isOff ? '启用' : '停用');
+  ret.type = 'button';
+  ret.setAttribute('aria-label', (isOff ? '启用' : '停用') + '机台 ' + g.key);
+  ret.addEventListener('click', async () => {
+    const ok = await UI.confirm({
+      title: (isOff ? '启用' : '停用') + '「' + g.key + '」？',
+      body: isOff
+        ? '启用后核对页会重新要求填写这台机。'
+        : '停用后核对页不再要求填写，历史读数保留；设置页里会灰着显示，随时可启用。',
+      okText: isOff ? '启用' : '停用',
+    });
+    if (!ok) return;
+    try {
+      const mid = (g.units && g.units[0] && g.units[0].machine_id) || g.machine_id;
+      if (!mid) { toast('这台机还没归到机台，先编辑保存一次', 'bad'); return; }
+      await api('/api/manage/machine/retire',
+        { shop_id: MSHOP.id, machine_id: mid, on: isOff ? 1 : 0 });
+      toast(isOff ? '已启用' : '已停用');
+      renderUnits();
+    } catch (e) { toast(String(e.message || e), 'bad'); }
+  });
+  foot.appendChild(ret);
 
   const del = el('button', 'btn btn--sm btn--danger-ghost', '删除');
   del.type = 'button';
@@ -3107,7 +3399,10 @@ function renderMachineEdit(card, g) {
 
   function addChip(val, p) {
     const li = el('li', 'chip chip--edit');
-    li.appendChild(el('b', 'chip__p', p || '未标'));
+    // 每个卡头记住自己占哪个 P 位：删掉上面一行不会让下面的往上顶
+    const hasPos = /^P\d+$/.test(String(p || ''));
+    if (hasPos) li.dataset.pos = String(p).slice(1);
+    li.appendChild(el('b', 'chip__p', hasPos ? p : '新'));
     const inp = el('input', 'chip__in');
     inp.type = 'text';
     inp.inputMode = 'numeric';
@@ -3146,8 +3441,7 @@ function renderMachineEdit(card, g) {
   addBtn.setAttribute('aria-label', '加一个卡头');
   addBtn.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   addBtn.addEventListener('click', () => {
-    const cnt = ul.querySelectorAll('.chip--edit').length;
-    const inp = addChip('', cnt + 1);
+    const inp = addChip('', '');
     renumber();
     refreshMeta();
     inp.focus();
@@ -3156,9 +3450,11 @@ function renderMachineEdit(card, g) {
   ul.appendChild(addLi);
 
   function renumber() {
-    [...ul.querySelectorAll('.chip--edit')].forEach((li, i) => {
+    // 老卡头保留原 P 位（删一行不影响别人），新加的显示「新」，保存时补空出来的格子
+    [...ul.querySelectorAll('.chip--edit')].forEach((li) => {
       const b = li.querySelector('.chip__p');
-      if (b) b.textContent = 'P' + (i + 1);
+      if (!b) return;
+      b.textContent = li.dataset.pos ? 'P' + li.dataset.pos : '新';
     });
   }
 
@@ -3178,8 +3474,13 @@ function renderMachineEdit(card, g) {
   saveBtn.type = 'button';
   saveBtn.addEventListener('click', async () => {
     const nm = nameIn.value.trim();
-    const cm = [...ul.querySelectorAll('.chip__in')]
-      .map((i) => i.value.trim()).filter(Boolean);
+    const chips = [...ul.querySelectorAll('.chip--edit')];
+    const cm = chips.map((li) => li.querySelector('.chip__in').value.trim()).filter(Boolean);
+    // 连「这一行是 P 几」一起提交：行内换 ID 不动位置，删行也不让后面的上移
+    const slots = chips.map((li) => {
+      const v = li.querySelector('.chip__in').value.trim();
+      return v ? ((li.dataset.pos || 0) + ':' + v) : '';
+    }).filter(Boolean).join(',');
     if (!nm) { toast('填机台名', 'bad'); nameIn.focus(); return; }
     if (!cm.length) { toast('至少留一个通讯ID', 'bad'); return; }
     saveBtn.disabled = true;
@@ -3190,12 +3491,12 @@ function renderMachineEdit(card, g) {
       if (g.units.length > 1) {
         await api('/api/manage/machine/save', {
           shop_id: MSHOP.id, ids: g.units.map((u) => u.id),
-          name: nm, comms: cm.join(','), shared: cm.length > 1, brand,
+          name: nm, comms: cm.join(','), slots, shared: cm.length > 1, brand,
         });
       } else {
         await api('/api/manage/unit/save', {
           id: g.units[0].id, shop_id: MSHOP.id,
-          name: nm, comms: cm.join(','), shared: cm.length > 1, brand,
+          name: nm, comms: cm.join(','), slots, shared: cm.length > 1, brand,
         });
       }
       BRANDS = null;
@@ -3366,9 +3667,12 @@ async function boot() {
   S.provider = ((b.shops || []).find((x) => x.id === S.shopId) || {}).provider || 'baodian';
   S.maxDay = b.max_day || S.editDay;
   S.units = b.units;
+  fitKind();
   S.bdOk = b.baodian_ok;
   S.day = b.edit_day || b.today;
   S.editDay = b.edit_day || b.today;
+  // 门店日期的上界就是今天：以前这个值没赋值，日历能把未来几天也点出来
+  S.today = b.today || S.editDay;
   S.brand = b.brand || null;
   S.brandFlags = b.brand_flags || { mode: 'swipe_bead_card' };
   S.pachFields = (b.brand_flags && b.brand_flags.fields)
@@ -3405,6 +3709,7 @@ async function boot() {
       await api('/api/shops', { name: it.label }).catch(() => {});
       const bb = await api('/api/bootstrap');
       S.units = bb.units;
+      fitKind();
       // 设置页正停在某家店的机台里：换店要退回门店列表，否则还按上一家店操作
       if (S.view === 'settings') {
         MSHOP = null;
@@ -3433,7 +3738,7 @@ await loadEntry();
     valueEl: $('dayVal'),
     value: S.day,
     // 门店：填写页只能昨天/今天；核对页可以往前翻任意历史
-    min: () => (S.role === 'store' && S.view !== 'recon' ? S.editDay : ''),
+    min: () => '',  // 门店也能往前翻：更早的日期只读，改不了（服务端 can_edit 兜底）
     max: () => (S.role === 'store' ? S.today : (S.maxDay || S.editDay)),
     onChange: async (v) => {
       S.day = v;
@@ -3970,4 +4275,5 @@ async function openAuditDrawer() {
 document.addEventListener('click', (e) => {
   if (e.target.closest('#btnAudit')) openAuditDrawer();
 });
+
 

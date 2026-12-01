@@ -256,6 +256,8 @@ body {
 .input:hover { border-color: var(--line-3); }
 .input:focus { outline: none; border-color: var(--accent); box-shadow: var(--shadow-focus-ring); }
 .input:disabled { color: var(--ink-4); background: var(--disabled-bg); cursor: not-allowed; }
+/* 只读日期：数还是瞄准的，但不给改（不能做成 disabled，disabled 会被读屏跳过） */
+.input--ro { background: transparent; border-color: transparent; color: var(--ink-2); cursor: default; }
 .input[aria-invalid="true"] { border-color: var(--bad); }
 .input--num {
   font-family: var(--font-mono); font-variant-numeric: tabular-nums;
@@ -523,6 +525,8 @@ body {
 .machine:hover { border-color: var(--line-2); box-shadow: var(--shadow-pop); }
 .machine:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .machine[data-saving="true"] { border-color: var(--line-2); }
+.machine--off { opacity: .55; border-style: dashed; }
+.machine--off:hover, .machine--off:focus-within { opacity: .85; }
 
 /* 头部：名称领读，计数与动作靠右 */
 .machine__head { display: flex; align-items: baseline; gap: var(--space-2); }
@@ -664,6 +668,7 @@ body {
   padding: 0 var(--space-1.5);
   border: 1px solid var(--line-2); border-radius: var(--radius-sm);
 }
+.machine__tag--off { color: var(--ink-2); border-style: dashed; }
 
 /* 机台分组标题 */
 .machine-group {
@@ -1440,27 +1445,45 @@ body[data-scanning="1"] { overflow: hidden; }
 .pic-chip[data-has="true"] { color: var(--ink-1); border-color: var(--line-strong); }
 .pic-chip:disabled { cursor: default; opacity: .6; }
 
-.vw { position: fixed; inset: 0; z-index: 90; background: rgba(15,17,21,.72); display: grid; place-items: center; }
+.vw { position: fixed; inset: 0; z-index: 90; background: rgba(15,17,21,.78); display: grid; place-items: center; }
 .vw__box {
   position: relative; padding: 12px; background: #fff; border-radius: var(--radius-lg);
   inline-size: min(1200px, calc(100vw - 48px)); block-size: min(858px, calc(100vh - 48px));
 }
+/* 工具条：桌面在顶上，手机在底部（和任务平台底部栏一致） */
+.vw__bar {
+  position: absolute; inset-block-start: 8px; inset-inline-start: 0; inset-inline-end: 0;
+  z-index: 3; display: flex; align-items: center; justify-content: center; gap: 4px;
+  inline-size: max-content; margin-inline: auto;
+}
+.vw__b {
+  inline-size: 46px; block-size: 46px; display: grid; place-items: center;
+  padding: 0; border: 0; border-radius: 10px; background: transparent;
+  color: var(--ink-2); cursor: pointer;
+}
+.vw__b:hover:not(:disabled) { background: rgba(0,0,0,.06); color: var(--ink-1); }
+.vw__b:focus-visible { outline: 2px solid var(--line-strong, #9aa3ad); outline-offset: 1px; }
+.vw__b:disabled { opacity: .32; cursor: default; }
+.vw__b svg { inline-size: 23px; block-size: 23px; }
+.vw__b--del { color: var(--bad); }
+.vw__sep { inline-size: 1px; block-size: 22px; background: var(--line); margin: 0 6px; }
 /* 图片区绝对铺满窗口：用 grid 撑高会让 img 按原始尺寸溢出，看起来像被裁掉 */
 .vw__stage {
-  position: absolute; inset: 12px; z-index: 1;
-  display: grid; place-items: center; overflow: hidden;
+  position: absolute; inset: 70px 12px 44px; z-index: 1;
+  display: grid; place-items: center; overflow: hidden; touch-action: none;
 }
 .vw__img {
   /* 绝对定位铺满图片区再 contain：grid/flex 里百分比尺寸会退化成 auto，图会按原始高度溢出 */
   position: absolute; inset: 0;
   inline-size: 100%; block-size: 100%;
   object-fit: contain; display: block;
+  transform-origin: center; user-select: none; -webkit-user-drag: none;
 }
-.vw__nav, .vw__close, .vw__count, .vw__dl, .vw__del { z-index: 2; }
+.vw__nav, .vw__count { z-index: 2; }
 .vw__count {
   position: absolute; inset-block-end: 14px; inset-inline-start: 50%; transform: translateX(-50%);
   padding: 4px 14px; border-radius: 999px; background: rgba(0,0,0,.06);
-  font-size: 13px; color: var(--ink-2);
+  font-size: 13px; color: var(--ink-2); transition: opacity .18s ease;
 }
 .vw__nav {
   position: absolute; inset-block-start: 50%; transform: translateY(-50%);
@@ -1469,24 +1492,16 @@ body[data-scanning="1"] { overflow: hidden; }
 }
 .vw__nav--prev { inset-inline-start: 16px; }
 .vw__nav--next { inset-inline-end: 16px; }
+/* 关闭：电脑在右上角；手机挪到左上角，和微信一样一直在 */
 .vw__close {
-  position: absolute; inset-block-start: 8px; inset-inline-end: 8px;
-  inline-size: 36px; block-size: 36px; border-radius: 50%;
-  border: 1px solid var(--line); background: #fff; font-size: 20px; cursor: pointer;
+  position: absolute; inset-block-start: 8px; inset-inline-end: 8px; z-index: 4;
+  inline-size: 42px; block-size: 42px; display: grid; place-items: center;
+  padding: 0; border: 0; border-radius: 50%; background: transparent;
+  color: var(--ink-2); cursor: pointer; transition: opacity .18s ease;
 }
-.vw__dl {
-  position: absolute; inset-block-end: 14px; inset-inline-end: 16px;
-  padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,.92);
-  border: 1px solid var(--line); font: inherit; font-size: 13px;
-  color: var(--ink-1); text-decoration: none; cursor: pointer;
-}
-/* 删照片：放在左下角，和「保存到相册」一头一个，手机上不会挤在一起 */
-.vw__del {
-  position: absolute; inset-block-end: 14px; inset-inline-start: 16px;
-  padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,.92);
-  border: 1px solid var(--line); font: inherit; font-size: 13px;
-  color: var(--bad); cursor: pointer;
-}
+.vw__close:hover { background: rgba(0,0,0,.06); color: var(--ink-1); }
+.vw__close:focus-visible { outline: 2px solid var(--line-strong, #9aa3ad); outline-offset: 1px; }
+.vw__close svg { inline-size: 21px; block-size: 21px; }
 
 @media (max-width: 767px) {
   .vw { background: #000; }
@@ -1497,29 +1512,51 @@ body[data-scanning="1"] { overflow: hidden; }
     inline-size: auto; block-size: auto;
     padding: 0; border-radius: 0; background: #000;
   }
-  .vw__stage {
-    position: absolute; inset: 0;
-    padding-block: max(env(safe-area-inset-top), 8px) max(env(safe-area-inset-bottom), 8px);
-  }
-  .vw__img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+  /* 和微信看图一样：图铺满整屏，点一下才浮出底部操作栏 */
+  .vw__stage { inset: 0; }
+  .vw__nav { display: none; }
   .vw__close {
-    inset-block-start: calc(12px + env(safe-area-inset-top));
-    color: #fff; background: rgba(255,255,255,.14); border-color: transparent;
+    inset-block-start: calc(8px + env(safe-area-inset-top));
+    inset-inline-start: 10px; inset-inline-end: auto;
+    inline-size: 38px; block-size: 38px;
+    background: rgba(0,0,0,.42); color: #fff;
   }
+  .vw__close:hover { background: rgba(0,0,0,.58); color: #fff; }
+  /* 右下角一簇小圆钮，只留 保存 / 旋转 / 删除（微信那套）；缩放靠手势 */
+  .vw__bar {
+    inset-block-start: auto;
+    inset-block-end: calc(18px + env(safe-area-inset-bottom));
+    inset-inline-start: auto; inset-inline-end: 14px;
+    inline-size: auto; margin-inline: 0;
+    gap: 10px; justify-content: flex-end;
+    background: none; border: 0; padding: 0;
+    transition: opacity .18s ease, transform .18s ease;
+  }
+  .vw--bare .vw__bar { opacity: 0; transform: translateY(8px); pointer-events: none; }
+  /* 点掉以后只剩图：角上关闭和张数也一起淡出 */
+  .vw--bare .vw__close, .vw--bare .vw__count { opacity: 0; pointer-events: none; }
+  .vw__b {
+    flex: none; inline-size: 44px; block-size: 44px; border-radius: 50%;
+    background: rgba(0,0,0,.46); color: #fff;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .vw__b:hover:not(:disabled) { background: rgba(0,0,0,.62); color: #fff; }
+  .vw__b:active:not(:disabled) { background: rgba(0,0,0,.72); }
+  .vw__b svg { inline-size: 21px; block-size: 21px; }
+  .vw__b--del { color: #ff9a9a; }
+  .vw__sep { display: none; }
+  /* 手机上不摆缩放/适应/左转：手势能缩放，旋转只留一个方向 */
+  .vw__b[data-act="rotl"], .vw__b[data-act="zoomOut"],
+  .vw__b[data-act="zoomIn"], .vw__b[data-act="fit"] { display: none; }
   .vw__count {
-    inset-block-end: calc(84px + env(safe-area-inset-bottom));
-    background: rgba(255,255,255,.14); color: #fff;
+    inset-block-start: calc(14px + env(safe-area-inset-top));
+    inset-block-end: auto;
+    background: rgba(0,0,0,.5); color: #fff;
   }
-  .vw__dl {
-    inset-block-end: calc(24px + env(safe-area-inset-bottom));
-    inset-inline: auto; inset-inline-start: 50%; transform: translateX(-50%);
-    padding: 10px 22px; border-radius: 999px; background: #fff; color: #111;
-  }
-  .vw__del {
-    inset-block-end: calc(24px + env(safe-area-inset-bottom));
-    inset-inline-start: 16px;
-    padding: 10px 18px; border-radius: 999px; background: #fff; color: var(--bad);
-  }
+}
+
+@media (max-width: 359px) {
+  .vw__b svg { inline-size: 21px; block-size: 21px; }
 }
 
 
@@ -2412,3 +2449,10 @@ body[data-scanning="1"] { overflow: hidden; }
 }
 #unitList .machine__foot .btn[aria-label*="删除"]:hover,
 #shopPane .tbl .btn[aria-label*="删除"]:hover { background: var(--bad-bg); }
+
+
+/* 状态色：正常绿 / 有误差黄 / 读数倒退红 / 缺卡头灰 */
+#view-recon .st[data-tone="warn"] { color: var(--warn); }
+#view-recon .st[data-tone="warn"] .st__dot { background: var(--warn); }
+#view-recon .st[data-tone="mute"] { color: var(--ink-3); }
+#view-recon .st[data-tone="mute"] .st__dot { background: var(--ink-4); }
