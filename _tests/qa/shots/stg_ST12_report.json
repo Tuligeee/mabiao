@@ -1,0 +1,1436 @@
+{
+ "home@desktop": {
+  "hash": "#home",
+  "views": [
+   "home"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 1
+  },
+  "dlgText": [
+   "先确认一下机台 这家店有 26 台推币机、18 台弹珠机。先去设置里核对清单，不对的话填出来的数对不上账。 去核对机台"
+  ],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_home_desktop.png"
+ },
+ "entry_pusher@desktop": {
+  "hash": "#entry",
+  "views": [
+   "entry"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "SECTION.pane 1280<1288"
+  ],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": "推币机 · 26 台 · 每台填 2 个累计读数 · 2026-11-25",
+   "prog": "0 / 26",
+   "progHint": null,
+   "saveHint": "先填至少一台",
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": "2026-11-25 周三",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_entry_pusher_desktop.png"
+ },
+ "entry_pachinko@desktop": {
+  "hash": "#entry",
+  "views": [
+   "entry"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "SECTION.pane 1280<1288"
+  ],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": "弹珠机 · 18 台 · 每台填 4 个数 · 2026-11-25",
+   "prog": "0 / 18",
+   "progHint": null,
+   "saveHint": "先填至少一台",
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": "2026-11-25 周三",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 20,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_entry_pachinko_desktop.png"
+ },
+ "recon_pusher@desktop": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<140"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "机台",
+     "卡头收币",
+     "码表收币",
+     "误差",
+     "状态",
+     "原因"
+    ],
+    "rows": 25,
+    "mismatch": [],
+    "deadCols": [
+     "卡头收币：整列「-」(25行)",
+     "码表收币：整列「-」(25行)",
+     "误差：整列「-」(25行)",
+     "原因：整列空白(25行)"
+    ]
+   }
+  ],
+  "reconRows": [
+   "P1：322738无照片 | - | - | - | 今天还没填 | ",
+   "P3：322728无照片 | - | - | - | 今天还没填 | ",
+   "P4：322726无照片 | - | - | - | 今天还没填 | ",
+   "P5：322847无照片 | - | - | - | 今天还没填 | ",
+   "P1：379355无照片 | - | - | - | 今天还没填 | ",
+   "P2：379235无照片 | - | - | - | 今天还没填 | "
+  ],
+  "reconGroups": [
+   "动力小火车0014 个卡头",
+   "城堡精灵4 个卡头",
+   "天使之约5 个卡头",
+   "小波比0011 个卡头",
+   "小波比0021 个卡头",
+   "小波比0031 个卡头"
+  ],
+  "key": {
+   "reconLede": "2026-11-25 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": "2026-11-25 周三",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 25,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_recon_pusher_desktop.png"
+ },
+ "recon_pachinko@desktop": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<140"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "机台",
+     "码表投币",
+     "卡头投币",
+     "码表投珠",
+     "中奖出珠",
+     "码表出卡",
+     "收币误差",
+     "出卡率",
+     "成本率",
+     "状态",
+     "原因"
+    ],
+    "rows": 18,
+    "mismatch": [],
+    "deadCols": [
+     "码表投币：整列「-」(18行)",
+     "卡头投币：整列「-」(18行)",
+     "码表投珠：整列「-」(18行)",
+     "中奖出珠：整列「-」(18行)",
+     "码表出卡：整列「-」(18行)",
+     "收币误差：整列「-」(18行)",
+     "出卡率：整列「-」(18行)",
+     "成本率：整列「-」(18行)",
+     "原因：整列空白(18行)"
+    ]
+   }
+  ],
+  "reconRows": [
+   "实体弹珠机 P1：578182无照片 | - | - | - | - | - | - | - | - | 今天还没填 | ",
+   "实体弹珠机 P1：763311无照片 | - | - | - | - | - | - | - | - | 今天还没填 | ",
+   "实体弹珠机 P1：817968无照片 | - | - | - | - | - | - | - | - | 今天还没填 | ",
+   "实体弹珠机 P1：818068无照片 | - | - | - | - | - | - | - | - | 今天还没填 | ",
+   "实体弹珠机 P1：818072无照片 | - | - | - | - | - | - | - | - | 今天还没填 | ",
+   "实体弹珠机 P1：818077无照片 | - | - | - | - | - | - | - | - | 今天还没填 | "
+  ],
+  "reconGroups": [
+   "实体12 台",
+   "弹珠机6 台"
+  ],
+  "key": {
+   "reconLede": "2026-11-25 · 卡头投币 对比 码表投币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": "2026-11-25 周三",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 18,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_recon_pachinko_desktop.png"
+ },
+ "overview@desktop": {
+  "hash": "#overview",
+  "views": [
+   "overview"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<126"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "门店",
+     "码表",
+     "可核对",
+     "误差合计",
+     "含异常",
+     "≥1000"
+    ],
+    "rows": 0,
+    "mismatch": [],
+    "deadCols": []
+   }
+  ],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": "所有门店当天的误差汇总",
+   "ovDiff": "0",
+   "ovMeta": "-",
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [
+   "只有总部能操作"
+  ],
+  "console": [
+   "error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+  ],
+  "pageerrors": [],
+  "net4xx": [
+   "500 overview?day=2026-11-25"
+  ],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_overview_desktop.png"
+ },
+ "settings_shops@desktop": {
+  "hash": "#settings",
+  "views": [
+   "settings"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [],
+  "tables": [
+   {
+    "headers": [
+     "品牌",
+     "台数",
+     "玩法",
+     "总出珠计法",
+     "操作"
+    ],
+    "rows": 2,
+    "mismatch": [],
+    "deadCols": []
+   }
+  ],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": "慢车道-浏阳天虹店",
+   "shopVal": null,
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 8,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_settings_shops_desktop.png"
+ },
+ "settings_machines@desktop": {
+  "hash": "#settings",
+  "views": [
+   "settings"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [],
+  "tables": [
+   {
+    "headers": [
+     "品牌",
+     "台数",
+     "玩法",
+     "总出珠计法",
+     "操作"
+    ],
+    "rows": 2,
+    "mismatch": [],
+    "deadCols": []
+   }
+  ],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": "慢车道-浏阳天虹店",
+   "shopVal": null,
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 8,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_settings_machines_desktop.png"
+ },
+ "dialog_export@desktop": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<140"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "机台",
+     "卡头收币",
+     "码表收币",
+     "误差",
+     "状态",
+     "原因"
+    ],
+    "rows": 25,
+    "mismatch": [],
+    "deadCols": [
+     "卡头收币：整列「-」(25行)",
+     "码表收币：整列「-」(25行)",
+     "误差：整列「-」(25行)",
+     "原因：整列空白(25行)"
+    ]
+   }
+  ],
+  "reconRows": [
+   "P1：322738无照片 | - | - | - | 今天还没填 | ",
+   "P3：322728无照片 | - | - | - | 今天还没填 | ",
+   "P4：322726无照片 | - | - | - | 今天还没填 | ",
+   "P5：322847无照片 | - | - | - | 今天还没填 | ",
+   "P1：379355无照片 | - | - | - | 今天还没填 | ",
+   "P2：379235无照片 | - | - | - | 今天还没填 | "
+  ],
+  "reconGroups": [
+   "动力小火车0014 个卡头",
+   "城堡精灵4 个卡头",
+   "天使之约5 个卡头",
+   "小波比0011 个卡头",
+   "小波比0021 个卡头",
+   "小波比0031 个卡头"
+  ],
+  "key": {
+   "reconLede": "2026-11-25 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": "2026-11-25 周三",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 25,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 1
+  },
+  "dlgText": [
+   "导出核对表 选一个区间，导出这期间每天的核对结果 区间 2026-11-25 ~ 2026-11-25 取消 导出"
+  ],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_dialog_export_desktop.png"
+ },
+ "dialog_reason@desktop": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<140"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "机台",
+     "卡头收币",
+     "码表收币",
+     "误差",
+     "状态",
+     "原因"
+    ],
+    "rows": 25,
+    "mismatch": [],
+    "deadCols": [
+     "卡头收币：整列「-」(25行)",
+     "码表收币：整列「-」(25行)",
+     "误差：整列「-」(25行)",
+     "原因：整列空白(25行)"
+    ]
+   }
+  ],
+  "reconRows": [
+   "P1：322738无照片 | - | - | - | 今天还没填 | ",
+   "P3：322728无照片 | - | - | - | 今天还没填 | ",
+   "P4：322726无照片 | - | - | - | 今天还没填 | ",
+   "P5：322847无照片 | - | - | - | 今天还没填 | ",
+   "P1：379355无照片 | - | - | - | 今天还没填 | ",
+   "P2：379235无照片 | - | - | - | 今天还没填 | "
+  ],
+  "reconGroups": [
+   "动力小火车0014 个卡头",
+   "城堡精灵4 个卡头",
+   "天使之约5 个卡头",
+   "小波比0011 个卡头",
+   "小波比0021 个卡头",
+   "小波比0031 个卡头"
+  ],
+  "key": {
+   "reconLede": "2026-11-25 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": "2026-11-25 周三",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 25,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_dialog_reason_desktop.png"
+ },
+ "viewer_photo@desktop": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<140"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "机台",
+     "卡头收币",
+     "码表收币",
+     "误差",
+     "状态",
+     "原因"
+    ],
+    "rows": 25,
+    "mismatch": [],
+    "deadCols": [
+     "卡头收币：整列「-」(25行)",
+     "码表收币：整列「-」(25行)",
+     "误差：整列「-」(25行)",
+     "原因：整列空白(25行)"
+    ]
+   }
+  ],
+  "reconRows": [
+   "P1：322738无照片 | - | - | - | 今天还没填 | ",
+   "P3：322728无照片 | - | - | - | 今天还没填 | ",
+   "P4：322726无照片 | - | - | - | 今天还没填 | ",
+   "P5：322847无照片 | - | - | - | 今天还没填 | ",
+   "P1：379355无照片 | - | - | - | 今天还没填 | ",
+   "P2：379235无照片 | - | - | - | 今天还没填 | "
+  ],
+  "reconGroups": [
+   "动力小火车0014 个卡头",
+   "城堡精灵4 个卡头",
+   "天使之约5 个卡头",
+   "小波比0011 个卡头",
+   "小波比0021 个卡头",
+   "小波比0031 个卡头"
+  ],
+  "key": {
+   "reconLede": "2026-11-25 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": "2026-11-25 周三",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 25,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_viewer_photo_desktop.png"
+ },
+ "home@phone": {
+  "hash": "#home",
+  "views": [
+   "home"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_home_phone.png"
+ },
+ "entry_pusher@phone": {
+  "hash": "#entry",
+  "views": [
+   "entry"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": "推币机 · 26 台 · 每台填 2 个累计读数 · 11-25",
+   "prog": "0 / 26",
+   "progHint": null,
+   "saveHint": "先填至少一台",
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": "11-25 周三",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_entry_pusher_phone.png"
+ },
+ "entry_pachinko@phone": {
+  "hash": "#entry",
+  "views": [
+   "entry"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": "弹珠机 · 18 台 · 每台填 4 个数 · 11-25",
+   "prog": "0 / 18",
+   "progHint": null,
+   "saveHint": "先填至少一台",
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": "11-25 周三",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 20,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_entry_pachinko_phone.png"
+ },
+ "recon_pusher@phone": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<140",
+   "TD. 3<188",
+   "TD. 3<143",
+   "TD. 3<143",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "机台",
+     "卡头收币",
+     "码表收币",
+     "误差",
+     "状态",
+     "原因"
+    ],
+    "rows": 25,
+    "mismatch": [],
+    "deadCols": [
+     "卡头收币：整列「-」(25行)",
+     "码表收币：整列「-」(25行)",
+     "误差：整列「-」(25行)",
+     "原因：整列空白(25行)"
+    ]
+   }
+  ],
+  "reconRows": [
+   "P1：322738无照片 | - | - | - | 今天还没填 | ",
+   "P3：322728无照片 | - | - | - | 今天还没填 | ",
+   "P4：322726无照片 | - | - | - | 今天还没填 | ",
+   "P5：322847无照片 | - | - | - | 今天还没填 | ",
+   "P1：379355无照片 | - | - | - | 今天还没填 | ",
+   "P2：379235无照片 | - | - | - | 今天还没填 | "
+  ],
+  "reconGroups": [
+   "动力小火车001 4 个卡头",
+   "城堡精灵 4 个卡头",
+   "天使之约 5 个卡头",
+   "小波比001 1 个卡头",
+   "小波比002 1 个卡头",
+   "小波比003 1 个卡头"
+  ],
+  "key": {
+   "reconLede": "2026-11-25 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": "11-25 周三",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 25,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_recon_pusher_phone.png"
+ },
+ "recon_pachinko@phone": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<140",
+   "TD. 3<94",
+   "TD. 3<103"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "机台",
+     "码表投币",
+     "卡头投币",
+     "码表投珠",
+     "中奖出珠",
+     "码表出卡",
+     "收币误差",
+     "出卡率",
+     "成本率",
+     "状态",
+     "原因"
+    ],
+    "rows": 18,
+    "mismatch": [],
+    "deadCols": [
+     "码表投币：整列「-」(18行)",
+     "卡头投币：整列「-」(18行)",
+     "码表投珠：整列「-」(18行)",
+     "中奖出珠：整列「-」(18行)",
+     "码表出卡：整列「-」(18行)",
+     "收币误差：整列「-」(18行)",
+     "出卡率：整列「-」(18行)",
+     "成本率：整列「-」(18行)",
+     "原因：整列空白(18行)"
+    ]
+   }
+  ],
+  "reconRows": [
+   "实体弹珠机 P1：578182无照片 | - | - | - | - | - | - | - | - | 今天还没填 | ",
+   "实体弹珠机 P1：763311无照片 | - | - | - | - | - | - | - | - | 今天还没填 | ",
+   "实体弹珠机 P1：817968无照片 | - | - | - | - | - | - | - | - | 今天还没填 | ",
+   "实体弹珠机 P1：818068无照片 | - | - | - | - | - | - | - | - | 今天还没填 | ",
+   "实体弹珠机 P1：818072无照片 | - | - | - | - | - | - | - | - | 今天还没填 | ",
+   "实体弹珠机 P1：818077无照片 | - | - | - | - | - | - | - | - | 今天还没填 | "
+  ],
+  "reconGroups": [
+   "实体 12 台",
+   "弹珠机 6 台"
+  ],
+  "key": {
+   "reconLede": "2026-11-25 · 卡头投币 对比 码表投币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": "11-25 周三",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 18,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_recon_pachinko_phone.png"
+ },
+ "overview@phone": {
+  "hash": "#overview",
+  "views": [
+   "overview"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<126"
+  ],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": "所有门店当天的误差汇总",
+   "ovDiff": "0",
+   "ovMeta": "-",
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [
+   "只有总部能操作"
+  ],
+  "console": [
+   "error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+  ],
+  "pageerrors": [],
+  "net4xx": [
+   "500 overview?day=2026-11-25"
+  ],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_overview_phone.png"
+ },
+ "settings_shops@phone": {
+  "hash": "#home",
+  "views": [
+   "home"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_settings_shops_phone.png"
+ },
+ "settings_machines@phone": {
+  "hash": "#home",
+  "views": [
+   "home"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_settings_machines_phone.png"
+ },
+ "dialog_export@phone": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<140",
+   "TD. 3<188",
+   "TD. 3<143",
+   "TD. 3<143",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "机台",
+     "卡头收币",
+     "码表收币",
+     "误差",
+     "状态",
+     "原因"
+    ],
+    "rows": 25,
+    "mismatch": [],
+    "deadCols": [
+     "卡头收币：整列「-」(25行)",
+     "码表收币：整列「-」(25行)",
+     "误差：整列「-」(25行)",
+     "原因：整列空白(25行)"
+    ]
+   }
+  ],
+  "reconRows": [
+   "P1：322738无照片 | - | - | - | 今天还没填 | ",
+   "P3：322728无照片 | - | - | - | 今天还没填 | ",
+   "P4：322726无照片 | - | - | - | 今天还没填 | ",
+   "P5：322847无照片 | - | - | - | 今天还没填 | ",
+   "P1：379355无照片 | - | - | - | 今天还没填 | ",
+   "P2：379235无照片 | - | - | - | 今天还没填 | "
+  ],
+  "reconGroups": [
+   "动力小火车001 4 个卡头",
+   "城堡精灵 4 个卡头",
+   "天使之约 5 个卡头",
+   "小波比001 1 个卡头",
+   "小波比002 1 个卡头",
+   "小波比003 1 个卡头"
+  ],
+  "key": {
+   "reconLede": "2026-11-25 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": "11-25 周三",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 25,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 1
+  },
+  "dlgText": [
+   "导出核对表 选一个区间，导出这期间每天的核对结果 区间 2026-11-25 ~ 2026-11-25 取消 导出"
+  ],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_dialog_export_phone.png"
+ },
+ "dialog_reason@phone": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<140",
+   "TD. 3<188",
+   "TD. 3<143",
+   "TD. 3<143",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "机台",
+     "卡头收币",
+     "码表收币",
+     "误差",
+     "状态",
+     "原因"
+    ],
+    "rows": 25,
+    "mismatch": [],
+    "deadCols": [
+     "卡头收币：整列「-」(25行)",
+     "码表收币：整列「-」(25行)",
+     "误差：整列「-」(25行)",
+     "原因：整列空白(25行)"
+    ]
+   }
+  ],
+  "reconRows": [
+   "P1：322738无照片 | - | - | - | 今天还没填 | ",
+   "P3：322728无照片 | - | - | - | 今天还没填 | ",
+   "P4：322726无照片 | - | - | - | 今天还没填 | ",
+   "P5：322847无照片 | - | - | - | 今天还没填 | ",
+   "P1：379355无照片 | - | - | - | 今天还没填 | ",
+   "P2：379235无照片 | - | - | - | 今天还没填 | "
+  ],
+  "reconGroups": [
+   "动力小火车001 4 个卡头",
+   "城堡精灵 4 个卡头",
+   "天使之约 5 个卡头",
+   "小波比001 1 个卡头",
+   "小波比002 1 个卡头",
+   "小波比003 1 个卡头"
+  ],
+  "key": {
+   "reconLede": "2026-11-25 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": "11-25 周三",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 25,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_dialog_reason_phone.png"
+ },
+ "viewer_photo@phone": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<140",
+   "TD. 3<188",
+   "TD. 3<143",
+   "TD. 3<143",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156",
+   "TD. 3<156"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "机台",
+     "卡头收币",
+     "码表收币",
+     "误差",
+     "状态",
+     "原因"
+    ],
+    "rows": 25,
+    "mismatch": [],
+    "deadCols": [
+     "卡头收币：整列「-」(25行)",
+     "码表收币：整列「-」(25行)",
+     "误差：整列「-」(25行)",
+     "原因：整列空白(25行)"
+    ]
+   }
+  ],
+  "reconRows": [
+   "P1：322738无照片 | - | - | - | 今天还没填 | ",
+   "P3：322728无照片 | - | - | - | 今天还没填 | ",
+   "P4：322726无照片 | - | - | - | 今天还没填 | ",
+   "P5：322847无照片 | - | - | - | 今天还没填 | ",
+   "P1：379355无照片 | - | - | - | 今天还没填 | ",
+   "P2：379235无照片 | - | - | - | 今天还没填 | "
+  ],
+  "reconGroups": [
+   "动力小火车001 4 个卡头",
+   "城堡精灵 4 个卡头",
+   "天使之约 5 个卡头",
+   "小波比001 1 个卡头",
+   "小波比002 1 个卡头",
+   "小波比003 1 个卡头"
+  ],
+  "key": {
+   "reconLede": "2026-11-25 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": null,
+   "dayVal": "11-25 周三",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 25,
+   "entryCards": 52,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\stg_ST12_viewer_photo_phone.png"
+ }
+}

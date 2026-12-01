@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>码表核对 · 店长使用教程</title>
+<style>
+  :root{
+    --ink:#111214; --sub:#5b5f66; --line:#e3e5e9; --bg:#f4f5f7;
+    --blue:#1d4ed8; --amber:#b45309; --red:#b42318;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .page{max-width:800px;margin:0 auto;background:#fff;padding:56px 64px 72px}
+  header{border-bottom:2px solid var(--ink);padding-bottom:20px;margin-bottom:8px}
+  .eyebrow{font-size:13px;letter-spacing:.08em;color:var(--sub);margin:0 0 6px}
+  h1{font-size:30px;line-height:1.25;margin:0 0 8px;letter-spacing:-.01em}
+  .lede{font-size:16px;color:var(--sub);margin:0}
+  h2{font-size:20px;margin:44px 0 12px;padding-top:20px;border-top:1px solid var(--line)}
+  h2 .n{display:inline-block;min-width:1.8em;color:var(--blue);font-variant-numeric:tabular-nums}
+  h3{font-size:16px;margin:22px 0 6px}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0;padding-left:1.4em}
+  li{margin:4px 0}
+  code{font:14px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f3f5;
+       padding:1px 5px;border-radius:4px;word-break:break-all}
+  .flow{display:flex;gap:10px;margin:18px 0 6px;flex-wrap:wrap}
+  .flow div{flex:1 1 0;min-width:130px;border:1px solid var(--line);border-radius:10px;
+            padding:12px 14px;background:#fafbfc}
+  .flow b{display:block;font-size:15px;margin-bottom:2px}
+  .flow span{font-size:13px;color:var(--sub)}
+  figure{margin:20px 0 8px;text-align:center}
+  figure img{width:272px;max-width:100%;border:1px solid #d9dce2;border-radius:14px;
+             box-shadow:0 6px 18px rgba(17,18,20,.06)}
+  figcaption{font-size:13px;color:var(--sub);margin-top:8px}
+  .two{display:flex;gap:22px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+  .two figure{margin:16px 0 0}
+  table{width:100%;border-collapse:collapse;margin:12px 0 6px;font-size:14.5px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-weight:600;background:#fafbfc;color:#33363b}
+  .note,.tip,.danger{margin:14px 0;padding:11px 14px;border-left:3px solid;border-radius:0 8px 8px 0;font-size:14.5px}
+  .note{background:#fffbeb;border-color:var(--amber)}
+  .tip{background:#f2f6ff;border-color:var(--blue)}
+  .danger{background:#fef3f2;border-color:var(--red)}
+  .note b,.tip b,.danger b{display:block;margin-bottom:2px}
+  .check{list-style:none;padding:0;margin:10px 0}
+  .check li{padding-left:26px;position:relative;margin:8px 0}
+  .check li::before{content:"";position:absolute;left:0;top:6px;width:14px;height:14px;
+                    border:1.6px solid #9aa0a8;border-radius:3px}
+  footer{margin-top:52px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--sub)}
+  .kbd{font-size:13px;border:1px solid #cfd3d9;border-bottom-width:2px;border-radius:5px;padding:0 6px;background:#fff}
+  @media (max-width:620px){
+    .page{padding:28px 20px 44px}
+    h1{font-size:24px}
+    .two{gap:12px}
+    figure img{width:100%;max-width:300px}
+  }
+  @media print{
+    body{background:#fff;font-size:12.5px}
+    .page{max-width:none;padding:0}
+    h2{page-break-after:avoid;margin-top:26px;padding-top:14px}
+    table{font-size:12px}
+    figure,table,.note,.tip,.danger,.flow{break-inside:avoid}
+    figure img{box-shadow:none}
+    a{color:inherit;text-decoration:none}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <p class="eyebrow">码表核对 · 店长</p>
+  <h1>每天抄一次码表，三分钟</h1>
+  <p class="lede">扫码进入机台，只填机器上的累计读数。宝点的数系统自己去取，不用你算。</p>
+</header>
+
+<h2><span class="n">01</span>每天就四步</h2>
+<div class="flow">
+  <div><b>抄</b><span>填码表上的累计数</span></div>
+  <div><b>拍</b><span>每台拍一张码表照片</span></div>
+  <div><b>交</b><span>点「提交」取宝点数</span></div>
+  <div><b>看</b><span>去核对页看差多少</span></div>
+</div>
+<p>推币机和弹珠机分开填，两类都填完、都拍完照，再分别提交。</p>
+
+<h2><span class="n">02</span>打开和登录</h2>
+<p>手机浏览器打开 <code>https://mancado.cn/cwsj/meter/</code>，建议收藏。</p>
+<ul>
+  <li>账号、密码就是<strong>任务管理平台的账号</strong>，不是另开的新账号。</li>
+  <li>登录一次会记住；换了手机或清了浏览器缓存，要重新登一次。</li>
+  <li>登录后只看得到自己这家店。</li>
+</ul>
+<figure>
+  <img src="img/shop-login-crop.png" alt="登录页">
+  <figcaption>登录页：用任务管理平台的账号密码</figcaption>
+</figure>
+
+<h2><span class="n">03</span>扫码填数（推荐）</h2>
+<ol>
+  <li>走到机台前，用手机扫墙上那张二维码。</li>
+  <li>直接进这一台机的填写页，页面上只有这一台。</li>
+  <li>填数 → 拍照 → 点「保存这台」→ 点「下一台 · 机台名」继续。</li>
+</ol>
+<div class="tip"><b>一台机一个码</b>扫哪台就是哪台，不会填错行。二维码里编的是固定编号，机台改名、合并都不会失效。</div>
+<p>扫不出来（光线差、镜头脏、没有摄像头权限）：退回首页，按类型进清单填，效果一样。</p>
+
+<h2><span class="n">04</span>不扫码：按类型整张清单填</h2>
+<p>首页点「推币机」或「弹珠机」，出来这家店这一类机台的全部行，一页填完。</p>
+<figure>
+  <img src="img/shop-home.png" alt="首页">
+  <figcaption>首页：扫码填数，或按推币机 / 弹珠机进入</figcaption>
+</figure>
+
+<h2><span class="n">05</span>每个格子填什么</h2>
+<table>
+  <thead><tr><th>机型</th><th>要填的格子</th><th>填什么</th></tr></thead>
+  <tbody>
+    <tr><td>推币机</td><td>入、出</td><td>码表上「入」「出」两行的累计数</td></tr>
+    <tr><td>弹珠机</td><td>投币数、投珠数、出珠数、出卡</td><td>码表上对应的累计数（有的店只显示 3 个，以卡片为准）</td></tr>
+  </tbody>
+</table>
+<div class="danger"><b>填累计读数，不填今天新增</b>机器上显示多少就填多少。系统会用「今天 − 昨天」自己算当天数。</div>
+<ul>
+  <li>格子下面的灰色小字，是系统算的「比昨天多多少」，不用管，也不能改。</li>
+  <li>昨天没填、或刚换过表，下面不显示差值，是正常的。</li>
+  <li>填错了直接改，再点保存。</li>
+</ul>
+<div class="two">
+  <figure>
+    <img src="img/shop-entry-pusher.png" alt="推币机抄表页">
+    <figcaption>推币机：每台填「入 / 出」</figcaption>
+  </figure>
+  <figure>
+    <img src="img/shop-entry-pachinko.png" alt="弹珠机抄表页">
+    <figcaption>弹珠机：每台填 4 个数</figcaption>
+  </figure>
+</div>
+
+<h2><span class="n">06</span>拍照</h2>
+<p>每台机拍一张码表的照片，点卡片上的「拍照」；拍模糊了可以再拍，也可以加多张。</p>
+<ul>
+  <li>照片是给总部核对用的，拍清楚读数那一块就行。</li>
+  <li><strong>每台都要有照片，提交按钮才会亮。</strong></li>
+  <li>照片存在系统里留 30 天，不用自己存相册。</li>
+</ul>
+
+<h2><span class="n">07</span>「保存」和「提交」不一样</h2>
+<table>
+  <thead><tr><th>按钮</th><th>做什么</th><th>什么时候点</th></tr></thead>
+  <tbody>
+    <tr><td><b>保存</b></td><td>先把填好的数存下来，<strong>不去宝点取数</strong></td><td>分几次填、先填一部分、宝点还没连上</td></tr>
+    <tr><td><b>提交</b></td><td>存数 + 去后台取数 + 生成核对结果</td><td>这一类全部填完、每台都拍完照</td></tr>
+  </tbody>
+</table>
+<p>底部会提示还差什么：</p>
+<ul>
+  <li>「先填至少一台」—— 还一个数都没填。</li>
+  <li>「还剩 N 台没填」—— 继续填。</li>
+  <li>「还差 N 台没拍照」—— 去补照片。</li>
+  <li>「都填完了，可以提交」—— 可以交。</li>
+</ul>
+<div class="note"><b>提交后还能改</b>当天发现填错，直接改数再保存即可；提交只是顺便取了一次数，不会锁死。</div>
+
+<h2><span class="n">08</span>看核对</h2>
+<p>底部点「核对」，选推币机或弹珠机，一行一台，看卡头收币和码表收币差多少。</p>
+<figure>
+  <img src="img/shop-recon.png" alt="核对页">
+  <figcaption>核对页：每一台的码表数、后台数、误差和状态</figcaption>
+</figure>
+<table>
+  <thead><tr><th>状态</th><th>什么意思</th><th>要做什么</th></tr></thead>
+  <tbody>
+    <tr><td><b>正常</b></td><td>码表和后台对上了</td><td>不用管</td></tr>
+    <tr><td>第一次填</td><td>没有昨天的数可比</td><td>明天再看</td></tr>
+    <tr><td>读数比昨天小</td><td>换表、清零或抄错</td><td>先确认，报总部，别硬提交</td></tr>
+    <tr><td>今天还没填</td><td>这台还没抄</td><td>去填</td></tr>
+    <tr><td>卡头今天没有数据</td><td>后台当天没这台机的流水，可能只是没人玩</td><td>不是坏了，确认机器有电有币即可</td></tr>
+  </tbody>
+</table>
+<p>页面上方的「误差合计」只算正常行，异常行单独列出来，不会被平均掉。</p>
+
+<h2><span class="n">09</span>日期</h2>
+<p>右上角默认是<strong>昨天</strong>，可以切到今天。</p>
+<ul>
+  <li>只能填今天和昨天；更早的日期是灰的，要改找总部。</li>
+  <li>补昨天的数：把日期切到昨天再填，不要填到今天里。</li>
+</ul>
+
+<h2><span class="n">10</span>这些事找总部</h2>
+<ul>
+  <li>加机台、换机台、停用机台、几台机共用一块码表。</li>
+  <li>换表、码表清零、读数倒退了。</li>
+  <li>二维码丢了、新机还没贴码。</li>
+  <li>登录不上、进去看不到自己的店、机台清单不对。</li>
+</ul>
+<div class="note"><b>不要自己删机台</b>卖掉的机器要「停用」，删了历史核对里那几天会跟着消失。</div>
+
+<h2><span class="n">11</span>常见问题</h2>
+<h3>扫码没反应 / 提示没有摄像头</h3>
+<p>用首页进入，按推币机或弹珠机填，不影响结果。也可以让总部检查二维码是不是旧码。</p>
+<h3>「提交」是灰的，点不动</h3>
+<p>看底部提示：不是还有机台没填，就是还有机台没拍照。两个条件都满足才会亮。</p>
+<h3>提示「有 N 个读数比昨天小」</h3>
+<p>先别提交。确认是不是换表、清零、抄错位；是换表就报总部登记，是抄错就改。</p>
+<h3>状态显示「卡头今天没有数据」</h3>
+<p>后台当天没有这台机的流水，常见于当天没人玩。先确认机器正常，不用改数。</p>
+<h3>手机上找不到「设置」</h3>
+<p>正常。手机端只给店长填数，机台维护在总部电脑上做。</p>
+<h3>填完发现选错日期</h3>
+<p>切到正确日期重填一次；错的那天如果已经提交，报总部处理。</p>
+
+<h2><span class="n">12</span>下班前自检</h2>
+<ul class="check">
+  <li>推币机、弹珠机每一台都填了数</li>
+  <li>每一台都拍了码表照片</li>
+  <li>两类都点了「提交」</li>
+  <li>核对页没有「读数比昨天小」没人管</li>
+</ul>
+
+<footer>
+  入口：https://mancado.cn/cwsj/meter/ ｜ 账号：任务管理平台账号 ｜ 更新：2026-11-27
+</footer>
+
+</div>
+</body>
+</html>

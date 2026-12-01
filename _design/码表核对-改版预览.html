@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>码表核对 · 改版预览</title>
+<style>
+:root{
+  --blue:#2563eb; --blue-dark:#1d4ed8; --blue-soft:#eff6ff;
+  --ink:#111827; --ink2:#4b5563; --ink3:#9ca3af;
+  --line:#e5e7eb; --sunken:#f9fafb;
+  --ok:#16a34a; --ok-bg:#f0fdf4;
+  --warn:#d97706; --warn-bg:#fffbeb;
+  --bad:#dc2626; --bad-bg:#fef2f2;
+  --r:10px;
+  --shadow:0 1px 2px rgba(17,24,39,.06), 0 8px 24px rgba(17,24,39,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink); background:#f4f5f7; -webkit-font-smoothing:antialiased;
+}
+.num{font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+/* ---------- 顶栏 ---------- */
+.top{
+  position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:10px;
+  padding:10px 14px; background:#fff; border-bottom:1px solid var(--line);
+}
+.brand{font-weight:650; letter-spacing:.02em}
+.shop{
+  margin-left:auto; display:inline-flex; align-items:center; gap:6px; max-width:52vw;
+  padding:6px 10px; border:1px solid var(--line); border-radius:999px;
+  font-size:13px; color:var(--ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.shop svg{width:14px;height:14px;flex:none;opacity:.55}
+
+/* ---------- 桌面导航（手机隐藏） ---------- */
+.nav{display:none}
+@media (min-width:900px){
+  .nav{display:flex; gap:2px; margin-left:8px}
+  .nav button{padding:7px 12px; border-radius:8px; font-size:14px; color:var(--ink2)}
+  .nav button[aria-current]{background:var(--blue-soft); color:var(--blue-dark); font-weight:600}
+  .nav button:hover:not([aria-current]){background:var(--sunken)}
+}
+
+/* ---------- 内容 ---------- */
+.wrap{max-width:1100px; margin:0 auto; padding:16px 14px 96px}
+@media (min-width:900px){ .wrap{padding:24px 20px 40px} }
+h1{font-size:19px; margin:0 0 2px}
+.sub{color:var(--ink3); font-size:13px; margin:0 0 16px}
+
+/* 主操作 */
+.primary-act{
+  display:flex; align-items:center; gap:12px; width:100%; padding:16px;
+  background:var(--blue); color:#fff; border-radius:14px; box-shadow:var(--shadow);
+  text-align:left;
+}
+.primary-act:active{background:var(--blue-dark)}
+.primary-act svg{width:26px;height:26px;flex:none}
+.primary-act b{display:block; font-size:17px; font-weight:650}
+.primary-act span{font-size:13px; opacity:.85}
+
+/* 卡片/行 */
+.card{background:#fff; border:1px solid var(--line); border-radius:var(--r); overflow:hidden}
+.row{
+  display:flex; align-items:center; gap:12px; width:100%; padding:14px 16px;
+  border-bottom:1px solid var(--line); text-align:left;
+}
+.row:last-child{border-bottom:0}
+.row:hover{background:var(--sunken)}
+.row__t{display:block; font-weight:600}
+.row__d{display:block; font-size:12.5px; color:var(--ink3); margin-top:3px}
+.row__n{margin-left:auto; font-size:13px; color:var(--ink2)}
+.pill{
+  font-size:12px; padding:3px 8px; border-radius:999px; white-space:nowrap;
+}
+.pill--todo{background:var(--warn-bg); color:var(--warn)}
+.pill--done{background:var(--ok-bg); color:var(--ok)}
+
+/* 日期 / 范围切换 */
+.seg{
+  display:inline-flex; background:#fff; border:1px solid var(--line);
+  border-radius:10px; padding:3px; gap:2px; margin-bottom:14px;
+}
+.seg button{padding:6px 12px; font-size:13.5px; border-radius:7px; color:var(--ink2)}
+.seg button[aria-pressed="true"]{background:var(--ink); color:#fff; font-weight:600}
+
+/* ---------- 差异热力图 ---------- */
+.heat-head{display:flex; align-items:baseline; gap:8px; margin:2px 0 10px}
+.heat-head b{font-size:15px}
+.heat-head span{font-size:13px; color:var(--ink3)}
+.grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(96px,1fr)); gap:8px}
+.cell{
+  position:relative; display:flex; flex-direction:column; justify-content:space-between;
+  min-height:74px; padding:9px 10px; border-radius:10px; border:1px solid var(--line);
+  background:#fff; text-align:left;
+}
+.cell:active{transform:scale(.985)}
+.cell__n{font-size:12px; color:var(--ink2); line-height:1.25; overflow:hidden;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
+.cell__v{font-size:19px; font-weight:650; margin-top:6px}
+.cell--ok{background:var(--ok-bg); border-color:#bbf7d0}
+.cell--ok .cell__v{color:var(--ok)}
+.cell--warn{background:var(--warn-bg); border-color:#fde68a}
+.cell--warn .cell__v{color:var(--warn)}
+.cell--bad{background:var(--bad-bg); border-color:#fecaca}
+.cell--bad .cell__v{color:var(--bad)}
+.cell--none{background:var(--sunken); border-style:dashed}
+.cell--none .cell__v{color:var(--ink3); font-size:14px; font-weight:500}
+.legend{display:flex; gap:14px; margin:12px 0 0; font-size:12.5px; color:var(--ink3); flex-wrap:wrap}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+
+/* 明细 */
+.detail{margin-top:18px}
+.detail h2{font-size:14px; color:var(--ink2); margin:0 0 8px; font-weight:600}
+.tbl{width:100%; border-collapse:collapse; background:#fff;
+  border:1px solid var(--line); border-radius:var(--r); overflow:hidden}
+.tbl th,.tbl td{padding:10px 12px; text-align:right; font-size:13.5px; border-bottom:1px solid var(--line)}
+.tbl th{color:var(--ink3); font-weight:500; font-size:12.5px; background:var(--sunken)}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .pos{font-size:11.5px; color:var(--ink3); margin-left:4px}
+.neg{color:var(--bad)}
+.muted{color:var(--ink3)}
+
+/* ---------- 手机底部 tab ---------- */
+.tabbar{
+  position:fixed; left:0; right:0; bottom:0; z-index:30;
+  display:flex; background:rgba(255,255,255,.96); backdrop-filter:blur(8px);
+  border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom);
+}
+.tabbar button{
+  flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+  padding:9px 0 8px; font-size:11.5px; color:var(--ink3);
+}
+.tabbar button[aria-current]{color:var(--blue)}
+.tabbar svg{width:22px;height:22px}
+@media (min-width:900px){ .tabbar{display:none} }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="brand">码表核对</span>
+  <nav class="nav" aria-label="主视图">
+    <button aria-current="page">首页</button>
+    <button>核对</button>
+    <button>设置</button>
+  </nav>
+  <button class="shop">
+    纯玩世界鄂州吾悦店
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 7.5 10 12.5 15 7.5"/></svg>
+  </button>
+</header>
+
+<main class="wrap">
+  <h1>今天要填 10 台</h1>
+  <p class="sub">11 月 30 日 · 周日 · 还剩 10 台没填</p>
+
+  <button class="primary-act">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M4 8V5a1 1 0 0 1 1-1h3M20 8V5a1 1 0 0 0-1-1h-3M4 16v3a1 1 0 0 0 1 1h3M20 16v3a1 1 0 0 1-1 1h-3M3 12h18"/>
+    </svg>
+    <span><b>扫码填数</b><span>对准机台上的二维码</span></span>
+  </button>
+
+  <div class="card" style="margin-top:14px">
+    <button class="row">
+      <span><span class="row__t">推币机</span><span class="row__d">凤凰城、可乐风暴、碧海传说、法老也疯狂</span></span>
+      <span class="row__n"><span class="pill pill--todo">10 台未填</span></span>
+    </button>
+    <button class="row">
+      <span><span class="row__t">弹珠机</span><span class="row__d">塔兰 16 台、潮弹社 20 台</span></span>
+      <span class="row__n"><span class="pill pill--done">今天已完成</span></span>
+    </button>
+  </div>
+
+  <div class="heat-head" style="margin-top:26px">
+    <b>今天谁有差异</b>
+    <span>3 台有差异，2 台还没填</span>
+  </div>
+
+  <div class="seg" role="group" aria-label="范围">
+    <button aria-pressed="true">今天</button>
+    <button aria-pressed="false">近 7 天</button>
+    <button aria-pressed="false">选日期</button>
+  </div>
+
+  <div class="grid">
+    <button class="cell cell--bad">
+      <span class="cell__n">碧海传说 P4</span>
+      <span class="cell__v num">-785</span>
+    </button>
+    <button class="cell cell--warn">
+      <span class="cell__n">可乐风暴 P2</span>
+      <span class="cell__v num">442</span>
+    </button>
+    <button class="cell cell--warn">
+      <span class="cell__n">法老也疯狂</span>
+      <span class="cell__v num">-120</span>
+    </button>
+    <button class="cell cell--ok">
+      <span class="cell__n">凤凰城</span>
+      <span class="cell__v num">0</span>
+    </button>
+    <button class="cell cell--ok">
+      <span class="cell__n">可乐风暴 P1</span>
+      <span class="cell__v num">0</span>
+    </button>
+    <button class="cell cell--ok">
+      <span class="cell__n">碧海传说 P1</span>
+      <span class="cell__v num">0</span>
+    </button>
+    <button class="cell cell--ok">
+      <span class="cell__n">碧海传说 P2</span>
+      <span class="cell__v num">0</span>
+    </button>
+    <button class="cell cell--none">
+      <span class="cell__n">塔兰弹珠机-001</span>
+      <span class="cell__v">未填</span>
+    </button>
+    <button class="cell cell--none">
+      <span class="cell__n">塔兰弹珠机-002</span>
+      <span class="cell__v">未填</span>
+    </button>
+  </div>
+
+  <div class="legend">
+    <span><i style="background:var(--bad)"></i>差异 ≥ 500</span>
+    <span><i style="background:var(--warn)"></i>有差异</span>
+    <span><i style="background:var(--ok)"></i>对得上</span>
+    <span><i style="background:var(--line)"></i>还没填</span>
+  </div>
+
+  <section class="detail">
+    <h2>碧海传说 P4 · 卡头 733622</h2>
+    <table class="tbl">
+      <thead>
+        <tr><th>项目</th><th>金额</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>卡头收币<span class="pos">P4</span></td><td class="num">1,240</td></tr>
+        <tr><td>码表收币</td><td class="num">2,025</td></tr>
+        <tr><td>误差</td><td class="num neg">-785</td></tr>
+        <tr><td>照片</td><td class="num muted">2 张</td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<nav class="tabbar" aria-label="主视图">
+  <button aria-current="page">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+    首页
+  </button>
+  <button>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M4 6h16M4 12h16M4 18h10"/><path d="M18 16.5l2 2 3-3.5"/></svg>
+    核对
+  </button>
+</nav>
+
+</body>
+</html>

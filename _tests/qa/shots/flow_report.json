@@ -1,0 +1,48 @@
+{
+ "ok": [
+  "开局在首页",
+  "点核对能进",
+  "返回退回首页",
+  "点设置能进",
+  "再返回退回首页",
+  "深链 #settings 直达设置页",
+  "门店端能进（不是登录页）",
+  "进得了推币机录入",
+  "点了保存有反馈",
+  "导出拿到文件",
+  "导出表头含 P 位/卡头ID",
+  "手机上直接开设置会落回可用页面",
+  "接口 500 有可见提示"
+ ],
+ "ng": [],
+ "ledger": {
+  "store_boot": "home",
+  "entry": {
+   "lede": "推币机 · 6 台 · 每台填 2 个累计读数 · 11-25",
+   "hint": "还剩 2 台没填",
+   "cards": 12,
+   "inputs": 18,
+   "submitDisabled": true
+  },
+  "after_save": {
+   "hint": "还剩 2 台没填",
+   "toast": [
+    "已保存"
+   ],
+   "submitDisabled": true
+  },
+  "submit_blocked": {
+   "toast": [
+    "已保存"
+   ],
+   "hint": "还剩 2 台没填"
+  },
+  "recon_500": {
+   "toast": [
+    "database is locked"
+   ],
+   "rows": 0,
+   "empty": false
+  }
+ }
+}

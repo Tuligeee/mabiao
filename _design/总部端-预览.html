@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>码表核对 · 总部端</title>
+<style>
+:root{
+  --blue:#2563eb; --blue-dark:#1d4ed8; --blue-soft:#eff6ff;
+  --ink:#111827; --ink2:#4b5563; --ink3:#9ca3af;
+  --line:#e5e7eb; --sunken:#f9fafb;
+  --ok:#16a34a; --ok-bg:#f0fdf4; --ok-line:#bbf7d0;
+  --warn:#d97706; --warn-bg:#fffbeb; --warn-line:#fde68a;
+  --bad:#dc2626; --bad-bg:#fef2f2; --bad-line:#fecaca;
+}
+*{box-sizing:border-box} html,body{margin:0}
+body{
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink); background:#f4f5f7; -webkit-font-smoothing:antialiased;
+}
+.num{font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.screen{background:#f4f5f7; margin:24px auto; max-width:1440px; border:1px solid var(--line);
+  border-radius:16px; overflow:hidden; box-shadow:0 10px 30px rgba(17,24,39,.08)}
+.screen__label{max-width:1440px; margin:26px auto -12px; font-size:12px; color:#6b7280; letter-spacing:.04em}
+
+/* 顶栏 */
+.top{display:flex; align-items:center; gap:16px; padding:12px 20px; background:#fff; border-bottom:1px solid var(--line)}
+.brand{font-weight:650; font-size:15px}
+.nav{display:flex; gap:2px}
+.nav button{padding:7px 14px; border-radius:8px; font-size:14px; color:var(--ink2)}
+.nav button[aria-current]{background:var(--blue-soft); color:var(--blue-dark); font-weight:600}
+.nav button:hover:not([aria-current]){background:var(--sunken)}
+.top__r{margin-left:auto; display:flex; align-items:center; gap:10px; font-size:13px; color:var(--ink2)}
+.chip{padding:5px 10px; border:1px solid var(--line); border-radius:999px; background:#fff}
+
+/* 主体 */
+.main{padding:20px 20px 32px}
+h1{font-size:20px; margin:0 0 2px}
+.sub{color:var(--ink3); font-size:13px; margin:0 0 18px}
+.split{display:grid; grid-template-columns:minmax(0,1.65fr) minmax(280px,.9fr); gap:18px; align-items:start}
+.card{background:#fff; border:1px solid var(--line); border-radius:12px}
+.card__h{display:flex; align-items:baseline; gap:8px; padding:14px 16px 0}
+.card__h b{font-size:14.5px}
+.card__h span{font-size:12.5px; color:var(--ink3)}
+.card__b{padding:12px 16px 16px}
+
+/* 矩阵 */
+.matrix{width:100%; border-collapse:separate; border-spacing:0; font-size:13px}
+.matrix th{color:var(--ink3); font-weight:500; font-size:12px; padding:6px 8px; text-align:center}
+.matrix th:first-child{text-align:left}
+.matrix td{padding:5px 8px; border-top:1px solid var(--line)}
+.matrix td:first-child{font-weight:500; white-space:nowrap}
+.matrix tr:hover td{background:var(--sunken)}
+.mx{display:block; text-align:center; padding:5px 4px; border-radius:7px; font-size:12.5px; font-weight:600}
+.mx--ok{background:var(--ok-bg); color:var(--ok)}
+.mx--warn{background:var(--warn-bg); color:var(--warn)}
+.mx--bad{background:var(--bad-bg); color:var(--bad)}
+.mx--none{background:var(--sunken); color:var(--ink3); font-weight:500}
+
+/* 待办 */
+.todo{display:flex; flex-direction:column; gap:8px}
+.todo__row{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; text-align:left; width:100%}
+.todo__row:hover{background:var(--sunken)}
+.dot{width:8px;height:8px;border-radius:99px;flex:none}
+.todo__t{font-weight:500}
+.todo__d{font-size:12px; color:var(--ink3); margin-top:1px}
+.badge{margin-left:auto; font-size:12px; padding:3px 8px; border-radius:999px; white-space:nowrap}
+.badge--bad{background:var(--bad-bg); color:var(--bad)}
+.badge--warn{background:var(--warn-bg); color:var(--warn)}
+
+/* 表格 */
+.tbl{width:100%; border-collapse:collapse; font-size:13.5px}
+.tbl th,.tbl td{padding:10px 12px; text-align:right; border-bottom:1px solid var(--line)}
+.tbl th{color:var(--ink3); font-weight:500; font-size:12.5px; background:var(--sunken); text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl tr:last-child td{border-bottom:0}
+.neg{color:var(--bad)}
+
+/* 机台卡片 */
+.mach{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+.mach__c{border:1px solid var(--line); border-radius:10px; padding:12px 14px; background:#fff}
+.mach__n{font-weight:600}
+.mach__d{font-size:12.5px; color:var(--ink3); margin-top:2px}
+.mach__a{display:flex; gap:8px; margin-top:10px}
+.btn{font-size:12.5px; padding:6px 10px; border-radius:8px; border:1px solid var(--line); background:#fff}
+.btn--primary{background:var(--blue); border-color:var(--blue); color:#fff; font-weight:600}
+.btn--danger{color:var(--bad); border-color:var(--bad)}
+
+.toolbar{display:flex; gap:8px; align-items:center; margin-bottom:14px}
+.select{border:1px solid var(--line); border-radius:9px; padding:7px 10px; background:#fff; font-size:13.5px}
+.legend{display:flex; gap:14px; font-size:12px; color:var(--ink3); margin-top:10px; flex-wrap:wrap}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+</style>
+</head>
+<body>
+
+<p class="screen__label">① 概览 · 全公司今天谁有问题（矩阵 + 待处理）</p>
+<div class="screen">
+  <header class="top">
+    <span class="brand">码表核对 · 总部</span>
+    <nav class="nav">
+      <button aria-current="page">概览</button>
+      <button>门店</button>
+      <button>机台</button>
+    </nav>
+    <div class="top__r">
+      <span class="chip num">2026-11-30 周日</span>
+      <span class="chip">导出</span>
+      <a class="chip" href="https://mancado.cn/cwsj/" style="text-decoration:none;color:var(--ink2)">任务平台</a>
+      <span>退出</span>
+    </div>
+  </header>
+
+  <div class="main">
+    <h1>今天 20 家店</h1>
+    <p class="sub">3 家没填完 · 5 家有差异 · 已填门店平均误差 0.42%</p>
+
+    <div class="split">
+      <section class="card">
+        <div class="card__h"><b>各店差异</b><span>点一格进这家店</span></div>
+        <div class="card__b">
+          <table class="matrix">
+            <thead>
+              <tr><th>门店</th><th>今天</th><th>昨天</th><th>近 7 天</th><th>未填</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>纯玩世界鄂州吾悦</td>
+                <td><span class="mx mx--bad num">-785</span></td>
+                <td><span class="mx mx--ok num">0</span></td>
+                <td><span class="mx mx--warn num">-1,240</span></td>
+                <td><span class="mx mx--none num">2 台</span></td></tr>
+              <tr><td>乐掌门-威海万达</td>
+                <td><span class="mx mx--warn num">312</span></td>
+                <td><span class="mx mx--warn num">-88</span></td>
+                <td><span class="mx mx--warn num">540</span></td>
+                <td><span class="mx mx--none">—</span></td></tr>
+              <tr><td>慢车道-苏州龙湖</td>
+                <td><span class="mx mx--ok num">0</span></td>
+                <td><span class="mx mx--ok num">0</span></td>
+                <td><span class="mx mx--ok num">0</span></td>
+                <td><span class="mx mx--none">—</span></td></tr>
+              <tr><td>夹机同学-武汉新荣天街</td>
+                <td><span class="mx mx--none">未填</span></td>
+                <td><span class="mx mx--ok num">0</span></td>
+                <td><span class="mx mx--warn num">-320</span></td>
+                <td><span class="mx mx--none num">45 台</span></td></tr>
+              <tr><td>夹机同学苏州大悦城</td>
+                <td><span class="mx mx--none">未填</span></td>
+                <td><span class="mx mx--none">未填</span></td>
+                <td><span class="mx mx--none">—</span></td>
+                <td><span class="mx mx--none num">16 台</span></td></tr>
+              <tr><td>嘻哈卡卡-佰港城</td>
+                <td><span class="mx mx--ok num">0</span></td>
+                <td><span class="mx mx--ok num">0</span></td>
+                <td><span class="mx mx--ok num">0</span></td>
+                <td><span class="mx mx--none">—</span></td></tr>
+            </tbody>
+          </table>
+          <div class="legend">
+            <span><i style="background:var(--bad)"></i>差异 ≥ 500</span>
+            <span><i style="background:var(--warn)"></i>有差异</span>
+            <span><i style="background:var(--ok)"></i>对得上</span>
+            <span><i style="background:var(--line)"></i>没填 / 没数据</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card__h"><b>今天要处理</b><span>按严重程度</span></div>
+        <div class="card__b">
+          <div class="todo">
+            <button class="todo__row">
+              <i class="dot" style="background:var(--bad)"></i>
+              <span><span class="todo__t">纯玩世界鄂州吾悦</span><span class="todo__d">碧海传说 P4 差 -785</span></span>
+              <span class="badge badge--bad">差异大</span>
+            </button>
+            <button class="todo__row">
+              <i class="dot" style="background:var(--warn)"></i>
+              <span><span class="todo__t">夹机同学-武汉新荣天街</span><span class="todo__d">45 台还没填</span></span>
+              <span class="badge badge--warn">未填</span>
+            </button>
+            <button class="todo__row">
+              <i class="dot" style="background:var(--warn)"></i>
+              <span><span class="todo__t">夹机同学苏州大悦城</span><span class="todo__d">16 台，连续 2 天没填</span></span>
+              <span class="badge badge--warn">未填</span>
+            </button>
+            <button class="todo__row">
+              <i class="dot" style="background:var(--warn)"></i>
+              <span><span class="todo__t">乐掌门-威海万达</span><span class="todo__d">可乐风暴 P2 差 312</span></span>
+              <span class="badge badge--warn">有差异</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<p class="screen__label">② 门店 · 单店明细（点矩阵一格进来的样子）</p>
+<div class="screen">
+  <header class="top">
+    <span class="brand">码表核对 · 总部</span>
+    <nav class="nav">
+      <button>概览</button>
+      <button aria-current="page">门店</button>
+      <button>机台</button>
+    </nav>
+    <div class="top__r"><span class="chip">纯玩世界鄂州吾悦店</span><span class="chip">2026-11-30</span><span class="chip">导出</span><a class="chip" href="https://mancado.cn/cwsj/" style="text-decoration:none;color:var(--ink2)">任务平台</a></div>
+  </header>
+  <div class="main">
+    <h1>纯玩世界鄂州吾悦店</h1>
+    <p class="sub">40 台机 · 52 个码表位 · 今天 3 台有差异、2 台未填</p>
+
+    <div class="toolbar">
+      <select class="select"><option>今天</option><option>昨天</option><option>近 7 天</option></select>
+      <select class="select"><option>推币机</option><option>弹珠机</option><option>全部</option></select>
+      <span style="margin-left:auto; font-size:12.5px; color:var(--ink3)">只剩有差异的</span>
+    </div>
+
+    <table class="tbl">
+      <thead><tr><th>机台 / P 位</th><th>卡头收币</th><th>码表收币</th><th>误差</th><th>状态</th></tr></thead>
+      <tbody>
+        <tr><td>碧海传说 P4</td><td class="num">1,240</td><td class="num">2,025</td><td class="num neg">-785</td><td><span class="badge badge--bad">差异大</span></td></tr>
+        <tr><td>可乐风暴 P2</td><td class="num">4,420</td><td class="num">3,978</td><td class="num">442</td><td><span class="badge badge--warn">有差异</span></td></tr>
+        <tr><td>法老也疯狂</td><td class="num">1,200</td><td class="num">1,320</td><td class="num">-120</td><td><span class="badge badge--warn">有差异</span></td></tr>
+        <tr><td>凤凰城</td><td class="num">2,310</td><td class="num">2,310</td><td class="num">0</td><td><span class="mx mx--ok" style="display:inline-block;padding:2px 8px">正常</span></td></tr>
+        <tr><td>塔兰弹珠机-001</td><td class="num">880</td><td class="num">—</td><td class="num">—</td><td><span class="mx mx--none" style="display:inline-block;padding:2px 8px">未填</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<p class="screen__label">③ 机台 · 总部维护（同步 / 编辑 / 删除）</p>
+<div class="screen">
+  <header class="top">
+    <span class="brand">码表核对 · 总部</span>
+    <nav class="nav">
+      <button>概览</button>
+      <button>门店</button>
+      <button aria-current="page">机台</button>
+    </nav>
+    <div class="top__r"><span class="chip">纯玩世界鄂州吾悦店</span><a class="chip" href="https://mancado.cn/cwsj/" style="text-decoration:none;color:var(--ink2)">任务平台</a></div>
+  </header>
+  <div class="main">
+    <div class="toolbar">
+      <button class="btn btn--primary">从后台同步机台信息</button>
+      <button class="btn">+ 新增一台</button>
+      <span style="margin-left:auto; font-size:12.5px; color:var(--ink3)">推币机 4 台 · 弹珠机 36 台</span>
+    </div>
+    <div class="mach">
+      <div class="mach__c">
+        <div class="mach__n">凤凰城</div>
+        <div class="mach__d">合并码表 · 4 个卡头</div>
+        <div class="mach__a"><button class="btn">编辑</button><button class="btn btn--danger">删除</button></div>
+      </div>
+      <div class="mach__c">
+        <div class="mach__n">可乐风暴</div>
+        <div class="mach__d">4 个码表位 · P1–P4</div>
+        <div class="mach__a"><button class="btn">编辑</button><button class="btn btn--danger">删除</button></div>
+      </div>
+      <div class="mach__c">
+        <div class="mach__n">碧海传说</div>
+        <div class="mach__d">4 个码表位 · P1–P4</div>
+        <div class="mach__a"><button class="btn">编辑</button><button class="btn btn--danger">删除</button></div>
+      </div>
+      <div class="mach__c">
+        <div class="mach__n">法老也疯狂</div>
+        <div class="mach__d">合并码表 · 4 个卡头</div>
+        <div class="mach__a"><button class="btn">编辑</button><button class="btn btn--danger">删除</button></div>
+      </div>
+      <div class="mach__c">
+        <div class="mach__n">塔兰弹珠机-001</div>
+        <div class="mach__d">1 个码表位 · 塔兰</div>
+        <div class="mach__a"><button class="btn">编辑</button><button class="btn btn--danger">删除</button></div>
+      </div>
+      <div class="mach__c">
+        <div class="mach__n">潮弹社弹珠机-003</div>
+        <div class="mach__d">1 个码表位 · 潮弹社</div>
+        <div class="mach__a"><button class="btn">编辑</button><button class="btn btn--danger">删除</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

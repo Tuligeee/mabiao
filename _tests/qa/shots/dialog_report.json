@@ -1,0 +1,76 @@
+{
+ "scan_view@desktop": {
+  "dlgs": [],
+  "docOverflow": 0,
+  "focus": "BODY",
+  "badText": [],
+  "overflow": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\dlg_scan_view_desktop.png"
+ },
+ "settings_qa_machines@desktop": {
+  "dlgs": [],
+  "docOverflow": 0,
+  "focus": "BODY",
+  "badText": [],
+  "overflow": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\dlg_settings_qa_machines_desktop.png"
+ },
+ "qr_page@desktop": {
+  "labels": 0,
+  "imgs": 11,
+  "text": "QA显示验收店 · 机台二维码 共 11 台。勾选要用的，下载成压缩包；二维码里编的是机台编号，改名字换卡头都不用重贴。 全选 已选 0 台 下载选中 丁萌力双胞胎弹珠机-001 丙弹珠机-001 P1 922004 乙双胞胎弹珠机-001 P1 922003 甲弹珠机-001 P1 922001 甲弹珠机-002 P1 922002 凤凰城 P1 911001 / P2 911002 / P3 911003 / P4 911004 刚上机（明天才生效） P1 911009 可乐风暴 P1 911005 / P2 911006 法老也疯狂 P1 911007 碧海传说 P1 911008 空壳",
+  "docOverflow": 0,
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\qr_page_desktop.png"
+ },
+ "entry_confirm_or_list@desktop": {
+  "dlgs": [],
+  "docOverflow": 0,
+  "focus": "BODY",
+  "badText": [],
+  "overflow": [
+   "SECTION.pane 1280<1288"
+  ],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\dlg_entry_confirm_or_list_desktop.png"
+ },
+ "scan_view@phone": {
+  "dlgs": [],
+  "docOverflow": 0,
+  "focus": "BODY",
+  "badText": [],
+  "overflow": [
+   "SPAN.pick__val 88<126"
+  ],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\dlg_scan_view_phone.png"
+ },
+ "settings_qa_machines@phone": {
+  "dlgs": [],
+  "docOverflow": 0,
+  "focus": "BODY",
+  "badText": [],
+  "overflow": [
+   "SPAN.pick__val 88<126"
+  ],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\dlg_settings_qa_machines_phone.png"
+ },
+ "qr_page@phone": {
+  "labels": 0,
+  "imgs": 11,
+  "text": "QA显示验收店 · 机台二维码 共 11 台。勾选要用的，下载成压缩包；二维码里编的是机台编号，改名字换卡头都不用重贴。 全选 已选 0 台 下载选中 丁萌力双胞胎弹珠机-001 丙弹珠机-001 P1 922004 乙双胞胎弹珠机-001 P1 922003 甲弹珠机-001 P1 922001 甲弹珠机-002 P1 922002 凤凰城 P1 911001 / P2 911002 / P3 911003 / P4 911004 刚上机（明天才生效） P1 911009 可乐风暴 P1 911005 / P2 911006 法老也疯狂 P1 911007 碧海传说 P1 911008 空壳",
+  "docOverflow": 0,
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\qr_page_phone.png"
+ },
+ "entry_confirm_or_list@phone": {
+  "dlgs": [],
+  "docOverflow": 42,
+  "focus": "BODY",
+  "badText": [],
+  "overflow": [
+   "DIV.app 390<432",
+   "HEADER.topbar 390<432",
+   "DIV.pick pick--sm 123<130",
+   "SPAN.pick__val 88<126",
+   "DIV.pick pick--sm 110<116"
+  ],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tmp\\qa\\shots\\dlg_entry_confirm_or_list_phone.png"
+ }
+}

@@ -114,6 +114,7 @@ def day_summary(day: str, store_id: str, sort_name: str = SORT_PUSHER,
         out.append({
             "machine": mach,
             "coins": float(r.get("Coin_Num") or 0),
+            "ticks": float(r.get("Tick_Num") or 0),      # 红彩票票数（下分 ÷50）
             "count": float(r.get("Times") or 0),
             "name": str(r.get("Type_Name") or "").strip(),
             "base": str(r.get("M_Mach_No") or "").strip(),

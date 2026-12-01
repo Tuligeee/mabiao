@@ -1,0 +1,6 @@
+{"updates":[
+ {"note":"25 工具\\码表核对系统.md","section":"### 机台分两类","items":[
+   "取机台清单：宝点用设备档案，鲸舰用getmachines，世软用day_summary，手工店不取；P位分别来自获分记录consoleNo/bindConsoleNo/机位字母",
+   "只收推币机与弹珠机；礼品机、配套机台、推球机一律跳过；同步幂等，后台没有的机台不自动停用"
+ ]}
+]}

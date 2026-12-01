@@ -1,0 +1,12 @@
+{"updates":[
+ {"note":"25 工具\\码表核对系统.md","section":"## 五、坑","items":[
+   "init_db 里 ensure_codes 早于 migrate_machines：没有 units.machine_id 的库（正式 661 单元）直接起不来",
+   "sync_units 拿当天设备列表下标当 P 位，宝点上币只报有流水的机台，卡头会逐日挤到 P1、P2..Pn 变空壳"
+ ]},
+ {"note":"25 工具\\码表核对系统.md","section":"## 卡头与机台归属","items":[
+   "2026-11-26 起有「机台」这一层：machines 表 + units.machine_id + units.pos，一台机多个码表位"
+ ]},
+ {"note":"01 日志\\2026-11-26.md","section":"## 遗留","items":[
+   "复查新代码：单元数不再涨（P0 一半修好），但新库/正式库起不来（init_db 顺序）+ 卡头位置逐日漂移，两处待修"
+ ]}
+]}

@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-type="software">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>码表核对 · 门店码表录入与对账</title>
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta name="description" content="门店每天填一次码表，系统自动跟后台卡头收币对账，差异一处一处落到机台。">
+<style>
+/* ═══ tokens ═══════════════════════════════════════════════════════════
+   抽签结果（写在注释里，按它建，不改）：
+   palette  neutral-graphite —— 门店运营工具，读数字的地方不要颜色干扰
+   type     display-condensed + grotesque body
+   radius   soft（面板 12 / 控件 8 / 小件 6）
+   buttons  solid（一个页面只有一个实心主按钮）
+   rhythm   space（靠留白分节，不靠色带）
+   ═══════════════════════════════════════════════════════════════════ */
+:root{
+  --bg:#ffffff; --bg-alt:#f6f6f6;
+  --ink:#0b0b0c; --ink-2:#4a4a4f; --ink-3:#6e6e76;
+  --line:#e6e6e8; --line-2:#f0f0f1;
+  --accent:#1a1a1a; --accent-inv:#fafafa;
+  --ok:#0f7b3f; --warn:#9a5b06; --bad:#c0261a;
+  --r-panel:12px; --r-ctl:8px; --r-chip:6px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px; --s9:96px;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  --dur:160ms; --ease:cubic-bezier(.22,.61,.36,1);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--font);
+  -webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+h1,h2,h3,p,figure{margin:0}
+a{color:inherit}
+.wrap{width:min(1120px,calc(100% - 48px));margin:0 auto}
+@media(max-width:720px){.wrap{width:calc(100% - 32px)}}
+
+/* 跳过导航（键盘第一个焦点） */
+.skip{position:absolute;left:-9999px;top:0;z-index:100;background:var(--ink);color:#fff;
+  padding:10px 16px;border-radius:var(--r-ctl)}
+.skip:focus{left:16px;top:16px}
+
+/* ── 顶栏 ─────────────────────────────────────────────── */
+.nav{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.92);
+  backdrop-filter:saturate(180%) blur(12px);border-bottom:1px solid var(--line)}
+.nav__in{display:flex;align-items:center;gap:var(--s5);height:60px}
+.mark{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:-.01em;
+  text-decoration:none;font-size:17px}
+.mark svg{width:20px;height:20px}
+.nav__links{display:flex;gap:var(--s5);margin-left:auto}
+.nav__links a{font-size:15px;color:var(--ink-2);text-decoration:none;padding:6px 2px;
+  transition:color var(--dur) var(--ease)}
+.nav__links a:hover{color:var(--ink)}
+.nav__cta{margin-left:var(--s4)}
+@media(max-width:860px){.nav__links{display:none}}
+
+/* ── 按钮：一套，实心只有一个 ─────────────────────────── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;
+  padding:0 20px;border-radius:var(--r-ctl);font:500 15px/1 var(--font);cursor:pointer;
+  border:1px solid transparent;text-decoration:none;white-space:nowrap;
+  transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),transform var(--dur) var(--ease)}
+.btn--solid{background:var(--accent);color:var(--accent-inv)}
+.btn--solid:hover{background:#2e2e33}
+.btn--solid:active{transform:translateY(1px)}
+.btn--outline{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn--outline:hover{background:var(--bg-alt);border-color:#d2d2d6}
+.btn--outline:active{transform:translateY(1px)}
+.btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.btn--sm{height:36px;padding:0 14px;font-size:14px}
+
+/* ── 1 首屏：产品自己就是主视觉 ──────────────────────── */
+.hero{padding:var(--s9) 0 var(--s8);border-bottom:1px solid var(--line)}
+.hero[data-enter]{animation:enter .6s var(--ease) both}
+@keyframes enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.hero[data-enter]{animation:none}}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-3);
+  letter-spacing:.04em;margin-bottom:var(--s5)}
+.eyebrow::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.hero h1{font-size:clamp(30px,4.6vw,60px);line-height:1.08;letter-spacing:-1.6px;font-weight:680;
+  max-width:16ch;text-wrap:balance;word-break:normal;overflow-wrap:break-word}
+.hero__sub{margin-top:var(--s5);font-size:20px;line-height:1.5;color:var(--ink-2);max-width:46ch}
+.hero__acts{display:flex;flex-wrap:wrap;gap:var(--s3);margin-top:var(--s6)}
+.hero__facts{display:flex;flex-wrap:wrap;gap:var(--s6) var(--s8);margin-top:var(--s7);
+  padding-top:var(--s5);border-top:1px solid var(--line)}
+.fact__n{font-size:30px;font-weight:650;letter-spacing:-.5px;line-height:1.1}
+.fact__k{font-size:13px;color:var(--ink-3);margin-top:4px}
+
+/* 产品实景：真 UI，不是插图 */
+.frame{margin-top:var(--s7);border:1px solid var(--line);border-radius:var(--r-panel);
+  overflow:hidden;background:var(--bg);box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px rgba(0,0,0,.06)}
+.frame__bar{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;
+  background:var(--bg-alt);border-bottom:1px solid var(--line)}
+.frame__dot{width:8px;height:8px;border-radius:50%;background:#d6d6da}
+.frame__url{margin-left:8px;font:11px/1 var(--mono);color:var(--ink-3)}
+.frame__in{padding:16px}
+.appbar{display:flex;align-items:center;gap:14px;padding-bottom:12px;border-bottom:1px solid var(--line-2)}
+.appbar b{font-size:14px}
+.appbar nav{display:flex;gap:6px;margin-left:12px}
+.appbar nav span{font-size:13px;padding:5px 10px;border-radius:var(--r-chip);color:var(--ink-3)}
+.appbar nav span.on{background:#ededf0;color:var(--ink);font-weight:600}
+.appbar em{margin-left:auto;font-style:normal;font-size:12px;color:var(--ink-3)}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;margin-top:12px;font-size:13px}
+.tbl th{background:var(--bg-alt);color:var(--ink-3);font-weight:500;font-size:11px;
+  text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}
+.tbl th.r,.tbl td.r{text-align:right}
+.tbl td{padding:9px 12px;border-bottom:1px solid var(--line-2);height:40px}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .m{font-weight:600}
+.tbl .g{color:var(--ink-3);font-size:11px}
+.tbl input{width:100%;height:28px;border:1px solid var(--line);border-radius:6px;background:var(--bg-alt);
+  font:12px var(--mono);text-align:right;padding:0 8px;color:var(--ink)}
+.dotst{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--ink-3)}
+.dotst i{width:6px;height:6px;border-radius:50%;background:#cfcfd4}
+.dotst.ok{color:var(--ok)} .dotst.ok i{background:var(--ok)}
+.dotst.todo{color:var(--warn)} .dotst.todo i{background:var(--warn)}
+@media(max-width:720px){
+  .tbl th:nth-child(2),.tbl td:nth-child(2){display:none}
+  .frame__in{padding:12px}
+}
+
+/* ── 通用节 ───────────────────────────────────────────── */
+.sec{padding:var(--s9) 0;border-bottom:1px solid var(--line)}
+.sec__h{max-width:52ch}
+.sec__h h2{font-size:clamp(26px,3vw,36px);line-height:1.15;letter-spacing:-1px;font-weight:660}
+.sec__h p{margin-top:var(--s4);font-size:17px;color:var(--ink-2)}
+
+/* 2 三个动作：竖排编号，不铺卡片墙 */
+.steps{margin-top:var(--s7);counter-reset:s}
+.step{display:grid;grid-template-columns:56px minmax(0,1fr) minmax(0,420px);gap:var(--s5);
+  padding:var(--s5) 0;border-top:1px solid var(--line);align-items:start}
+.step:last-child{border-bottom:1px solid var(--line)}
+.step__n{font:600 14px/1 var(--mono);color:var(--ink-3);padding-top:6px}
+.step h3{font-size:20px;font-weight:640;letter-spacing:-.3px}
+.step p{margin-top:8px;font-size:15px;color:var(--ink-2);max-width:44ch}
+.mini{border:1px solid var(--line);border-radius:var(--r-ctl);overflow:hidden;background:var(--bg-alt)}
+.mini__r{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line-2);
+  font-size:12px}
+.mini__r:last-child{border-bottom:0}
+.mini__r b{font-weight:600}
+.mini__r span{color:var(--ink-3);font-size:11px}
+.mini__r em{margin-left:auto;font-style:normal;font-family:var(--mono)}
+@media(max-width:900px){
+  .step{grid-template-columns:36px minmax(0,1fr)}
+  .step .mini{grid-column:2;margin-top:var(--s3)}
+}
+
+/* 3 公式：等宽 + 大字，一行讲完 */
+.formula{margin-top:var(--s6);padding:var(--s6);border:1px solid var(--line);
+  border-radius:var(--r-panel);background:var(--bg-alt);font:15px/2 var(--mono)}
+.formula b{background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-weight:600}
+.formula s{text-decoration:none;color:var(--ink-3)}
+
+/* 4 权限：两列对照 */
+.grant{display:grid;grid-template-columns:1fr 1fr;gap:var(--s5);margin-top:var(--s6)}
+.grant__c{border:1px solid var(--line);border-radius:var(--r-panel);padding:var(--s5)}
+.grant__c h3{font-size:16px;font-weight:640;margin-bottom:var(--s3)}
+.grant__c ul{margin:0;padding-left:18px;font-size:14px;color:var(--ink-2);line-height:2}
+@media(max-width:720px){.grant{grid-template-columns:1fr}}
+
+/* 5 结尾 */
+.close{padding:var(--s9) 0}
+.close h2{font-size:clamp(26px,3.4vw,40px);letter-spacing:-1.2px;line-height:1.1;font-weight:660;
+  max-width:24ch}
+.close p{margin-top:var(--s5);font-size:17px;color:var(--ink-2);max-width:52ch}
+.close__acts{display:flex;gap:var(--s3);margin-top:var(--s6);flex-wrap:wrap}
+.foot{border-top:1px solid var(--line);padding:var(--s5) 0 var(--s7);font-size:13px;color:var(--ink-3)}
+.foot__in{display:flex;flex-wrap:wrap;gap:var(--s4) var(--s6);align-items:center}
+.foot a{text-decoration:none;color:var(--ink-3)}
+.foot a:hover{color:var(--ink)}
+</style>
+</head>
+<body>
+
+<a class="skip" href="#main">跳到主要内容</a>
+
+<header class="nav">
+  <div class="wrap nav__in">
+    <a class="mark" href="#main">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17M8 13h4M8 16.5h7"/>
+      </svg>
+      码表核对
+    </a>
+    <nav class="nav__links" aria-label="页面章节">
+      <a href="#how">怎么用</a>
+      <a href="#math">怎么对账</a>
+      <a href="#who">谁在管</a>
+    </nav>
+    <a class="btn btn--outline btn--sm nav__cta" href="#start">进入系统</a>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ══ 1 首屏 ══ -->
+  <section class="hero" data-enter>
+    <div class="wrap">
+      <p class="eyebrow">门店每日码表 · 已接入 20 家店</p>
+      <h1>码表填一次，对账自己跑完。</h1>
+      <p class="hero__sub">一张表填完一天：谁差多少、差在哪台机、哪台还没填，一屏看完。替代拿计算器对着后台一笔笔核。</p>
+      <div class="hero__acts">
+        <a class="btn btn--solid" href="#start">进入系统</a>
+        <a class="btn btn--outline" href="#how">看怎么用</a>
+      </div>
+
+      <div class="hero__facts">
+        <div class="fact"><div class="fact__n">20</div><div class="fact__k">家门店在跑</div></div>
+        <div class="fact"><div class="fact__n">3</div><div class="fact__k">种后台自动取数</div></div>
+        <div class="fact"><div class="fact__n">06:00</div><div class="fact__k">每天切日</div></div>
+        <div class="fact"><div class="fact__n">1 张表</div><div class="fact__k">填完整家店</div></div>
+      </div>
+
+      <div class="frame">
+        <div class="frame__bar">
+          <span class="frame__dot"></span><span class="frame__dot"></span><span class="frame__dot"></span>
+          <span class="frame__url">码表核对 · 填写</span>
+        </div>
+        <div class="frame__in">
+          <div class="appbar">
+            <b>填写码表</b>
+            <nav><span class="on">推币机 0/5</span><span>弹珠机 0/6</span></nav>
+            <em>已填 0 / 11</em>
+          </div>
+          <table class="tbl">
+            <thead><tr><th>机台</th><th>卡头</th><th class="r">昨天</th>
+              <th class="r">今天·入</th><th class="r">今天·出</th><th class="r">状态</th></tr></thead>
+            <tbody>
+              <tr><td class="m">凤凰城 <span class="g">P1</span></td><td class="g">733719</td>
+                <td class="r g">1,234,567</td><td><input value="1234700" aria-label="凤凰城 P1 今天入"></td>
+                <td><input value="1000500" aria-label="凤凰城 P1 今天出"></td>
+                <td class="r"><span class="dotst ok"><i></i>已保存</span></td></tr>
+              <tr><td class="m">可乐风暴 <span class="g">P1</span></td><td class="g">733586</td>
+                <td class="r g">512,345</td><td><input placeholder="入" aria-label="可乐风暴 P1 今天入"></td>
+                <td><input placeholder="出" aria-label="可乐风暴 P1 今天出"></td>
+                <td class="r"><span class="dotst todo"><i></i>待填</span></td></tr>
+              <tr><td class="m">碧海传说 <span class="g">P4</span></td><td class="g">733622</td>
+                <td class="r g">2,020,000</td><td><input placeholder="入" aria-label="碧海传说 P4 今天入"></td>
+                <td><input placeholder="出" aria-label="碧海传说 P4 今天出"></td>
+                <td class="r"><span class="dotst todo"><i></i>待填</span></td></tr>
+              <tr><td class="m">塔兰弹珠机-001</td><td class="g">818249</td>
+                <td class="r g">880,120</td><td><input placeholder="入" aria-label="塔兰弹珠机-001 今天入"></td>
+                <td><input placeholder="出" aria-label="塔兰弹珠机-001 今天出"></td>
+                <td class="r"><span class="dotst todo"><i></i>待填</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 2 怎么用 ══ -->
+  <section class="sec" id="how">
+    <div class="wrap">
+      <div class="sec__h">
+        <h2>三个动作，一天结束。</h2>
+        <p>没有弹窗教程，也没有多层菜单。店长在店里站着用手机，总部在电脑前看差异。</p>
+      </div>
+
+      <div class="steps">
+        <div class="step">
+          <div class="step__n">01</div>
+          <div><h3>填：按机型一张表填完</h3>
+            <p>推币机、弹珠机分开填，每台机一行，入和出各一格。填完按回车存这一行，
+              全部存完才能提交。昨天填多少就在左边，不用自己记。</p></div>
+          <div class="mini">
+            <div class="mini__r"><b>凤凰城 P1</b><span>733719</span><em>已保存</em></div>
+            <div class="mini__r"><b>可乐风暴 P1</b><span>733586</span><em>待填</em></div>
+            <div class="mini__r"><b>碧海传说 P4</b><span>733622</span><em>待填</em></div>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step__n">02</div>
+          <div><h3>交：填完才能提交</h3>
+            <p>保存和提交是两件事。保存可以随时改，提交之后当天锁定，
+              第二天早上六点自动切到新的一天。</p></div>
+          <div class="mini">
+            <div class="mini__r"><b>已保存</b><span>11 / 11 台</span><em>可以提交</em></div>
+            <div class="mini__r"><b>提交后</b><span>当日锁定</span><em>06:00 切日</em></div>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step__n">03</div>
+          <div><h3>核：差异落到机台，原因写清楚</h3>
+            <p>有差异的机台排在前面，点开就是该台的卡头收币、码表收币和差异值。
+              选一个原因、写一句说明，这条差异就算交代过了。</p></div>
+          <div class="mini">
+            <div class="mini__r"><b>碧海传说 P4</b><span>卡头 1,240 · 码表 2,025</span><em>-785</em></div>
+            <div class="mini__r"><b>可乐风暴 P2</b><span>卡头 4,420 · 码表 3,978</span><em>+442</em></div>
+            <div class="mini__r"><b>凤凰城 P1</b><span>两边一致</span><em>无差异</em></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 3 怎么对账 ══ -->
+  <section class="sec" id="math">
+    <div class="wrap">
+      <div class="sec__h">
+        <h2>对账只有两个数相减。</h2>
+        <p>左边是后台的卡头收币，右边是码表今日读数减昨日读数。差值就是差异，
+          正数负数都留着，不删。</p>
+      </div>
+
+      <div class="formula">
+        <div><s>卡头收币</s> = 上币 <b>−</b> 下分 <b>÷ 10</b></div>
+        <div><s>码表收币</s> = 今日读数 <b>−</b> 昨日读数</div>
+        <div><s>差异</s> = 卡头收币 <b>−</b> 码表收币</div>
+      </div>
+
+      <div class="steps" style="margin-top:var(--s6)">
+        <div class="step">
+          <div class="step__n">取数</div>
+          <div><h3>宝点、鲸舰、世软，按店配</h3>
+            <p>每家店绑一种后台，机台和卡头自动同步过来，不用手抄。
+              手工店也能录，只是机台要自己建。</p></div>
+          <div class="mini">
+            <div class="mini__r"><b>宝点</b><span>推币机按子类型、弹珠机按分组</span><em>自动</em></div>
+            <div class="mini__r"><b>鲸舰</b><span>按机台分组判定机型</span><em>自动</em></div>
+            <div class="mini__r"><b>世软</b><span>按设备类型汇总</span><em>自动</em></div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step__n">参数</div>
+          <div><h3>弹珠机的珠值卡值，门店自己改</h3>
+            <p>珠值、卡值、一币几珠在门店设置里，改完下一笔生效。
+              推币机只比币，用不到这三个参数。</p></div>
+          <div class="mini">
+            <div class="mini__r"><b>珠值</b><span>元 / 珠</span><em>1.0</em></div>
+            <div class="mini__r"><b>卡值</b><span>元 / 张</span><em>0.5</em></div>
+            <div class="mini__r"><b>一币几珠</b><span>换算</span><em>3</em></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 4 权限 ══ -->
+  <section class="sec" id="who">
+    <div class="wrap">
+      <div class="sec__h">
+        <h2>门店能改，但删不掉。</h2>
+        <p>机台是历史数据挂着的对象，删一台会带走它的读数、照片和核对记录。
+          所以删除只留给总部。</p>
+      </div>
+      <div class="grant">
+        <div class="grant__c">
+          <h3>门店可以做</h3>
+          <ul>
+            <li>填数、提交、看差异</li>
+            <li>从后台同步机台</li>
+            <li>新增机台、改卡头、合并拆分</li>
+            <li>改珠值卡值这类对账参数</li>
+          </ul>
+        </div>
+        <div class="grant__c">
+          <h3>只有总部能做</h3>
+          <ul>
+            <li>删除机台（连带历史数据）</li>
+            <li>跨门店查看与导出</li>
+            <li>看全公司谁家没填、谁家有差异</li>
+            <li>查操作记录：谁在哪天改了什么</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 5 结尾 ══ -->
+  <section class="close" id="start">
+    <div class="wrap">
+      <h2>今天的码表，今天就能对完。</h2>
+      <p>从任务平台进来就是自己那家店。手机上填，电脑上看，数据每天存档。</p>
+      <div class="close__acts">
+        <a class="btn btn--solid" href="#">进入码表核对</a>
+        <a class="btn btn--outline" href="#how">再看一遍怎么用</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__in">
+    <span>码表核对 · 内部运营工具</span>
+    <a href="#">码表口径</a>
+    <a href="#">门店机台维护</a>
+    <a href="#">操作记录</a>
+  </div>
+</footer>
+
+</body>
+</html>

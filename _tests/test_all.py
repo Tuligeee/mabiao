@@ -79,6 +79,16 @@ def card(shop_id, day, comm_id, up_native=0, up_give=0, down=0):
                   (shop_id, day, comm_id, up_native, up_give, down, S.now()))
 
 
+def card3(shop_id, day, comm_id, up_native=0, blue=0, red=0, coin=0):
+    """三路下分：蓝票原始值 / 红票张数 / 币，按 10/50/1 折币落库。"""
+    total = blue / S.RATE_BLUE + red / S.RATE_RED + coin / S.RATE_COIN
+    with S.conn() as c:
+        c.execute("INSERT OR REPLACE INTO card_daily(shop_id,day,comm_id,up_native,up_give,"
+                  "up_a,up_b,down_qty,down_blue,down_red,down_coin,down_total,fetched_at) "
+                  "VALUES(?,?,?,?,0,0,0,?,?,?,?,?,?)",
+                  (shop_id, day, comm_id, up_native, blue, blue, red, coin, total, S.now()))
+
+
 class Skip(Exception):
     pass
 
@@ -627,22 +637,72 @@ def t_baodian_routing():
                      "giveCoinA": 0, "giveCoinB": 0, "deviceName": "宝点机-001"}]
 
         def fetch_down(self, shop, day):
-            calls.append("down")
-            return []
+            calls.append("blue")
+            return [{"commId": "C800", "integralQuantity": 100, "consoleNo": "P1"}]
+
+        def fetch_tickets(self, shop, day):
+            calls.append("red")
+            return [{"commId": "C800", "amount": 50, "consoleNo": "P1"}]
+
+        def fetch_coins(self, shop, day):
+            calls.append("coin")
+            return [{"commId": "C800", "amount": 2, "consoleNo": "P1"}]
 
     orig = S.baodian
     S.baodian = lambda sid="": FakeBd()
     try:
         sid = mk_shop("测试店-宝点取数", provider="baodian")
         S.fetch_day(sid, "2026-07-04")
-        eq(calls, ["up", "down"], "宝点门店要调上币+下币")
+        eq(calls, ["up", "blue", "red", "coin"], "宝点门店要调上币 + 三路下分")
         with S.conn() as c:
-            row = c.execute("SELECT up_native,up_give FROM card_daily WHERE shop_id=? AND comm_id='C800'",
+            row = c.execute("SELECT up_native,up_give,down_blue,down_red,down_coin,down_total "
+                            "FROM card_daily WHERE shop_id=? AND comm_id='C800'",
                             (sid,)).fetchone()
         eq(row["up_native"], 100, "上币落库")
         eq(row["up_give"], 20, "赠送落库")
+        eq(row["down_blue"], 100, "蓝票原始值落库")
+        eq(row["down_red"], 50, "红票张数落库")
+        eq(row["down_coin"], 2, "币落库")
+        eq(row["down_total"], 13, "下分折币 = 100/10 + 50/50 + 2")
     finally:
         S.baodian = orig
+
+
+def t_recon_asset_mix():
+    """推币机三路下分：蓝/10 + 红/50 + 币/1，卡头收币 = 上币 − 合计。"""
+    sid = mk_shop("测试店-三资产")
+    uid = mk_unit(sid, "凤凰城", "pusher")
+    attach_comm(sid, uid, "C960")
+    put_reading(sid, uid, "2026-11-23", in_r=0, out_r=0)
+    put_reading(sid, uid, "2026-11-24", in_r=100, out_r=0)
+    card3(sid, "2026-11-24", "C960", up_native=100, blue=100, red=50, coin=2)
+    r = S.recon(sid, "2026-11-24", "pusher")["rows"][0]
+    eq(r["down_blue"], 100, "蓝票原始值")
+    eq(r["down_red"], 50, "红票张数")
+    eq(r["down_coin"], 2, "币")
+    eq(r["down"], 13, "下分合计 = 10 + 1 + 2")
+    eq(r["head"], 87, "卡头收币 = 100 − 13")
+    eq(r["diff"], -13, "误差 = 87 − 100")
+
+
+def t_shiruan_ticks():
+    """世软（南昌二）：红票 Tick_Num ÷50 落 card_daily，按机位对 P 位。"""
+    import shiruan
+    orig = shiruan.day_summary
+    shiruan.day_summary = lambda day, sid: [{
+        "machine": "M-SR-1", "coins": 100, "ticks": 500, "count": 3,
+        "name": "凤凰城", "base": "", "pos": 1, "sort": "娱乐机"}]
+    try:
+        sid = mk_shop("测试店-世软", provider="shiruan", jj_shop="0696873")
+        S.fetch_shiruan_day(sid, "2026-11-24")
+        with S.conn() as c:
+            row = c.execute("SELECT up_native,down_red,down_total FROM card_daily "
+                            "WHERE shop_id=? AND comm_id='M-SR-1'", (sid,)).fetchone()
+        eq(row["up_native"], 100, "投币落上币")
+        eq(row["down_red"], 500, "红票原始值")
+        eq(row["down_total"], 10, "红票 ÷50")
+    finally:
+        shiruan.day_summary = orig
 
 
 def t_recon_range():
@@ -842,6 +902,8 @@ CASES = [
     ("核对汇总台数正确", t_summary_counts),
     ("门店可填今天和昨天", t_store_can_edit),
     ("宝点门店仍走宝点", t_baodian_routing),
+    ("推币机三路下分折币", t_recon_asset_mix),
+    ("世软红票 ÷50 落库", t_shiruan_ticks),
     ("区间核对覆盖每一天", t_recon_range),
     ("周填：整段上币累加", t_week_fill),
     ("周填：缺数不给半截数", t_week_missing),

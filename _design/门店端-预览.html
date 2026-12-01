@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>码表核对 · 门店端</title>
+<style>
+:root{
+  --blue:#2563eb; --blue-dark:#1d4ed8; --blue-soft:#eff6ff;
+  --ink:#111827; --ink2:#4b5563; --ink3:#9ca3af;
+  --line:#e5e7eb; --sunken:#f9fafb;
+  --ok:#16a34a; --ok-bg:#f0fdf4; --ok-line:#bbf7d0;
+  --warn:#d97706; --warn-bg:#fffbeb; --warn-line:#fde68a;
+  --bad:#dc2626; --bad-bg:#fef2f2; --bad-line:#fecaca;
+}
+*{box-sizing:border-box} html,body{margin:0}
+body{
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink); background:#eef0f3; -webkit-font-smoothing:antialiased;
+}
+.num{font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.screen{
+  width:390px; margin:22px auto; background:#f4f5f7; border:1px solid var(--line);
+  border-radius:18px; overflow:hidden; position:relative; min-height:660px;
+  box-shadow:0 10px 30px rgba(17,24,39,.10);
+}
+.screen__label{width:390px; margin:26px auto -10px; font-size:12px; color:#6b7280; letter-spacing:.04em}
+.top{
+  display:flex; align-items:center; gap:10px; padding:10px 14px;
+  background:#fff; border-bottom:1px solid var(--line);
+}
+.brand{font-weight:650}
+.tlink{
+  margin-left:auto; display:inline-flex; align-items:center; gap:5px;
+  font-size:12.5px; color:var(--ink2); text-decoration:none;
+  padding:5px 9px; border:1px solid var(--line); border-radius:999px;
+}
+.tlink svg{width:13px;height:13px;opacity:.65}
+.wrap{padding:16px 14px 78px}
+h1{font-size:19px; margin:0 0 2px}
+.sub{color:var(--ink3); font-size:13px; margin:0 0 16px}
+
+.primary-act{
+  display:flex; align-items:center; gap:12px; width:100%; padding:16px;
+  background:var(--blue); color:#fff; border-radius:14px; text-align:left;
+}
+.primary-act:active{background:var(--blue-dark)}
+.primary-act svg{width:26px;height:26px;flex:none}
+.primary-act b{display:block; font-size:17px; font-weight:650}
+.primary-act span{font-size:13px; opacity:.85}
+
+.bar{height:6px; background:var(--line); border-radius:99px; overflow:hidden; margin:14px 0 4px}
+.bar i{display:block; height:100%; width:0; background:var(--blue)}
+
+.card{background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; margin-top:14px}
+.row{display:flex; align-items:center; gap:12px; width:100%; padding:14px 16px;
+  border-bottom:1px solid var(--line); text-align:left}
+.row:last-child{border-bottom:0}
+.row__t{display:block; font-weight:600}
+.row__d{display:block; font-size:12.5px; color:var(--ink3); margin-top:3px}
+.row__n{margin-left:auto; font-size:13px}
+.pill{font-size:12px; padding:3px 8px; border-radius:999px; white-space:nowrap}
+.pill--todo{background:var(--warn-bg); color:var(--warn)}
+.pill--done{background:var(--ok-bg); color:var(--ok)}
+
+.seg{display:inline-flex; background:#fff; border:1px solid var(--line); border-radius:10px;
+  padding:3px; gap:2px; margin-bottom:14px}
+.seg button{padding:6px 12px; font-size:13.5px; border-radius:7px; color:var(--ink2)}
+.seg button[aria-pressed="true"]{background:var(--ink); color:#fff; font-weight:600}
+
+.heat-head{display:flex; align-items:baseline; gap:8px; margin:2px 0 10px}
+.heat-head b{font-size:15px} .heat-head span{font-size:13px; color:var(--ink3)}
+.grid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+.cell{display:flex; flex-direction:column; justify-content:space-between; min-height:74px;
+  padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:#fff; text-align:left}
+.cell__n{font-size:12px; color:var(--ink2); line-height:1.25;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+.cell__v{font-size:19px; font-weight:650; margin-top:6px}
+.cell--ok{background:var(--ok-bg); border-color:var(--ok-line)} .cell--ok .cell__v{color:var(--ok)}
+.cell--warn{background:var(--warn-bg); border-color:var(--warn-line)} .cell--warn .cell__v{color:var(--warn)}
+.cell--bad{background:var(--bad-bg); border-color:var(--bad-line)} .cell--bad .cell__v{color:var(--bad)}
+.cell--none{background:var(--sunken); border-style:dashed}
+.cell--none .cell__v{color:var(--ink3); font-size:14px; font-weight:500}
+.legend{display:flex; gap:12px; margin:12px 0 0; font-size:12px; color:var(--ink3); flex-wrap:wrap}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px}
+
+.detail{margin-top:18px}
+.detail h2{font-size:13.5px; color:var(--ink2); margin:0 0 8px; font-weight:600}
+.tbl{width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line);
+  border-radius:12px; overflow:hidden}
+.tbl th,.tbl td{padding:10px 12px; text-align:right; font-size:13.5px; border-bottom:1px solid var(--line)}
+.tbl th{color:var(--ink3); font-weight:500; font-size:12.5px; background:var(--sunken)}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl tr:last-child td{border-bottom:0}
+.neg{color:var(--bad)} .muted{color:var(--ink3)}
+
+.tabbar{
+  position:absolute; left:0; right:0; bottom:0; display:flex;
+  background:#fff; border-top:1px solid var(--line); padding-bottom:8px;
+}
+.tabbar button{flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+  padding:9px 0 4px; font-size:11.5px; color:var(--ink3)}
+.tabbar button[aria-current]{color:var(--blue)}
+.tabbar svg{width:22px;height:22px}
+</style>
+</head>
+<body>
+
+<p class="screen__label">① 填写 · 门店每天进来第一屏</p>
+<div class="screen">
+  <header class="top">
+    <span class="brand">码表核对</span>
+    <a class="tlink" href="https://mancado.cn/cwsj/" aria-label="返回任务平台">
+      任务平台
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M14 4h6v6M20 4l-8.5 8.5M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>
+      </svg>
+    </a>
+  </header>
+  <div class="wrap">
+    <h1>今天要填 10 台</h1>
+    <p class="sub">11 月 30 日 · 周日 · 已填 0 台</p>
+
+    <button class="primary-act">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/>
+        <path d="M8 9h8M8 13h8M8 17h5"/>
+      </svg>
+      <span><b>开始填写</b><span>还剩 10 台，按顺序一台一台填</span></span>
+    </button>
+
+    <div class="bar"><i style="width:0"></i></div>
+
+    <div class="card">
+      <button class="row">
+        <span><span class="row__t">推币机</span><span class="row__d">凤凰城、可乐风暴、碧海传说、法老也疯狂</span></span>
+        <span class="row__n"><span class="pill pill--todo">10 台未填</span></span>
+      </button>
+      <button class="row">
+        <span><span class="row__t">弹珠机</span><span class="row__d">塔兰 16 台、潮弹社 20 台</span></span>
+        <span class="row__n"><span class="pill pill--done">今天已完成</span></span>
+      </button>
+    </div>
+  </div>
+  <nav class="tabbar">
+    <button aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+      填写
+    </button>
+    <button>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      核对
+    </button>
+  </nav>
+</div>
+
+<p class="screen__label">② 核对 · 一眼看出今天谁有差异</p>
+<div class="screen">
+  <header class="top">
+    <span class="brand">码表核对</span>
+    <a class="tlink" href="https://mancado.cn/cwsj/" aria-label="返回任务平台">
+      任务平台
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M14 4h6v6M20 4l-8.5 8.5M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>
+      </svg>
+    </a>
+  </header>
+  <div class="wrap">
+    <div class="seg" role="group" aria-label="范围">
+      <button aria-pressed="true">今天</button>
+      <button aria-pressed="false">近 7 天</button>
+      <button aria-pressed="false">选日期</button>
+    </div>
+
+    <div class="heat-head"><b>3 台有差异</b><span>2 台还没填</span></div>
+    <div class="grid">
+      <button class="cell cell--bad"><span class="cell__n">碧海传说 P4</span><span class="cell__v num">-785</span></button>
+      <button class="cell cell--warn"><span class="cell__n">可乐风暴 P2</span><span class="cell__v num">442</span></button>
+      <button class="cell cell--warn"><span class="cell__n">法老也疯狂</span><span class="cell__v num">-120</span></button>
+      <button class="cell cell--ok"><span class="cell__n">凤凰城</span><span class="cell__v num">0</span></button>
+      <button class="cell cell--ok"><span class="cell__n">可乐风暴 P1</span><span class="cell__v num">0</span></button>
+      <button class="cell cell--ok"><span class="cell__n">碧海传说 P1</span><span class="cell__v num">0</span></button>
+      <button class="cell cell--ok"><span class="cell__n">碧海传说 P2</span><span class="cell__v num">0</span></button>
+      <button class="cell cell--none"><span class="cell__n">塔兰弹珠机-001</span><span class="cell__v">未填</span></button>
+      <button class="cell cell--none"><span class="cell__n">塔兰弹珠机-002</span><span class="cell__v">未填</span></button>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--bad)"></i>≥500</span>
+      <span><i style="background:var(--warn)"></i>有差异</span>
+      <span><i style="background:var(--ok)"></i>对得上</span>
+      <span><i style="background:var(--line)"></i>还没填</span>
+    </div>
+
+    <section class="detail">
+      <h2>碧海传说 P4 · 卡头 733622</h2>
+      <table class="tbl">
+        <tr><th>项目</th><th>金额</th></tr>
+        <tr><td>卡头收币</td><td class="num">1,240</td></tr>
+        <tr><td>码表收币</td><td class="num">2,025</td></tr>
+        <tr><td>误差</td><td class="num neg">-785</td></tr>
+        <tr><td>照片</td><td class="num muted">2 张</td></tr>
+      </table>
+    </section>
+  </div>
+  <nav class="tabbar">
+    <button>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+      填写
+    </button>
+    <button aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      核对
+    </button>
+  </nav>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>店长上手说明 · 码表核对</title>
+<style>
+:root{
+  --paper:#FFFFFF;
+  --ink:#14161A;
+  --body:#26282B;
+  --muted:#6E6C66;
+  --rule:#DFDDD6;
+  --rule-2:#ECEAE4;
+  --accent:#C4451C;
+  --accent-deep:#8F2F10;
+  --tint:#F7EEE7;
+  --ok:#2C6A4D;
+  --warn:#A2660B;
+  --bad:#A42B1D;
+  --ui-line:#E5E7EB;
+  --ui-muted:#6B7280;
+  --ui-blue:#2563EB;
+  --ui-sunken:#F9FAFB;
+  --serif:"Noto Serif SC","Source Han Serif SC",serif;
+  --sans:"Noto Sans SC","Source Han Sans SC","Microsoft YaHei",sans-serif;
+  --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{
+  font-family:var(--sans);color:var(--body);background:#E8E7E3;
+  font-size:10.8pt;line-height:1.85;
+  -webkit-font-smoothing:antialiased;
+}
+.page{
+  position:relative;width:210mm;height:296.9mm;overflow:hidden;
+  padding:15mm 16mm 15mm;background:var(--paper);
+  page-break-after:always;break-after:page;
+  display:flex;flex-direction:column;
+}
+.page:last-child{page-break-after:auto;break-after:auto}
+@media screen{
+  .page{margin:8mm auto;box-shadow:0 2mm 9mm rgba(20,22,26,.16)}
+}
+@media print{
+  body{background:#fff}
+  .page{margin:0;box-shadow:none}
+}
+.push{margin-top:auto}
+
+/* ---------- 页眉 / 页脚 ---------- */
+.rh{
+  display:flex;justify-content:space-between;align-items:baseline;flex:none;
+  border-bottom:.25mm solid var(--rule);padding-bottom:2.2mm;margin-bottom:8mm;
+  font-size:7.2pt;letter-spacing:.08em;color:var(--muted);
+}
+.rh b{color:var(--ink);font-weight:600;letter-spacing:.04em}
+.rh .pg{font-family:var(--mono);font-size:7.4pt;letter-spacing:0}
+.rf{
+  position:absolute;left:16mm;right:16mm;bottom:8.5mm;
+  display:flex;justify-content:space-between;
+  font-size:6.9pt;letter-spacing:.03em;color:var(--muted);
+}
+.rf .mono{font-family:var(--mono);letter-spacing:.02em}
+
+/* ---------- 基础排版 ---------- */
+.kick{font-size:7.9pt;font-weight:700;letter-spacing:.16em;color:var(--accent);margin-bottom:2.6mm}
+h2{
+  font-family:var(--serif);font-weight:700;font-size:29pt;line-height:1.3;
+  letter-spacing:-.01em;color:var(--ink);margin-bottom:4mm;
+}
+.lead{font-size:12.2pt;line-height:1.72;color:#3A3933;max-width:150mm}
+h3.sub{
+  font-size:9.2pt;font-weight:700;letter-spacing:.1em;color:var(--muted);
+  border-bottom:.25mm solid var(--rule);padding-bottom:2mm;margin-bottom:3.2mm;
+}
+p + p{margin-top:2.6mm}
+strong{font-weight:700;color:var(--ink)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.small{font-size:8.4pt;line-height:1.7;color:var(--muted)}
+.muted{color:var(--muted)}
+
+.rules{list-style:none;display:grid;gap:3.4mm}
+.rules li{position:relative;padding-left:5.4mm;font-size:10.2pt;line-height:1.75}
+.rules li::before{content:"";position:absolute;left:0;top:2.4mm;width:2mm;height:2mm;background:var(--accent)}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10mm}
+
+/* ---------- 步骤页 ---------- */
+.stephead{display:flex;gap:6mm;align-items:flex-start;margin-bottom:7mm;flex:none}
+.stephead .txt{flex:1}
+.stephead h2{margin-bottom:2.6mm}
+.stephead .lead{max-width:142mm}
+.plate{
+  width:17mm;height:17mm;flex:none;background:var(--ink);color:var(--paper);
+  border-radius:1mm;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  margin-top:.5mm;
+}
+.plate span{font-size:5.2pt;letter-spacing:.2em;opacity:.72;margin-bottom:.8mm}
+.plate b{font-family:var(--serif);font-weight:700;font-size:20pt;line-height:1}
+.done{
+  position:absolute;left:16mm;right:16mm;bottom:19mm;
+  border-top:.25mm solid var(--rule);padding-top:3mm;
+  display:flex;align-items:center;gap:2.6mm;font-size:8.8pt;color:var(--muted);
+}
+.done svg{width:4.6mm;height:4.6mm;flex:none;color:var(--ok)}
+.done b{color:var(--ink);font-weight:600}
+
+/* ---------- 封面 ---------- */
+.cover{padding:17mm 16mm 14mm}
+.cover__top{
+  display:flex;justify-content:space-between;align-items:baseline;flex:none;
+  font-size:7.4pt;letter-spacing:.14em;color:var(--muted);
+  border-bottom:.3mm solid var(--ink);padding-bottom:3mm;
+}
+.cover__grid{flex:1;display:grid;grid-template-columns:1fr 46mm;gap:13mm;margin-top:16mm;min-height:0}
+.cover__left{display:flex;flex-direction:column}
+.cover h1{font-family:var(--serif);font-weight:900;font-size:47pt;line-height:1.26;
+  letter-spacing:-.02em;color:var(--ink);margin-bottom:8mm}
+.cover .lead{font-size:11.8pt;line-height:1.82;max-width:112mm}
+.cover__steps{list-style:none;margin-top:auto;border-top:.45mm solid var(--ink)}
+.cover__steps li{display:grid;grid-template-columns:10mm 1fr;grid-template-rows:auto auto;
+  column-gap:2mm;padding:7.2mm 0;border-bottom:.25mm solid var(--rule)}
+.cover__steps b{grid-row:1/3;font-family:var(--mono);font-size:9pt;color:var(--accent);padding-top:1.4mm}
+.cover__steps span{font-family:var(--serif);font-size:14.5pt;font-weight:700;color:var(--ink);line-height:1.3}
+.cover__steps small{font-size:8.2pt;color:var(--muted);line-height:1.5;margin-top:1mm}
+.cover__side{display:flex;flex-direction:column;
+  border-left:.25mm solid var(--rule);padding-left:9mm}
+.cover__qr{display:flex;flex-direction:column;align-items:flex-start;gap:2.2mm;margin:auto 0}
+.cover__qr .qrimg{width:36mm;height:36mm;border:.25mm solid var(--rule);padding:2.4mm;background:#fff}
+.cover__qr .qrimg img{width:100%;height:100%;display:block}
+.cover__qr b{font-size:9pt;color:var(--ink);line-height:1.3}
+.cover__qr span{font-family:var(--mono);font-size:7pt;color:var(--muted);line-height:1.5;word-break:break-all}
+.cover__meta{display:grid;gap:3.4mm;border-top:.25mm solid var(--rule);padding-top:4mm;
+  font-size:7.2pt;line-height:1.55;color:var(--muted)}
+.cover__meta b{display:block;color:var(--ink);font-weight:600;font-size:7.8pt;margin-bottom:.4mm}
+/* ---------- 第 2 页：五步 ---------- */
+.flow{border-top:.4mm solid var(--ink)}
+.flow__row{
+  display:grid;grid-template-columns:17mm 46mm 1fr 31mm;gap:4mm;align-items:start;
+  padding:5.4mm 0 5.2mm;border-bottom:.25mm solid var(--rule);
+}
+.flow__n{font-family:var(--mono);font-size:10.6pt;color:var(--accent);padding-top:1.2mm}
+.flow__t{font-family:var(--serif);font-size:15pt;font-weight:700;line-height:1.4;color:var(--ink)}
+.flow__d{font-size:10.2pt;line-height:1.68;padding-right:2mm}
+.flow__tag{
+  justify-self:end;font-size:7.4pt;color:var(--muted);white-space:nowrap;
+  border:.25mm solid var(--rule);border-radius:9mm;padding:1.1mm 3mm;margin-top:1mm;
+}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border:.25mm solid var(--rule);margin-top:8mm}
+.stat{padding:4.4mm 5mm;border-left:.25mm solid var(--rule)}
+.stat:first-child{border-left:0}
+.stat b{display:block;font-family:var(--serif);font-size:18pt;line-height:1.2;color:var(--ink)}
+.stat span{display:block;font-size:8.2pt;color:var(--muted);margin-top:1mm}
+.nextblock{display:grid;grid-template-columns:repeat(3,1fr);gap:7mm;
+  border-top:.25mm solid var(--rule);padding-top:4.4mm;margin-top:10mm}
+.nextblock b{display:block;font-size:9.4pt;color:var(--ink);margin-bottom:1.2mm}
+.nextblock span{font-size:8.5pt;color:var(--muted);line-height:1.62}
+.nextblock .pgno{font-family:var(--mono);color:var(--accent);margin-left:1.2mm}
+
+/* ---------- 第 3 页 ---------- */
+.tri{display:grid;grid-template-columns:15mm 1fr;gap:5mm;padding:5.4mm 0;border-bottom:.25mm solid var(--rule)}
+.tri:first-of-type{border-top:.4mm solid var(--ink)}
+.tri__t{font-family:var(--serif);font-size:15pt;font-weight:700;line-height:1.4;margin-bottom:2mm;color:var(--ink)}
+.tri__b{font-size:10.1pt;line-height:1.78;max-width:104mm}
+.dlg{background:#fff;border:.3mm solid var(--ink);border-radius:2mm;padding:4.4mm;box-shadow:1.4mm 1.4mm 0 #F0EBE3}
+.dlg h4{font-size:10.4pt;font-weight:700;margin-bottom:2mm;color:var(--ink)}
+.dlg p{font-size:8.4pt;line-height:1.72;color:#4B4A44}
+.dlg .btn{margin-top:3.6mm}
+.note{margin-top:6mm;border-left:.8mm solid var(--accent);padding:0 0 0 4mm;font-size:9pt;line-height:1.75;color:#4B4A44}
+.note b{display:block;color:var(--ink);margin-bottom:.9mm;font-size:9.2pt}
+.checkgrid{display:grid;grid-template-columns:1fr 1fr;gap:4mm 9mm;
+  border-top:.25mm solid var(--rule);padding-top:5mm;margin-top:8mm}
+.checkitem{display:flex;gap:2.6mm;align-items:flex-start;font-size:9.8pt;line-height:1.7}
+.checkitem svg{width:4.2mm;height:4.2mm;flex:none;margin-top:1mm;color:var(--muted)}
+.checkitem b{color:var(--ink)}
+
+/* ---------- 按钮 / 界面示意 ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;height:8.4mm;padding:0 5.4mm;
+  border-radius:1.5mm;font-size:8.2pt;font-weight:600;line-height:1;border:.25mm solid transparent}
+.btn--pri{background:var(--ui-blue);color:#fff}
+.btn--sec{background:#F3F4F6;color:var(--ink);border-color:#E5E7EB}
+.btn--off{background:#F3F4F6;color:#D1D5DB}
+.ui{background:#fff;border:.25mm solid var(--ui-line);border-radius:2.5mm;overflow:hidden;
+  box-shadow:0 .7mm 2.4mm rgba(20,22,26,.07)}
+.ui__bar{display:flex;align-items:center;justify-content:space-between;
+  padding:2.4mm 3.2mm;border-bottom:.25mm solid #F3F4F6;font-size:7.2pt;color:var(--ui-muted)}
+.ui__bar b{font-size:7.6pt;color:#111827;letter-spacing:.02em}
+.ui__bar span{font-size:7pt}
+.ui__tabs{display:flex;gap:.8mm;background:#F3F4F6;border-radius:1.8mm;padding:.7mm}
+.ui__tab{padding:.9mm 3.6mm;border-radius:1.2mm;font-size:6.9pt;color:#6B7280}
+.ui__tabsmall .ui__tab{padding:.7mm 2.8mm;font-size:6.3pt}
+.ui__tab[data-on]{background:#fff;color:#111827;font-weight:600;box-shadow:0 .2mm .7mm rgba(0,0,0,.1)}
+.ui__in{padding:3.2mm}
+.ui__h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:1.4mm}
+.ui__h b{font-size:8.6pt;color:#111827}
+.ui__h span{font-family:var(--mono);font-size:6.9pt;color:var(--ui-muted)}
+.uiscreen .ui__h b{font-size:8.2pt}
+.prev{font-family:var(--mono);font-size:6.9pt;color:#9CA3AF;margin-bottom:2.8mm}
+.fields{display:grid;gap:2.8mm}
+.fields--2{grid-template-columns:1fr 1fr}
+.fields--4{grid-template-columns:1fr 1fr}
+.field__k{font-size:6.9pt;color:var(--ui-muted);margin-bottom:.9mm}
+.field__box{height:8mm;border:.25mm solid #D1D5DB;border-radius:1.1mm;display:flex;align-items:center;
+  padding:0 2.2mm;font-family:var(--mono);font-size:10pt;color:#111827;background:#fff}
+.field__box.empty{color:#D1D5DB}
+.field__d{font-size:6.3pt;color:#9CA3AF;margin-top:.7mm;font-family:var(--mono)}
+.photo{display:flex;align-items:center;justify-content:center;gap:1.4mm;
+  margin-top:3.2mm;padding-top:2.8mm;border-top:.25mm dashed #E5E7EB;font-size:7.2pt;color:#6B7280}
+.photo svg{width:3.4mm;height:3.4mm}
+.bar{display:flex;align-items:center;gap:2.4mm;padding:2.6mm 3mm;
+  border-top:.25mm solid var(--ui-line);background:var(--ui-sunken)}
+.bar .hint{font-size:7.2pt;color:#6B7280}
+
+/* ---------- 第 4 页 扫码流程 ---------- */
+.scanflow{background:var(--tint);border-radius:1.5mm;padding:7mm 7mm 6.4mm;
+  display:grid;grid-template-columns:36mm 16mm 1fr;align-items:center;margin:0 0 8mm}
+.stick{background:#fff;border-radius:1.4mm;padding:3.4mm 3.4mm 3mm;box-shadow:0 .5mm 2mm rgba(20,22,26,.1)}
+.stick svg{width:27mm;height:27mm;display:block;color:#4B4A44}
+.stick b{display:block;font-family:var(--mono);font-size:8pt;text-align:center;color:var(--ink);margin-top:2mm;letter-spacing:.04em}
+.stick p{font-size:6.3pt;letter-spacing:.04em;text-align:center;color:var(--ui-muted);margin-top:.8mm}
+.arrow{justify-self:center;color:var(--accent)}
+.arrow svg{width:9mm;height:9mm}
+.phone{width:66mm;background:#fff;border:.35mm solid #D9D2C2;border-radius:3.6mm;
+  padding:3mm;box-shadow:0 1mm 3mm rgba(20,22,26,.1)}
+.phone .ui__bar{padding:1.4mm .6mm 2mm;border-bottom:0}
+.phone .ui__tabs{padding:.5mm}
+.modes{display:grid;grid-template-columns:1fr 1fr;border:.25mm solid var(--rule);margin-top:2mm}
+.mode{padding:4.6mm 5mm;border-left:.25mm solid var(--rule)}
+.mode:first-child{border-left:0}
+.mode h4{font-size:9.4pt;margin-bottom:1.8mm;color:var(--ink);display:flex;align-items:center;gap:2mm}
+.mode h4 em{font-style:normal;font-size:6.8pt;font-weight:600;letter-spacing:.1em;color:var(--accent);border:.25mm solid var(--accent);border-radius:1mm;padding:.4mm 1.4mm}
+.mode p{font-size:8.8pt;color:#4B4A44;line-height:1.7}
+
+/* ---------- 第 5 页 字段表 ---------- */
+table.f{width:100%;border-collapse:collapse}
+table.f th{text-align:left;font-size:7.3pt;font-weight:600;letter-spacing:.1em;color:var(--muted);
+  border-bottom:.35mm solid var(--ink);padding:0 3mm 2.2mm 0}
+table.f th:last-child,table.f td:last-child{padding-right:0}
+table.f td{border-bottom:.25mm solid var(--rule);padding:3mm 3mm 3mm 0;
+  font-size:10pt;line-height:1.6;vertical-align:top}
+table.f td:first-child{font-weight:700;color:var(--ink);white-space:nowrap}
+table.f td .mono{font-size:9.4pt;color:var(--ink)}
+.mistakes{display:grid;grid-template-columns:repeat(3,1fr);gap:7mm;
+  border-top:.25mm solid var(--rule);padding-top:4.6mm;margin-top:8mm}
+.mistake b{display:block;font-size:9.4pt;color:var(--ink);margin-bottom:1.2mm}
+.mistake span{font-size:8.6pt;color:var(--muted);line-height:1.64}
+
+/* ---------- 第 6 页 拍照 ---------- */
+.bigline{font-family:var(--serif);font-size:16pt;line-height:1.7;color:var(--ink);
+  border-left:1.1mm solid var(--accent);padding-left:6mm;margin:2mm 0 7mm;max-width:158mm}
+.framing{display:grid;grid-template-columns:1fr 1fr;gap:9mm;margin-bottom:8mm}
+.frame{border:.25mm solid var(--rule);background:#FCFBF8;padding:4.4mm 5mm 4mm}
+.frame__label{display:flex;align-items:center;gap:2mm;font-size:7.4pt;letter-spacing:.08em;color:var(--muted);margin-bottom:3mm}
+.frame__label svg{width:3.6mm;height:3.6mm}
+.frame__rows{display:grid;gap:2mm}
+.frame__row{display:flex;justify-content:space-between;align-items:baseline;border-bottom:.2mm solid #E9E5DB;padding-bottom:1.4mm}
+.frame__row span{font-size:7.2pt;color:var(--muted)}
+.frame__row b{font-family:var(--mono);font-size:12.6pt;font-weight:400;color:var(--ink)}
+.frame--far{padding:4.4mm 5mm 4mm}
+.frame--far .frame__rows{gap:1.2mm;margin:6mm 0}
+.frame--far .frame__row b{font-size:5.6pt;color:#B7B2A4}
+.frame--far .frame__row span{font-size:5pt}
+.machine{border:.3mm dashed #C9C4B6;border-radius:2mm;padding:5mm 8mm}
+.dd{display:grid;grid-template-columns:1fr 1fr;gap:12mm}
+.dd__h{display:flex;align-items:center;gap:2mm;font-size:9pt;font-weight:700;
+  letter-spacing:.08em;padding-bottom:2.2mm;border-bottom:.35mm solid var(--ink);margin-bottom:3.6mm}
+.dd__h svg{width:4.4mm;height:4.4mm}
+.dd ul{list-style:none;display:grid;gap:3.4mm}
+.dd li{position:relative;padding-left:5.4mm;font-size:10.2pt;line-height:1.72}
+.dd li::before{position:absolute;left:0;top:1.9mm;font-size:8pt;line-height:1;color:var(--muted);content:"·"}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);border-top:.25mm solid var(--rule);
+  padding-top:4mm;margin-top:8mm}
+.fact{padding-right:4mm}
+.fact b{display:block;font-size:9.6pt;color:var(--ink);margin-bottom:.8mm}
+.fact span{font-size:8.2pt;color:var(--muted);line-height:1.6}
+
+/* ---------- 第 7 页 保存 / 提交 ---------- */
+.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:8mm;margin-top:7mm}
+.btnrow h4{font-size:8pt;letter-spacing:.1em;color:var(--muted);margin-bottom:2.4mm}
+.mockbar{background:#fff;border:.25mm solid var(--ui-line);border-radius:2mm;padding:3.2mm;box-shadow:0 .5mm 2mm rgba(20,22,26,.06)}
+.mockbar .row{display:flex;align-items:center;gap:2.4mm}
+.mockbar .hint{font-size:7.6pt;color:#6B7280;margin-top:2.6mm}
+.mockbar .hint.bad{color:#B42318}
+.after{display:grid;grid-template-columns:repeat(3,1fr);border-top:.25mm solid var(--rule);
+  border-bottom:.25mm solid var(--rule);margin-top:9mm}
+.after div{padding:4.2mm 5mm 4mm 5mm;border-left:.25mm solid var(--rule)}
+.after div:first-child{border-left:0;padding-left:0}
+.after b{display:block;font-family:var(--mono);font-size:7.6pt;color:var(--accent);margin-bottom:1.2mm;letter-spacing:.06em}
+.after span{display:block;font-size:9.6pt;color:var(--ink);margin-bottom:.6mm}
+.after small{display:block;font-size:8.4pt;color:var(--muted);line-height:1.6}
+
+/* ---------- 第 8 页 核对 ---------- */
+table.recon{width:100%;border-collapse:collapse;font-size:8.8pt}
+table.recon thead th{text-align:left;font-size:7pt;font-weight:600;letter-spacing:.06em;color:var(--muted);
+  border-bottom:.3mm solid var(--ink);padding:0 2mm 2.2mm 0;white-space:nowrap}
+table.recon thead th.num{text-align:right;padding-right:5mm}
+table.recon td{border-bottom:.25mm solid var(--rule);padding:2.8mm 2mm 2.8mm 0;vertical-align:middle}
+table.recon td.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;padding-right:5mm}
+table.recon td.name{color:var(--ink)}
+table.recon td .sub{font-family:var(--mono);font-size:7.2pt;color:var(--muted)}
+table.recon tr:last-child td{border-bottom:.3mm solid var(--ink)}
+.st{display:inline-flex;align-items:center;gap:1.4mm;white-space:nowrap;font-size:7.8pt}
+.st i{width:1.9mm;height:1.9mm;border-radius:50%;display:inline-block}
+.st--ok i{background:var(--ok)}
+.st--warn i{background:var(--warn)}
+.st--bad i{background:var(--bad)}
+.st--ok{color:var(--ok)}
+.st--warn{color:var(--warn)}
+.st--bad{color:var(--bad)}
+.reason-chip{display:inline-block;border:.25mm solid #D8D2C4;border-radius:1mm;background:#fff;
+  padding:.7mm 1.8mm;font-size:7.2pt;color:#4B4A44}
+.example{border-left:.8mm solid var(--accent);padding:1mm 0 1mm 5mm;margin-top:6mm;
+  font-size:9.2pt;line-height:1.78;color:#4B4A44}
+.example b{color:var(--ink)}
+.statuslist{display:grid;grid-template-columns:1fr 1fr;gap:4mm 9mm;margin-top:1mm}
+.sl{display:grid;grid-template-columns:2.4mm 1fr;gap:2.4mm;align-items:start}
+.sl i{width:2mm;height:2mm;border-radius:50%;margin-top:2.4mm}
+.sl b{font-size:9.2pt;color:var(--ink);display:block;margin-bottom:.5mm}
+.sl span{font-size:8.6pt;line-height:1.66;color:#4B4A44}
+.chips{display:flex;flex-wrap:wrap;gap:2mm;margin-top:2.8mm}
+.chip{background:#fff;border:.25mm solid var(--rule);border-radius:9mm;padding:1.2mm 3mm;font-size:8.2pt;color:#3C3B34}
+.panel{border:.25mm solid var(--rule);background:#fff;padding:4.6mm 5mm;border-radius:1mm;align-self:start}
+
+/* ---------- 第 9 页 日期 ---------- */
+.datebar{display:flex;border:.3mm solid var(--rule);border-radius:2mm;overflow:hidden;background:#fff}
+.datebar div{flex:1;text-align:center;padding:3mm 0 2.4mm;border-left:.25mm solid var(--rule);font-size:9pt;color:var(--ink)}
+.datebar div:first-child{border-left:0}
+.datebar div small{display:block;font-size:6.8pt;color:var(--muted);margin-top:.7mm;letter-spacing:.06em}
+.datebar .off{color:#C9C4B7;background:#FCFBF7}
+.datebar .off small{color:#C9C4B7}
+.datebar .on{background:var(--ink);color:#fff}
+.datebar .on small{color:rgba(255,255,255,.7)}
+.datebar .today{box-shadow:inset 0 0 0 .45mm var(--accent)}
+.datecap{font-size:7.6pt;color:var(--muted);margin-top:2.4mm}
+.scenarios{display:grid;grid-template-columns:1fr 1fr;gap:7mm 9mm;margin-top:10mm}
+.sc{border-top:.35mm solid var(--ink);padding-top:3.6mm}
+.sc b{display:flex;gap:2mm;font-size:10pt;color:var(--ink);margin-bottom:1.6mm;line-height:1.45}
+.sc b i{font-style:normal;font-family:var(--mono);color:var(--accent);font-size:8.4pt;padding-top:.8mm}
+.sc p{font-size:9pt;line-height:1.72;color:#4B4A44}
+
+/* ---------- 第 10 页 FAQ ---------- */
+.faq{display:grid;grid-template-columns:1fr 1fr;gap:6mm 11mm;margin-top:2mm}
+.qa h4{font-size:10pt;font-weight:700;color:var(--ink);margin-bottom:1.2mm;line-height:1.5}
+.qa p{font-size:9.1pt;line-height:1.7;color:#4B4A44}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:9mm;margin-top:9mm}
+.panels h3{font-size:8.6pt;letter-spacing:.1em;font-weight:700;color:var(--muted);
+  border-bottom:.3mm solid var(--ink);padding-bottom:2.2mm;margin-bottom:3.4mm}
+.panels ul{list-style:none;display:grid;gap:2.6mm}
+.panels li{position:relative;padding-left:5mm;font-size:9.2pt;line-height:1.7}
+.panels li::before{position:absolute;left:0;top:.3mm;color:var(--accent);content:"—";font-size:8pt}
+.panels .no li::before{content:"×";color:var(--bad);font-size:9.6pt;line-height:1.4}
+.panels .no{border:.25mm solid #E4CFC8;background:#FCF5F2;padding:4.6mm 5mm;border-radius:1mm}
+.template{margin-top:9mm;border:.25mm solid var(--rule);padding:4.6mm 5mm;background:#FCFBF7}
+.template h4{font-size:8.6pt;letter-spacing:.08em;color:var(--muted);margin-bottom:2.2mm}
+.template p{font-family:var(--mono);font-size:8.8pt;line-height:2;color:#3C3B34}
+.template em{font-style:normal;color:var(--accent-deep);border-bottom:.25mm dashed #C9BFAE;padding:0 1mm}
+
+/* ---------- 第 11 页 速查 ---------- */
+.poster{margin-top:1mm}
+.poster__row{display:grid;grid-template-columns:24mm 36mm 1fr;align-items:baseline;gap:4mm;
+  padding:6mm 0 5.6mm;border-bottom:.25mm solid var(--rule)}
+.poster__row:first-child{border-top:.5mm solid var(--ink)}
+.poster__row b{font-family:var(--serif);font-size:44pt;line-height:.9;color:var(--accent);font-weight:700}
+.poster__row span{font-family:var(--serif);font-size:17pt;font-weight:700;color:var(--ink);line-height:1.2}
+.poster__row small{font-size:9.6pt;color:var(--muted);line-height:1.5}
+.poster__foot{display:grid;grid-template-columns:1fr 54mm;gap:12mm;margin-top:9mm;align-items:start}
+.checks2{display:grid;grid-template-columns:1fr 1fr;gap:3.6mm 7mm}
+.checks2 div{display:flex;gap:2.6mm;font-size:9.6pt;line-height:1.6;color:var(--ink)}
+.checks2 svg{width:4.6mm;height:4.6mm;flex:none;color:var(--accent);margin-top:.6mm}
+.qrside{border:.25mm solid var(--rule);padding:4mm;text-align:center}
+.qrside img{width:32mm;height:32mm;display:block;margin:0 auto}
+.qrside p{font-size:7.6pt;color:var(--muted);line-height:1.55;margin-top:2.2mm}
+.qrside p b{display:block;font-size:8.6pt;margin-bottom:.5mm;color:var(--ink)}
+.quick__foot{position:absolute;left:16mm;right:16mm;bottom:12mm;
+  display:flex;justify-content:space-between;align-items:flex-end;
+  border-top:.25mm solid var(--rule);padding-top:4mm;font-size:7.8pt;color:var(--muted);line-height:1.6}
+.quick__foot b{color:var(--ink);font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- ================= 01 封面 ================= -->
+<section class="page cover">
+  <div class="cover__top">
+    <span>码表核对 · 店长版</span>
+    <span>2026.11 / 第 1 版</span>
+  </div>
+
+  <div class="cover__grid">
+    <div class="cover__left">
+      <h1>每天一遍，<br>把码表抄对。</h1>
+      <p class="lead">码表上的数你抄，宝点上的数系统取。两边一对，差多少当天就知道。</p>
+
+      <ol class="cover__steps">
+        <li><b>01</b><span>扫码进机台</span><small>扫哪台进哪台，不会填错行</small></li>
+        <li><b>02</b><span>抄累计读数</span><small>推币机 2 格，弹珠机 3–4 格</small></li>
+        <li><b>03</b><span>每台拍一张</span><small>没拍照，这一批提交不了</small></li>
+        <li><b>04</b><span>提交取数</span><small>系统去取当天的后台流水</small></li>
+        <li><b>05</b><span>看核对</span><small>差得不对，当场填原因</small></li>
+      </ol>
+    </div>
+
+    <aside class="cover__side">
+      <div class="cover__qr">
+        <div class="qrimg"><img src="img/qr-entry.svg" alt="码表核对入口二维码"></div>
+        <b>扫码进系统</b>
+        <span>mancado.cn/cwsj/meter</span>
+      </div>
+
+      <div class="cover__meta">
+        <div><b>入口</b>mancado.cn/cwsj/meter</div>
+        <div><b>账号</b>任务管理平台同一套</div>
+        <div><b>适用</b>门店店长</div>
+      </div>
+    </aside>
+  </div>
+</section>
+<!-- ================= 02 一页看懂 ================= -->
+<section class="page">
+  <header class="rh"><span><b>码表核对</b> · 店长上手</span><span class="pg">02</span></header>
+
+  <p class="kick">先看这一页</p>
+  <h2>你的活儿<br>一共五步</h2>
+  <p class="lead">顺序别跳。扫码只是为了少找机台，真正决定账对不对的，是数字和照片。</p>
+
+  <div class="flow" style="margin-top:7mm">
+    <div class="flow__row">
+      <div class="flow__n">01</div>
+      <div class="flow__t">扫码进机台</div>
+      <div class="flow__d">手机扫机台旁贴的二维码，页面只出现这一台，不会填错行。</div>
+      <div class="flow__tag">只看到一台</div>
+    </div>
+    <div class="flow__row">
+      <div class="flow__n">02</div>
+      <div class="flow__t">抄累计读数</div>
+      <div class="flow__d">码表显示多少抄多少。推币机 2 格，弹珠机 3–4 格。</div>
+      <div class="flow__tag">数字进系统</div>
+    </div>
+    <div class="flow__row">
+      <div class="flow__n">03</div>
+      <div class="flow__t">每台拍一张</div>
+      <div class="flow__d">拍码表上刚抄的那几行。没拍照，这一批就提交不了。</div>
+      <div class="flow__tag">提交的前提</div>
+    </div>
+    <div class="flow__row">
+      <div class="flow__n">04</div>
+      <div class="flow__t">提交</div>
+      <div class="flow__d">存数、取当天的后台流水、生成核对，一次做完。</div>
+      <div class="flow__tag">有可比的数</div>
+    </div>
+    <div class="flow__row">
+      <div class="flow__n">05</div>
+      <div class="flow__t">看核对</div>
+      <div class="flow__d">一行一台看误差；差得不对，当场填原因。</div>
+      <div class="flow__tag">当天账清楚</div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b>每天 1 次</b><span>闭店后，或第二天开店前</span></div>
+    <div class="stat"><b>第一次 20 分钟</b><span>先把机台清单核对一遍</span></div>
+    <div class="stat"><b>一台约 1 分钟</b><span>抄数，再加拍照</span></div>
+  </div>
+
+  <div class="nextblock push">
+    <div><b>第一次用<span class="pgno">P.03</span></b><span>先核对机台清单，再开始填。</span></div>
+    <div><b>每天<span class="pgno">P.04–08</span></b><span>五步的细节，一页一步。</span></div>
+    <div><b>拿不准<span class="pgno">P.10</span></b><span>先看常见问题，再找总部。</span></div>
+  </div>
+
+  <div class="rf"><span class="mono">mancado.cn/cwsj/meter</span><span>第 2 页 / 共 11 页</span></div>
+</section>
+
+<!-- ================= 03 开工前 ================= -->
+<section class="page">
+  <header class="rh"><span><b>码表核对</b> · 店长上手</span><span class="pg">03</span></header>
+
+  <p class="kick">开工前 · 只做一次</p>
+  <h2>先办三件事</h2>
+  <p class="lead">这三件办完，以后每天就只剩五步。</p>
+
+  <div style="display:grid;grid-template-columns:112mm 1fr;gap:12mm;margin-top:7mm">
+    <div>
+      <div class="tri">
+        <div class="plate" style="width:14mm;height:14mm"><span>STEP</span><b style="font-size:16pt">1</b></div>
+        <div>
+          <div class="tri__t">把入口存到手机上</div>
+          <div class="tri__b">浏览器打开 <span class="mono">mancado.cn/cwsj/meter</span>，加到主屏幕或收藏。以后点开就是登录后的首页，不用每次找链接。</div>
+        </div>
+      </div>
+      <div class="tri">
+        <div class="plate" style="width:14mm;height:14mm"><span>STEP</span><b style="font-size:16pt">2</b></div>
+        <div>
+          <div class="tri__t">用任务平台的账号登录</div>
+          <div class="tri__b">账号密码就是任务管理平台那一套，不另开号。没登录会自动跳去登录页，登完自己回到刚才要去的页面，扫码带过来的参数也不会丢。登录一次会记住；换手机、清缓存要重登。点「退出」会把任务平台一起退掉。</div>
+        </div>
+      </div>
+      <div class="tri">
+        <div class="plate" style="width:14mm;height:14mm"><span>STEP</span><b style="font-size:16pt">3</b></div>
+        <div>
+          <div class="tri__t">第一次进店，先核对机台</div>
+          <div class="tri__b">第一次打开填写页，会先让你核对这家店的机台清单——只弹一次。对一遍台数、机台名、P 位和通讯ID；不该填的取消勾选，点确认。对不上就报总部，别将就着填。</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="dlg">
+        <h4>先确认一下机台</h4>
+        <p>这家店有 16 台推币机、36 台弹珠机。先去设置里核对清单，不对的话填出来的数对不上账。</p>
+        <div class="btn btn--pri">去核对机台</div>
+      </div>
+      <div class="note">
+        <b>手机上找不到「设置」是正常的</b>
+        机台维护只在总部的电脑上做。门店手机上不显示设置，也不显示导出。
+      </div>
+    </div>
+  </div>
+
+  <div class="checkgrid push">
+    <div class="checkitem">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.6" y="1.6" width="12.8" height="12.8" rx="1.2"/></svg>
+      <div><b>台数</b>　推币机几台、弹珠机几台，和现场数一遍。</div>
+    </div>
+    <div class="checkitem">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.6" y="1.6" width="12.8" height="12.8" rx="1.2"/></svg>
+      <div><b>机台名</b>　对不上就报总部改名，别自己猜。</div>
+    </div>
+    <div class="checkitem">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.6" y="1.6" width="12.8" height="12.8" rx="1.2"/></svg>
+      <div><b>P 位和通讯ID</b>　位置或卡头号错了，核对照不上。</div>
+    </div>
+    <div class="checkitem">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.6" y="1.6" width="12.8" height="12.8" rx="1.2"/></svg>
+      <div><b>共用码表</b>　几个卡头共用一块表的，会标「共用码表」。</div>
+    </div>
+  </div>
+
+  <div class="rf"><span class="mono">mancado.cn/cwsj/meter</span><span>第 3 页 / 共 11 页</span></div>
+</section>
+
+<!-- ================= 04 第 1 步 扫码 ================= -->
+<section class="page">
+  <header class="rh"><span><b>码表核对</b> · 店长上手</span><span class="pg">04</span></header>
+
+  <div class="stephead">
+    <div class="plate"><span>STEP</span><b>01</b></div>
+    <div class="txt">
+      <p class="kick">第 1 步 / 共 5 步 · 约 10 秒</p>
+      <h2>扫墙上的码</h2>
+      <p class="lead">一台机一个码。扫哪台进哪台，不会填错行。</p>
+    </div>
+  </div>
+
+  <div class="scanflow">
+    <div class="stick">
+      <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" aria-hidden="true">
+        <rect x="3" y="3" width="11" height="11" stroke-width="2.6"/>
+        <rect x="7" y="7" width="3" height="3" fill="currentColor" stroke="none"/>
+        <rect x="26" y="3" width="11" height="11" stroke-width="2.6"/>
+        <rect x="30" y="7" width="3" height="3" fill="currentColor" stroke="none"/>
+        <rect x="3" y="26" width="11" height="11" stroke-width="2.6"/>
+        <rect x="7" y="30" width="3" height="3" fill="currentColor" stroke="none"/>
+        <rect x="17" y="4" width="2.6" height="2.6" fill="currentColor" stroke="none"/>
+        <rect x="21" y="8" width="2.6" height="2.6" fill="currentColor" stroke="none"/>
+        <rect x="17" y="12" width="2.6" height="2.6" fill="currentColor" stroke="none"/>
+        <rect x="17" y="17" width="2.6" height="2.6" fill="currentColor" stroke="none"/>
+        <rect x="22" y="17" width="2.6" height="2.6" fill="currentColor" stroke="none"/>
+        <rect x="27" y="17" width="2.6" height="2.6" fill="currentColor" stroke="none"/>
+        <rect x="32" y="17" width="2.6" height="2.6" fill="currentColor" stroke="none"/>
+        <rect x="17" y="22" width="2.6" height="2.6" fill="currentColor" stroke="none"/>
+        <rect x="22" y="22" width="2.6" height="2.6" fill="currentColor" stroke="none"/>
+        <rect x="27" y="27" width="2.6" height="2.6" fill="currentColor" stroke="none"/>
+        <rect x="32" y="27" width="2.6" height="2.6" fill="currentColor" stroke="none"/>
+        <rect x="17" y="32" width="2.6" height="2.6" fill="currentColor" stroke="none"/>
+        <rect x="22" y="32" width="2.6" height="2.6" fill="currentColor" stroke="none"/>
+        <rect x="27" y="32" width="2.6" height="2.6" fill="currentColor" stroke="none"/>
+        <rect x="32" y="32" width="2.6" height="2.6" fill="currentColor" stroke="none"/>
+      </svg>
+      <b>S18-002</b>
+      <p>机台旁贴的码</p>
+    </div>
+    <div class="arrow">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M14 6l6 6-6 6"/></svg>
+    </div>
+    <div class="phone">
+      <div class="ui__bar"><b>码表核对</b><span>退出</span></div>
+      <div class="ui__in" style="padding:2.6mm 2.4mm 2.4mm">
+        <div class="ui__h"><b>碧海传说</b><span>P1：733622</span></div>
+        <div class="fields fields--2">
+          <div>
+            <div class="field__k">入</div>
+            <div class="field__box">12,345</div>
+          </div>
+          <div>
+            <div class="field__k">出</div>
+            <div class="field__box">6,789</div>
+          </div>
+        </div>
+        <div class="photo">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.4" y="4.2" width="13.2" height="9.4" rx="1.4"/><circle cx="8" cy="8.9" r="2.5"/><path d="M5.8 4.2 6.8 2.4h2.4l1 1.8"/></svg>
+          拍照
+        </div>
+        <div class="bar" style="margin:3mm -2.4mm -2.4mm;padding:2.6mm 2.4mm">
+          <div class="btn btn--pri" style="height:7mm;padding:0 4mm;font-size:7.4pt">保存这台</div>
+          <span class="hint" style="font-size:6.6pt">下一台 · 碧海传说 P2</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="duo">
+    <div>
+      <h3 class="sub">怎么扫</h3>
+      <p style="font-size:10pt">走到机台前，手机相机对准机台旁贴的那张码；也可以点首页的<strong>「扫码填数」</strong>。</p>
+      <p style="font-size:10pt;margin-top:2.6mm">页面只出现这一台：机台名、几块码表、每块表的 P 位和通讯ID。填完点「保存这台」，再点「下一台 · 机台名」接着扫。</p>
+    </div>
+    <div>
+      <h3 class="sub">扫不出来</h3>
+      <p style="font-size:10pt">光线暗、镜头脏、没给相机权限，都会扫不动。回首页点<strong>「推币机」或「弹珠机」</strong>，整张清单填，结果一样。</p>
+      <p style="font-size:10pt;margin-top:2.6mm">扫出来不是这台机：别硬填，这个码绑错了，报总部换码。</p>
+    </div>
+  </div>
+
+  <div class="modes push">
+    <div class="mode">
+      <h4><em>推荐</em>扫码模式</h4>
+      <p>一台一台扫。每台点「保存这台」，存这一台、顺手取当天后台数；扫完直接去核对，不用再回清单页提交。</p>
+    </div>
+    <div class="mode">
+      <h4>清单模式</h4>
+      <p>没贴码或扫不动时用。首页按类型进，整页一次填完，最后点「提交」才取数。</p>
+    </div>
+  </div>
+
+  <div class="done">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 8.4 6.1 12 13.4 4.2"/></svg>
+    <span><b>做完这一步：</b>这一台的读数已经在系统里，当天的后台数也开始取了。</span>
+  </div>
+
+  <div class="rf"><span class="mono">mancado.cn/cwsj/meter</span><span>第 4 页 / 共 11 页</span></div>
+</section>
+
+<!-- ================= 05 第 2 步 抄数 ================= -->
+<section class="page">
+  <header class="rh"><span><b>码表核对</b> · 店长上手</span><span class="pg">05</span></header>
+
+  <div class="stephead">
+    <div class="plate"><span>STEP</span><b>02</b></div>
+    <div class="txt">
+      <p class="kick">第 2 步 / 共 5 步 · 每台约 30 秒</p>
+      <h2>抄累计读数<br>不抄今天新增</h2>
+      <p class="lead">码表显示多少就填多少。系统用「这次减上次」自己算当天；你一减，它就对不上。</p>
+    </div>
+  </div>
+
+  <table class="f">
+    <colgroup><col style="width:22mm"><col style="width:20mm"><col></colgroup>
+    <thead><tr><th>机型</th><th>填几格</th><th>填什么</th></tr></thead>
+    <tbody>
+      <tr><td>推币机</td><td><span class="mono">2</span> 格</td><td>码表上的「入」「出」两行累计数。</td></tr>
+      <tr><td>弹珠机</td><td><span class="mono">3–4</span> 格</td><td>投币数、投珠数、出珠数、出卡。有的店只有 3 格，<strong>卡片上出现几格就填几格</strong>。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="duo" style="margin-top:6mm">
+    <div class="ui uiscreen">
+      <div class="ui__bar"><b>推币机</b><span>碧海传说 · 4 个卡头</span></div>
+      <div class="ui__in">
+        <div class="ui__h"><b>碧海传说</b><span>P1：733622</span></div>
+        <div class="prev">昨日 入 12,293 · 出 6,748</div>
+        <div class="fields fields--2">
+          <div>
+            <div class="field__k">入</div>
+            <div class="field__box">12,345</div>
+            <div class="field__d">+52</div>
+          </div>
+          <div>
+            <div class="field__k">出</div>
+            <div class="field__box">6,789</div>
+            <div class="field__d">+41</div>
+          </div>
+        </div>
+        <div class="photo">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.4" y="4.2" width="13.2" height="9.4" rx="1.4"/><circle cx="8" cy="8.9" r="2.5"/><path d="M5.8 4.2 6.8 2.4h2.4l1 1.8"/></svg>
+          拍照
+        </div>
+      </div>
+    </div>
+
+    <div class="ui uiscreen">
+      <div class="ui__bar"><b>弹珠机</b><span>西游 · 4 台</span></div>
+      <div class="ui__in">
+        <div class="ui__h"><b>西游弹珠机-001</b><span>P1：838715</span></div>
+        <div class="prev">昨日 投币 8,084</div>
+        <div class="fields fields--4">
+          <div>
+            <div class="field__k">投币数</div>
+            <div class="field__box">8,120</div>
+            <div class="field__d">+36</div>
+          </div>
+          <div>
+            <div class="field__k">投珠数</div>
+            <div class="field__box">24,360</div>
+            <div class="field__d">+108</div>
+          </div>
+          <div>
+            <div class="field__k">出珠数</div>
+            <div class="field__box">24,980</div>
+            <div class="field__d">+96</div>
+          </div>
+          <div>
+            <div class="field__k">出卡</div>
+            <div class="field__box">112</div>
+            <div class="field__d">+3</div>
+          </div>
+        </div>
+        <div class="photo">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.4" y="4.2" width="13.2" height="9.4" rx="1.4"/><circle cx="8" cy="8.9" r="2.5"/><path d="M5.8 4.2 6.8 2.4h2.4l1 1.8"/></svg>
+          拍照
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <ul class="rules" style="margin-top:7mm">
+    <li>格子下面的灰色小字，是系统算的「比上次多多少」。不用管，也改不了。</li>
+    <li>第一次填、或者刚换过表，小字不出现，是正常的。</li>
+    <li>几个卡头共用一块码表：页面只出一行，标着「共用码表」，只填一次。</li>
+    <li>顶部出现<strong>「有 N 个读数比昨天小」</strong>：先别提交。抄错位就改；换表、清零、读数倒退，报总部登记，别自己把数字改大。</li>
+  </ul>
+
+  <div class="mistakes push">
+    <div class="mistake"><b>把新增当累计</b><span>码表上是累计数，填今天新增会少一大截，当天就对不上。</span></div>
+    <div class="mistake"><b>入 / 出 抄反</b><span>推币机两格长得像，抄完对一眼标签再保存。</span></div>
+    <div class="mistake"><b>抄了上一台</b><span>扫码进单台最稳；清单页看卡片上的 P 位和通讯ID。</span></div>
+  </div>
+
+  <div class="done">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 8.4 6.1 12 13.4 4.2"/></svg>
+    <span><b>做完这一步：</b>这一批机台的数都进去了，接下来补齐照片。</span>
+  </div>
+
+  <div class="rf"><span class="mono">mancado.cn/cwsj/meter</span><span>第 5 页 / 共 11 页</span></div>
+</section>
+
+<!-- ================= 06 第 3 步 拍照 ================= -->
+<section class="page">
+  <header class="rh"><span><b>码表核对</b> · 店长上手</span><span class="pg">06</span></header>
+
+  <div class="stephead">
+    <div class="plate"><span>STEP</span><b>03</b></div>
+    <div class="txt">
+      <p class="kick">第 3 步 / 共 5 步 · 每台一张</p>
+      <h2>照片只拍读数</h2>
+      <p class="lead">提交按钮什么时候亮，取决于这一批填了数的机台，照片是不是都齐了。</p>
+    </div>
+  </div>
+
+  <p class="bigline">照片不是留档，是给总部核对读数用的。拍清那几行，比拍全整台机有用。</p>
+
+  <div class="framing">
+    <div class="frame">
+      <div class="frame__label">
+        <svg viewBox="0 0 16 16" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 8.4 6.1 12 13.4 4.2"/></svg>
+        取景：读数
+      </div>
+      <div class="frame__rows">
+        <div class="frame__row"><span>投币数</span><b>8,120</b></div>
+        <div class="frame__row"><span>投珠数</span><b>24,360</b></div>
+        <div class="frame__row"><span>出珠数</span><b>24,980</b></div>
+        <div class="frame__row" style="border-bottom:0;padding-bottom:0"><span>出卡</span><b>112</b></div>
+      </div>
+    </div>
+    <div class="frame frame--far">
+      <div class="frame__label">
+        <svg viewBox="0 0 16 16" fill="none" stroke="var(--bad)" stroke-width="1.8" stroke-linecap="round"><path d="M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8"/></svg>
+        整台机：数字太小
+      </div>
+      <div class="machine">
+        <div class="frame__rows">
+          <div class="frame__row"><span>投币数</span><b>8,120</b></div>
+          <div class="frame__row"><span>投珠数</span><b>24,360</b></div>
+          <div class="frame__row"><span>出珠数</span><b>24,980</b></div>
+          <div class="frame__row" style="border-bottom:0;padding-bottom:0"><span>出卡</span><b>112</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dd">
+    <div class="dd--do">
+      <div class="dd__h">
+        <svg viewBox="0 0 16 16" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 8.4 6.1 12 13.4 4.2"/></svg>
+        这样拍
+      </div>
+      <ul>
+        <li>码表上你刚抄的那几行，数字和标签都在画面里。</li>
+        <li>正对表盘，避开灯和屏幕的反光。</li>
+        <li>一台一张。拍糊了可以重拍，也可以加拍一张。</li>
+        <li>只拍读数，不拍人、不拍单据。</li>
+      </ul>
+    </div>
+    <div class="dd--dont">
+      <div class="dd__h">
+        <svg viewBox="0 0 16 16" fill="none" stroke="var(--bad)" stroke-width="1.8" stroke-linecap="round"><path d="M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8"/></svg>
+        不要这样
+      </div>
+      <ul>
+        <li>站远了拍整台机，读数小到看不清。</li>
+        <li>反光、手抖、只拍到半行数字。</li>
+        <li>用昨天的旧照片顶今天的。</li>
+        <li>不拍——填了数的机台没照片，提交按钮不亮。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="facts push">
+    <div class="fact"><b>每台一张</b><span>填了数才要拍，没填的不算</span></div>
+    <div class="fact"><b>底部会提醒</b><span>还差 N 台没拍照</span></div>
+    <div class="fact"><b>留 30 天</b><span>核对页点「照片」能翻</span></div>
+    <div class="fact"><b>不用存相册</b><span>系统自己留，手机不用管</span></div>
+  </div>
+
+  <div class="done">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 8.4 6.1 12 13.4 4.2"/></svg>
+    <span><b>做完这一步：</b>这一批填了数的机台，照片都齐了，可以提交。</span>
+  </div>
+
+  <div class="rf"><span class="mono">mancado.cn/cwsj/meter</span><span>第 6 页 / 共 11 页</span></div>
+</section>
+
+<!-- ================= 07 第 4 步 提交 ================= -->
+<section class="page">
+  <header class="rh"><span><b>码表核对</b> · 店长上手</span><span class="pg">07</span></header>
+
+  <div class="stephead">
+    <div class="plate"><span>STEP</span><b>04</b></div>
+    <div class="txt">
+      <p class="kick">第 4 步 / 共 5 步 · 几秒钟</p>
+      <h2>「保存」和「提交」<br>差一次取数</h2>
+      <p class="lead">保存只是把数留住。提交才会去后台取数、生成核对。</p>
+    </div>
+  </div>
+
+  <table class="f">
+    <colgroup><col style="width:36mm"><col style="width:66mm"><col></colgroup>
+    <thead><tr><th>按钮</th><th>做了什么</th><th>什么时候点</th></tr></thead>
+    <tbody>
+      <tr><td>保存</td><td>把填好的数存下来，<strong>不去后台取数</strong>。</td><td>分几次填、先填一部分、后台还没连上。</td></tr>
+      <tr><td>提交本次 N 台</td><td>存数 + 取宝点/世软/鲸舰当天的流水 + 生成核对。</td><td>这一批填完、每台都拍完照。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="btnrow">
+    <div class="mockbar">
+      <h4>填完了，可以交</h4>
+      <div class="row">
+        <div class="btn btn--sec" style="height:7.6mm">保存</div>
+        <div class="btn btn--pri" style="height:7.6mm">提交本次 16 台</div>
+      </div>
+      <div class="hint">本次填了 16 台，可以提交</div>
+    </div>
+    <div class="mockbar">
+      <h4>还差照片，按钮不亮</h4>
+      <div class="row">
+        <div class="btn btn--sec" style="height:7.6mm">保存</div>
+        <div class="btn btn--off" style="height:7.6mm">提交</div>
+      </div>
+      <div class="hint bad">还差 3 台没拍照</div>
+    </div>
+  </div>
+
+  <div class="duo" style="margin-top:7mm">
+    <div>
+      <h3 class="sub">没填完也能提交</h3>
+      <p style="font-size:9.8pt">只交填了的。弹窗会列出没填的机台，确认后它们留到下次，不挡今天已经填好的。</p>
+      <p style="font-size:9.8pt;margin-top:2.6mm">底部一直写着还差什么：先填至少一台、还差 N 台没拍照、本次填了 N 台可以提交。</p>
+    </div>
+    <div>
+      <h3 class="sub">取数失败、当天又改了</h3>
+      <p style="font-size:9.8pt">取数失败会提示<strong>「取数失败，读数已保存」</strong>——数没丢，过一会儿再提交一次。</p>
+      <p style="font-size:9.8pt;margin-top:2.6mm">当天发现填错：改数，再保存或提交一次，核对跟着变。提交不会锁死。</p>
+    </div>
+  </div>
+
+  <div class="after push">
+    <div><b>01</b><span>存数</span><small>这一批的读数写进当天，先落库。</small></div>
+    <div><b>02</b><span>取数</span><small>去宝点 / 世软 / 鲸舰拉当天的机台流水。</small></div>
+    <div><b>03</b><span>出核对</span><small>两边并排，算误差、定状态。</small></div>
+  </div>
+
+  <div class="done">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 8.4 6.1 12 13.4 4.2"/></svg>
+    <span><b>做完这一步：</b>核对页有数了，码表数和后台数并排摆着。</span>
+  </div>
+
+  <div class="rf"><span class="mono">mancado.cn/cwsj/meter</span><span>第 7 页 / 共 11 页</span></div>
+</section>
+
+<!-- ================= 08 第 5 步 核对 ================= -->
+<section class="page">
+  <header class="rh"><span><b>码表核对</b> · 店长上手</span><span class="pg">08</span></header>
+
+  <div class="stephead">
+    <div class="plate"><span>STEP</span><b>05</b></div>
+    <div class="txt">
+      <p class="kick">第 5 步 / 共 5 步 · 每天看一次</p>
+      <h2>看误差<br>差得不对就填原因</h2>
+      <p class="lead">底部「核对」→ 推币机或弹珠机。一行一台，看码表数、后台数、误差和状态。</p>
+    </div>
+  </div>
+
+  <table class="recon">
+    <colgroup><col style="width:52mm"><col><col><col style="width:26mm"><col style="width:31mm"><col style="width:35mm"></colgroup>
+    <thead><tr><th>机台</th><th class="num">码表收币</th><th class="num">卡头收币</th><th class="num">误差</th><th>状态</th><th>原因</th></tr></thead>
+    <tbody>
+      <tr><td class="name">碧海传说 <span class="sub">P1：733622</span></td><td class="num">12,480</td><td class="num">12,480</td><td class="num">0</td><td><span class="st st--ok"><i></i>正常</span></td><td>—</td></tr>
+      <tr><td class="name">凤凰城 <span class="sub">P2：733599</span></td><td class="num">8,120</td><td class="num">8,120</td><td class="num">0</td><td><span class="st st--ok"><i></i>正常</span></td><td>—</td></tr>
+      <tr><td class="name">可乐风暴 <span class="sub">P1：733586</span></td><td class="num">5,640</td><td class="num">5,640</td><td class="num">0</td><td><span class="st st--ok"><i></i>正常</span></td><td>—</td></tr>
+      <tr><td class="name">法老也疯狂 <span class="sub">P1：733670</span></td><td class="num">3,280</td><td class="num">3,080</td><td class="num">-200</td><td><span class="st st--ok"><i></i>正常</span></td><td><span class="reason-chip">机器故障没走系统</span></td></tr>
+      <tr><td class="name">碧海传说 <span class="sub">P3：733672</span></td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td><span class="st st--warn"><i></i>今天还没填</span></td><td>—</td></tr>
+    </tbody>
+  </table>
+
+  <p class="example"><b>看一行：</b>法老也疯狂 P1，码表 3,280，后台 3,080，差 −200。码表比后台多 200，说明有 200 没走系统，或者抄多了。点「填原因」选一项，总部就知道这 200 是怎么回事。</p>
+
+  <div style="display:grid;grid-template-columns:1fr 76mm;gap:11mm;margin-top:7mm">
+    <div>
+      <h3 class="sub">状态怎么读</h3>
+      <div class="statuslist">
+        <div class="sl"><i style="background:var(--ok)"></i><div><b>正常</b><span>数齐、读数没倒退。误差是多少，看误差列。</span></div></div>
+        <div class="sl"><i style="background:var(--warn)"></i><div><b>第一次填</b><span>没有上一次可比，明天再看。</span></div></div>
+        <div class="sl"><i style="background:var(--bad)"></i><div><b>读数比昨天小</b><span>换表、清零或抄错。先确认，别硬提交。</span></div></div>
+        <div class="sl"><i style="background:var(--warn)"></i><div><b>今天还没填</b><span>这台还没抄。确实不用天天填的，会写上次哪天。</span></div></div>
+        <div class="sl"><i style="background:var(--warn)"></i><div><b>卡头窗口内没有数据</b><span>这段时间后台没这台机的流水，可能只是没人玩。确认机器开着就行。</span></div></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3 class="sub" style="border-bottom-color:var(--rule)">误差不是 0，填原因</h3>
+      <p style="font-size:8.9pt;line-height:1.7">误差列有数，就会出「填原因」。点开选一项，可以再补一句说明。</p>
+      <div class="chips">
+        <span class="chip">换码表或归零重计</span>
+        <span class="chip">机器故障没走系统</span>
+        <span class="chip">未下完分断电</span>
+        <span class="chip">人为抄错已改</span>
+        <span class="chip">其他</span>
+      </div>
+      <p class="small" style="margin-top:3.2mm">没差就别填。原因和差多少，总部都会看到。</p>
+    </div>
+  </div>
+
+  <div class="done">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 8.4 6.1 12 13.4 4.2"/></svg>
+    <span><b>做完这一步：</b>哪里不对、为什么不对，当天就能说清。</span>
+  </div>
+
+  <div class="rf"><span class="mono">mancado.cn/cwsj/meter</span><span>第 8 页 / 共 11 页</span></div>
+</section>
+
+<!-- ================= 09 日期 ================= -->
+<section class="page">
+  <header class="rh"><span><b>码表核对</b> · 店长上手</span><span class="pg">09</span></header>
+
+  <p class="kick">日期与补填</p>
+  <h2>只能填今天和昨天</h2>
+  <p class="lead">日期默认停在昨天——很多店关门时已经过了零点。要在当天填，点日期切到今天。</p>
+
+  <div style="display:grid;grid-template-columns:1fr 70mm;gap:12mm;margin-top:8mm">
+    <ul class="rules">
+      <li>更早的日期是灰的，点不动。前几天的数要改，找总部。</li>
+      <li>补昨天：先把日期切到昨天再填，别填进今天。</li>
+      <li>一天分两次填没关系。第二次提交时，前面填过的数会一起再存一遍，不会重复累加。</li>
+      <li>日期选错、又已经提交过：报总部处理，别在同一天反复覆盖。</li>
+    </ul>
+
+    <div>
+      <div class="datebar">
+        <div class="off">11-28<small>周四</small></div>
+        <div class="on">11-29<small>昨天 · 默认</small></div>
+        <div class="today">11-30<small>今天</small></div>
+      </div>
+      <p class="datecap">更早的日期是灰的；今天有橙框，点了就切过去。</p>
+    </div>
+  </div>
+
+  <div class="scenarios">
+    <div class="sc">
+      <b><i>01</i>晚上过了零点才填</b>
+      <p>日期切到今天。填的是今天这一段；昨天若还没填，第二天切回昨天补，两天的数都在。</p>
+    </div>
+    <div class="sc">
+      <b><i>02</i>第二天早上补昨天</b>
+      <p>默认就是昨天，直接填。填完提交，核对看的是昨天那一整段。</p>
+    </div>
+    <div class="sc">
+      <b><i>03</i>一天分两次填</b>
+      <p>下午填一批先保存或提交，晚上再填剩下的再提交。前面那批会一起再存一遍，不会重复算。</p>
+    </div>
+    <div class="sc">
+      <b><i>04</i>隔几天填一次的机台</b>
+      <p>核对页会写「上次 11 月 24 日（3 天前）」，这台本来就不天天填，别硬填。</p>
+    </div>
+  </div>
+
+  <div class="note push">
+    <b>为什么要卡两天</b>
+    前几天的数总部已经对过账，门店再改会把历史打乱。确实要改，让总部在电脑上改，改完留记录。
+  </div>
+
+  <div class="rf"><span class="mono">mancado.cn/cwsj/meter</span><span>第 9 页 / 共 11 页</span></div>
+</section>
+
+<!-- ================= 10 出问题 ================= -->
+<section class="page">
+  <header class="rh"><span><b>码表核对</b> · 店长上手</span><span class="pg">10</span></header>
+
+  <p class="kick">出问题</p>
+  <h2>先看这里，别自己修</h2>
+
+  <div class="faq">
+    <div class="qa">
+      <h4>扫码没反应</h4>
+      <p>回首页点「推币机」或「弹珠机」进清单，一样能填。反复扫不动，让总部查这张码。</p>
+    </div>
+    <div class="qa">
+      <h4>「提交」是灰的，点不动</h4>
+      <p>看底部提示：不是一台都没填，就是填了的还有没拍照。两个都齐了才会亮。</p>
+    </div>
+    <div class="qa">
+      <h4>提示「有 N 个读数比昨天小」</h4>
+      <p>先确认是换表、清零，还是抄错位。抄错就改；换表、清零报总部登记，别硬提交。</p>
+    </div>
+    <div class="qa">
+      <h4>状态写「卡头窗口内没有数据」</h4>
+      <p>这段时间后台没有这台机的流水，常见于没人玩。确认机器开着、能正常投币就行，不用改数。</p>
+    </div>
+    <div class="qa">
+      <h4>手机上找不到「设置」</h4>
+      <p>正常。机台维护只在总部电脑上做，门店手机不显示设置，也不显示导出。</p>
+    </div>
+    <div class="qa">
+      <h4>日期选错了</h4>
+      <p>切到正确日期重填。错的那天如果已经提交过，报总部处理。</p>
+    </div>
+  </div>
+
+  <div class="panels">
+    <div>
+      <h3>这些找总部</h3>
+      <ul>
+        <li>加机台、换机台、停用机台</li>
+        <li>几台机共用一块码表</li>
+        <li>换表、清零、读数倒退</li>
+        <li>二维码丢了、新机没贴码、扫出来不是这台</li>
+        <li>登录不上、看不到自己的店、清单不对</li>
+      </ul>
+    </div>
+    <div class="no">
+      <h3>这四件别做</h3>
+      <ul>
+        <li>别删机台。卖掉的机器要「停用」；删了，历史核对里那几天跟着消失。</li>
+        <li>别自己合并或拆分机台。合并会动历史读数。</li>
+        <li>别把今天新增填进累计格。</li>
+        <li>别用别人的账号登，核对里会记成别人填的。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="template push">
+    <h4>跟总部说清楚这五样</h4>
+    <p>门店 · 日期 · 机台名 + P 位 · 码表数 / 后台数 · 已经做了什么<br>
+      <em>示例</em>　11-30　碧海传说 P2：733599　码表 8,120，后台 8,320，差 −200　照片已拍，原因填「机器故障没走系统」</p>
+  </div>
+
+  <div class="rf"><span class="mono">mancado.cn/cwsj/meter</span><span>第 10 页 / 共 11 页</span></div>
+</section>
+
+<!-- ================= 11 速查卡 ================= -->
+<section class="page">
+  <header class="rh"><span><b>码表核对</b> · 贴墙这一张</span><span class="pg">11</span></header>
+
+  <p class="kick">一天一遍</p>
+  <h2 style="font-size:32pt;margin-bottom:2mm">五步走完，再下班。</h2>
+
+  <div class="poster">
+    <div class="poster__row"><b>1</b><span>扫码</span><small>扫机台旁的码，只进这一台</small></div>
+    <div class="poster__row"><b>2</b><span>抄数</span><small>抄累计读数，不抄今天新增</small></div>
+    <div class="poster__row"><b>3</b><span>拍照</span><small>每台一张，只拍读数那几行</small></div>
+    <div class="poster__row"><b>4</b><span>提交</span><small>这一批填完、拍完，再点提交</small></div>
+    <div class="poster__row"><b>5</b><span>核对</span><small>有误差，当场填原因</small></div>
+  </div>
+
+  <div class="poster__foot push">
+    <div class="checks2">
+      <div><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.6" y="1.6" width="12.8" height="12.8" rx="1.4"/><path d="M4.6 8.2 6.8 10.4 11.4 5.6" stroke-linecap="round" stroke-linejoin="round"/></svg>每台都填了数</div>
+      <div><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.6" y="1.6" width="12.8" height="12.8" rx="1.4"/><path d="M4.6 8.2 6.8 10.4 11.4 5.6" stroke-linecap="round" stroke-linejoin="round"/></svg>每台都拍了照</div>
+      <div><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.6" y="1.6" width="12.8" height="12.8" rx="1.4"/><path d="M4.6 8.2 6.8 10.4 11.4 5.6" stroke-linecap="round" stroke-linejoin="round"/></svg>这一批提交了</div>
+      <div><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.6" y="1.6" width="12.8" height="12.8" rx="1.4"/><path d="M4.6 8.2 6.8 10.4 11.4 5.6" stroke-linecap="round" stroke-linejoin="round"/></svg>有误差的填了原因</div>
+    </div>
+
+    <div class="qrside">
+      <img src="img/qr-entry.svg" alt="码表核对入口二维码">
+      <p><b>扫码进系统</b>登录后就是首页</p>
+    </div>
+  </div>
+
+  <div class="quick__foot">
+    <div><b>mancado.cn/cwsj/meter</b><br>账号：任务管理平台同一套</div>
+    <div style="text-align:right">数不对：先看状态，再填原因。<br>自己改不了的，找总部。</div>
+  </div>
+</section>
+
+</body>
+</html>
+
+
+
+
+
+

@@ -1,0 +1,13 @@
+{"updates":[
+ {"note":"25 工具\\码表核对系统.md","section":"## 五、坑","items":[
+   "宝点机台获分记录明细 /terminals/backend/sport/get/sport_integral_log/list 带 commId+consoleNo（P位）",
+   "init_db 里 migrate_machines 必须排在 ensure_codes 之前：ensure_codes 要读 units.machine_id",
+   "正式库还没 machine_id，发版启动会自动迁移；回滚老代码前要先备份 meter.db"
+ ]},
+ {"note":"25 工具\\码表核对系统.md","section":"## 卡头与机台归属","items":[
+   "卡头归位只认自己的 P 位（宝点 consoleNo），不按当天清单下标；重复同步幂等，空壳自动停用"
+ ]},
+ {"note":"01 日志\\2026-11-26.md","section":"## 遗留","items":[
+   "已修：init_db 顺序 + 卡头按宝点 P 位归位（全 19 店空壳 0、重复卡头 0）；test_api 两条老断言仍红（改名/换卡头）"
+ ]}
+]}

@@ -1,0 +1,1153 @@
+{
+ "home@desktop": {
+  "hash": "#home",
+  "views": [
+   "home"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_home_desktop.png"
+ },
+ "entry_pusher@desktop": {
+  "error": "RuntimeError: 找不到机型卡片 推币机",
+  "hash": "#home",
+  "views": [
+   "home"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_entry_pusher_desktop.png"
+ },
+ "entry_pachinko@desktop": {
+  "error": "RuntimeError: 找不到机型卡片 弹珠机",
+  "hash": "#home",
+  "views": [
+   "home"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_entry_pachinko_desktop.png"
+ },
+ "recon_pusher@desktop": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<140"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "机台",
+     "卡头收币",
+     "码表收币",
+     "误差",
+     "状态",
+     "原因"
+    ],
+    "rows": 0,
+    "mismatch": [],
+    "deadCols": []
+   }
+  ],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": "2026-11-26 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": "2026-11-26 周四",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_recon_pusher_desktop.png"
+ },
+ "recon_pachinko@desktop": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<140"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "机台",
+     "收币误差",
+     "状态",
+     "原因"
+    ],
+    "rows": 0,
+    "mismatch": [],
+    "deadCols": []
+   }
+  ],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": "2026-11-26 · 卡头投币 对比 码表投币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": "2026-11-26 周四",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_recon_pachinko_desktop.png"
+ },
+ "overview@desktop": {
+  "hash": "#overview",
+  "views": [
+   "overview"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<126"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "门店",
+     "码表",
+     "可核对",
+     "误差合计",
+     "含异常",
+     "≥1000"
+    ],
+    "rows": 1,
+    "mismatch": [],
+    "deadCols": []
+   }
+  ],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": "2026-11-26 · 1 家门店",
+   "ovDiff": "0",
+   "ovMeta": "46 个码表 · 0 台可核对 · 误差超千 0 台",
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": "2026-11-26 周四",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_overview_desktop.png"
+ },
+ "settings_shops@desktop": {
+  "hash": "#settings",
+  "views": [
+   "settings"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<56"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "门店",
+     "码表机台",
+     "取数方式",
+     "操作"
+    ],
+    "rows": 17,
+    "mismatch": [],
+    "deadCols": []
+   }
+  ],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 17,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_settings_shops_desktop.png"
+ },
+ "settings_machines@desktop": {
+  "hash": "#settings",
+  "views": [
+   "settings"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": "乐掌门-威海万达店",
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 17,
+   "machineCards": 1,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_settings_machines_desktop.png"
+ },
+ "dialog_export@desktop": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<140"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "机台",
+     "卡头收币",
+     "码表收币",
+     "误差",
+     "状态",
+     "原因"
+    ],
+    "rows": 0,
+    "mismatch": [],
+    "deadCols": []
+   }
+  ],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": "2026-11-26 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": "2026-11-26 周四",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 1
+  },
+  "dlgText": [
+   "导出核对表 选一个区间，导出这期间每天的核对结果 区间 2026-11-26 ~ 2026-11-26 取消 导出"
+  ],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_dialog_export_desktop.png"
+ },
+ "dialog_reason@desktop": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<140"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "机台",
+     "卡头收币",
+     "码表收币",
+     "误差",
+     "状态",
+     "原因"
+    ],
+    "rows": 0,
+    "mismatch": [],
+    "deadCols": []
+   }
+  ],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": "2026-11-26 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": "2026-11-26 周四",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_dialog_reason_desktop.png"
+ },
+ "viewer_photo@desktop": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "CAPTION.sr-only 1<140"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "机台",
+     "卡头收币",
+     "码表收币",
+     "误差",
+     "状态",
+     "原因"
+    ],
+    "rows": 0,
+    "mismatch": [],
+    "deadCols": []
+   }
+  ],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": "2026-11-26 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": "2026-11-26 周四",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_viewer_photo_desktop.png"
+ },
+ "home@phone": {
+  "hash": "#home",
+  "views": [
+   "home"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "SPAN.pick__val 88<118"
+  ],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_home_phone.png"
+ },
+ "entry_pusher@phone": {
+  "error": "RuntimeError: 找不到机型卡片 推币机",
+  "hash": "#home",
+  "views": [
+   "home"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "SPAN.pick__val 88<118"
+  ],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_entry_pusher_phone.png"
+ },
+ "entry_pachinko@phone": {
+  "error": "RuntimeError: 找不到机型卡片 弹珠机",
+  "hash": "#home",
+  "views": [
+   "home"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "SPAN.pick__val 88<118"
+  ],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_entry_pachinko_phone.png"
+ },
+ "recon_pusher@phone": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 44,
+  "overflow": [
+   "DIV.app 390<434",
+   "HEADER.topbar 390<434",
+   "DIV.pick pick--sm 123<130",
+   "SPAN.pick__val 88<118",
+   "DIV.pick pick--sm 110<116",
+   "CAPTION.sr-only 1<140"
+  ],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": "2026-11-26 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": "11-26 周四",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_recon_pusher_phone.png"
+ },
+ "recon_pachinko@phone": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 44,
+  "overflow": [
+   "DIV.app 390<434",
+   "HEADER.topbar 390<434",
+   "DIV.pick pick--sm 123<130",
+   "SPAN.pick__val 88<118",
+   "DIV.pick pick--sm 110<116",
+   "CAPTION.sr-only 1<140"
+  ],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": "2026-11-26 · 卡头投币 对比 码表投币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": "11-26 周四",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_recon_pachinko_phone.png"
+ },
+ "overview@phone": {
+  "hash": "#overview",
+  "views": [
+   "overview"
+  ],
+  "badText": [],
+  "overflowDoc": 44,
+  "overflow": [
+   "DIV.app 390<434",
+   "HEADER.topbar 390<434",
+   "DIV.pick pick--sm 123<130",
+   "SPAN.pick__val 88<118",
+   "DIV.pick pick--sm 110<116",
+   "CAPTION.sr-only 1<126",
+   "TD.num 3<20"
+  ],
+  "tables": [
+   {
+    "headers": [
+     "门店",
+     "码表",
+     "可核对",
+     "误差合计",
+     "含异常",
+     "≥1000"
+    ],
+    "rows": 1,
+    "mismatch": [],
+    "deadCols": []
+   }
+  ],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": "2026-11-26 · 1 家门店",
+   "ovDiff": "0",
+   "ovMeta": "46 个码表 · 0 台可核对 · 误差超千 0 台",
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": "11-26 周四",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_overview_phone.png"
+ },
+ "settings_shops@phone": {
+  "hash": "#home",
+  "views": [
+   "home"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "SPAN.pick__val 88<118"
+  ],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_settings_shops_phone.png"
+ },
+ "settings_machines@phone": {
+  "hash": "#home",
+  "views": [
+   "home"
+  ],
+  "badText": [],
+  "overflowDoc": 0,
+  "overflow": [
+   "SPAN.pick__val 88<118"
+  ],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": null,
+   "fDiff": null,
+   "fMeta": null,
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": null,
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_settings_machines_phone.png"
+ },
+ "dialog_export@phone": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 44,
+  "overflow": [
+   "DIV.app 390<434",
+   "HEADER.topbar 390<434",
+   "DIV.pick pick--sm 123<130",
+   "SPAN.pick__val 88<118",
+   "DIV.pick pick--sm 110<116",
+   "CAPTION.sr-only 1<140"
+  ],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": "2026-11-26 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": "11-26 周四",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 1
+  },
+  "dlgText": [
+   "导出核对表 选一个区间，导出这期间每天的核对结果 区间 2026-11-26 ~ 2026-11-26 取消 导出"
+  ],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_dialog_export_phone.png"
+ },
+ "dialog_reason@phone": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 44,
+  "overflow": [
+   "DIV.app 390<434",
+   "HEADER.topbar 390<434",
+   "DIV.pick pick--sm 123<130",
+   "SPAN.pick__val 88<118",
+   "DIV.pick pick--sm 110<116",
+   "CAPTION.sr-only 1<140"
+  ],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": "2026-11-26 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": "11-26 周四",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_dialog_reason_phone.png"
+ },
+ "viewer_photo@phone": {
+  "hash": "#recon",
+  "views": [
+   "recon"
+  ],
+  "badText": [],
+  "overflowDoc": 44,
+  "overflow": [
+   "DIV.app 390<434",
+   "HEADER.topbar 390<434",
+   "DIV.pick pick--sm 123<130",
+   "SPAN.pick__val 88<118",
+   "DIV.pick pick--sm 110<116",
+   "CAPTION.sr-only 1<140"
+  ],
+  "tables": [],
+  "reconRows": [],
+  "reconGroups": [],
+  "key": {
+   "reconLede": "2026-11-26 · 卡头收币 减 码表收币",
+   "fDiff": "0",
+   "fMeta": "0 台可核对 · 含异常合计 0 · 误差超千 0 台",
+   "entryLede": null,
+   "prog": null,
+   "progHint": null,
+   "saveHint": null,
+   "note": null,
+   "noteD": null,
+   "ovLede": null,
+   "ovDiff": null,
+   "ovMeta": null,
+   "unitTitle": null,
+   "shopVal": "乐掌门-威海万达店",
+   "dayVal": "11-26 周四",
+   "conn": "宝点·总部",
+   "bootErr": null
+  },
+  "counts": {
+   "reconRows": 0,
+   "entryCards": 0,
+   "shops": 0,
+   "machineCards": 0,
+   "dlg": 0
+  },
+  "dlgText": [],
+  "toast": [],
+  "console": [],
+  "pageerrors": [],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\stg_viewer_photo_phone.png"
+ }
+}

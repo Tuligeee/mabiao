@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>扫到别家的码 · 弹窗示意</title>
+<style>
+  :root{ --ink:#1a1a1a; --dim:#6b7280; --line:#e5e7eb; --brand:#2563eb; --warn:#b45309; }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.6 -apple-system,"Microsoft YaHei",sans-serif;color:var(--ink);
+       background:#f4f5f7;display:flex;align-items:center;justify-content:center;height:100vh}
+  /* 背后当成录入页的样子 */
+  .page{position:absolute;inset:0;padding:28px 40px;color:#9aa0a6}
+  .page h1{font-size:22px;color:#333;margin:0 0 6px}
+  .page .sub{color:#888;margin-bottom:22px}
+  .row{background:#fff;border-radius:10px;padding:14px 16px;margin-bottom:10px;color:#333;
+       display:flex;gap:14px;align-items:center;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .row b{min-width:150px}
+  .mut{color:#9aa0a6}
+  .mask{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;
+        align-items:center;justify-content:center;padding:16px}
+  .dlg{width:min(520px,94vw);background:#fff;border-radius:12px;padding:22px 22px 16px;
+       box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  .dlg__t{margin:0 0 6px;font-size:18px;font-weight:600;display:flex;gap:10px;align-items:center}
+  .warn{width:22px;height:22px;border-radius:50%;background:#fef3c7;color:var(--warn);
+        display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+  .dlg__d{color:var(--dim);margin:8px 0 16px}
+  .kv{background:#f9fafb;border:1px solid var(--line);border-radius:8px;padding:10px 12px;
+      margin-bottom:16px;font-size:13px;color:#374151}
+  .kv div+div{margin-top:6px}
+  .kv b{color:#111}
+  .acts{display:flex;justify-content:flex-end;gap:10px}
+  .btn{font:inherit;padding:8px 18px;border-radius:8px;border:1px solid var(--line);
+       background:#fff;color:#374151;cursor:pointer}
+  .btn--primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .hint{margin-top:14px;font-size:12px;color:#9aa0a6;text-align:right}
+</style>
+</head>
+<body>
+  <div class="page">
+    <h1>纯玩世界鄂州吾悦店 · 推币机</h1>
+    <div class="sub">今天填 2 个累计读数</div>
+    <div class="row"><b>凤凰城</b><span class="mut">P4：733720</span><span class="mut">昨日 入 1,934,801 · 出 1,814,879</span></div>
+    <div class="row"><b>可乐风暴</b><span class="mut">P1：733676</span><span class="mut">昨日 入 914,675 · 出 696,173</span></div>
+    <div class="row"><b>法老也疯狂</b><span class="mut">P4：733573</span><span class="mut">昨日 入 1,080,100 · 出 1,051,868</span></div>
+  </div>
+
+  <div class="mask">
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt">
+      <h2 class="dlg__t" id="dt"><span class="warn">!</span>这个码不是你的店</h2>
+      <p class="dlg__d">你扫到的机台属于别家店，读数没提交。</p>
+      <div class="kv">
+        <div>扫到的码：<b>乐掌门-威海万达店</b> · 城堡精灵 · P2：379347</div>
+        <div>你的店：<b>纯玩世界鄂州吾悦店</b></div>
+      </div>
+      <div class="acts">
+        <button class="btn">取消</button>
+        <button class="btn btn--primary">回我的录入页</button>
+      </div>
+      <div class="hint">点「回我的录入页」不会丢你已经填的数字</div>
+    </div>
+  </div>
+</body>
+</html>

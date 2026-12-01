@@ -1,0 +1,5 @@
+{"updates":[
+ {"note":"25 工具\\码表核对系统.md","section":"### 两条命令","items":[
+   "任务平台门店靠 brand 字段自动匹配码表门店；brand 为空就绑不上，要手工写 shop_map 或补 brand"
+ ]}
+]}

@@ -1,0 +1,5 @@
+{"updates":[
+ {"note":"10 基础\\码表口径.md","section":"### 推币机","items":[
+   "卡头收币 = 上币 − 下分/10（宝点 integralQuantity 单位是分），与 Excel 资产核对表口径一致"
+ ]}
+]}

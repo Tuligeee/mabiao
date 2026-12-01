@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>码表核对 · 可点击原型</title>
+<style>
+/* ═══ tokens ───────────────────────────────────────────────────────────
+   参考：Ant Design 5（14px 基准 / 22px 行高 / 8px 栅格 / 32px 控件高 /
+         #f5f6f7 页面底 / 12px 表头字）＋ 飞书（#646a73 次级文字阶）
+         ＋ Linear（1px hairline、极低对比层次、无阴影）                     */
+:root{
+  /* 色 */
+  --brand:#2563eb; --brand-hover:#1d4ed8; --brand-soft:#eef4ff;
+  --text-1:#1f2329; --text-2:#646a73; --text-3:#666d78; --text-4:#bbbfc4;
+  --border:#e5e6eb; --border-2:#f0f1f2;
+  --bg-page:#f5f6f7; --bg-card:#fff; --bg-sub:#fafbfc;
+  --ok:#0f7b3f; --ok-bg:#eafaf1;
+  --warn:#b45309; --warn-bg:#fff7e8;
+  --bad:#d92d20; --bad-bg:#fef3f2;
+  --ring:0 0 0 3px rgba(37,99,235,.12);
+
+  /* 字：12 / 13 / 14 / 16 / 20 / 24，行高 1.5714（antd 14→22px） */
+  --fs-caption:12px; --fs-meta:13px; --fs-base:14px; --fs-md:16px; --fs-title:20px; --fs-num:24px;
+  --lh:1.5714285714; --lh-tight:1.35;
+
+  /* 栅格：8 的倍数，2 作为细分 */
+  --s1:2px; --s2:4px; --s3:8px; --s4:12px; --s5:16px; --s6:20px; --s7:24px; --s8:32px;
+  --r-sm:6px; --r:8px; --r-lg:12px; --r-pill:999px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font:var(--fs-base)/var(--lh) -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",
+    "Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  color:var(--text-1); background:#d8dbe0;
+  -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+  font-feature-settings:"tnum" 1;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.muted{color:var(--text-3)}
+.neg{color:var(--bad)}
+
+/* ═══ 演示条（非产品 UI） ═══ */
+.demo{position:sticky;top:0;z-index:80;display:flex;align-items:center;gap:var(--s5);
+  flex-wrap:wrap;padding:var(--s3) var(--s5);background:#1f2329;color:#dfe3e8;font-size:var(--fs-caption)}
+.demo__g{display:flex;align-items:center;gap:var(--s3)}
+.demo__g > span{color:#8f959e;font-size:var(--fs-caption)}
+.demo button{height:26px;padding:0 var(--s4);border-radius:var(--r-pill);border:1px solid #333a45;
+  color:#c9cfd9;font-size:var(--fs-caption)}
+.demo button[aria-pressed="true"]{background:#fff;color:var(--text-1);border-color:#fff;font-weight:600}
+.demo__hint{margin-left:auto;color:#9aa1ab;font-size:var(--fs-caption)}
+
+/* ═══ 舞台 ═══ */
+.stage{display:flex;justify-content:center;padding:var(--s7) var(--s5) var(--s8)}
+.frame{background:var(--bg-page);border:1px solid #cfd3d9;border-radius:var(--r-lg);
+  overflow:hidden;box-shadow:0 16px 40px rgba(31,35,41,.14);position:relative;
+  display:flex;flex-direction:column}
+.frame--phone{width:390px;height:820px}
+.frame--desktop{width:1240px;height:800px}
+
+/* ═══ 顶栏（46px，antd Layout Header 收敛版） ═══ */
+.top{display:flex;align-items:center;gap:var(--s5);padding:0 var(--s6);height:46px;
+  background:var(--bg-card);border-bottom:1px solid var(--border);flex:none}
+.brand{font-weight:600;font-size:var(--fs-base);letter-spacing:0}
+.nav{display:flex;gap:var(--s2)}
+.nav button{height:30px;padding:0 var(--s4);border-radius:var(--r-sm);font-size:var(--fs-meta);
+  color:var(--text-2);transition:background .12s,color .12s}
+.nav button:hover:not([aria-current]){background:var(--bg-sub);color:var(--text-1)}
+.nav button[aria-current]{background:var(--brand-soft);color:var(--brand-hover);font-weight:600}
+.topr{margin-left:auto;display:flex;align-items:center;gap:var(--s3);font-size:var(--fs-caption);
+  color:var(--text-2)}
+.chip{display:inline-flex;align-items:center;gap:var(--s2);height:28px;padding:0 var(--s4);
+  border:1px solid var(--border);border-radius:var(--r-sm);background:var(--bg-card);
+  color:var(--text-2);font-size:var(--fs-caption);white-space:nowrap;transition:background .12s}
+.chip:hover{background:var(--bg-sub);color:var(--text-1)}
+.iconbtn{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;
+  border-radius:var(--r-sm);color:var(--text-3);transition:background .12s,color .12s}
+.iconbtn:hover{background:var(--bg-sub);color:var(--text-2)}
+.iconbtn svg{width:16px;height:16px}
+
+/* ═══ 主体 ═══ */
+.body{flex:1;overflow:auto;padding:var(--s6)}
+.body--phone{padding:var(--s4) var(--s4) 76px}
+h1{font-size:var(--fs-title);line-height:var(--lh-tight);margin:0 0 var(--s2);font-weight:600}
+.sub{color:var(--text-3);font-size:var(--fs-caption);margin:0 0 var(--s5)}
+.hint{margin:var(--s3) 0 0;font-size:var(--fs-caption);color:var(--text-3)}
+
+/* ═══ 按钮：32px / radius 6 / 14px（antd default size） ═══ */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);
+  height:32px;padding:0 var(--s4);border:1px solid var(--border);border-radius:var(--r-sm);
+  background:var(--bg-card);color:var(--text-1);font-size:var(--fs-base);white-space:nowrap;
+  transition:background .12s,border-color .12s,color .12s}
+.btn:hover{background:var(--bg-sub);border-color:var(--text-4)}
+.btn:active{background:#f2f3f5}
+.btn--primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:500}
+.btn--primary:hover{background:var(--brand-hover);border-color:var(--brand-hover)}
+.btn--danger{color:var(--bad);border-color:var(--border)}
+.btn--danger:hover{background:var(--bad-bg);border-color:#f9b9b2}
+/* 行内文字按钮（表格操作列，去边框降噪） */
+.tbtn{color:var(--brand);font-size:var(--fs-base);padding:var(--s2) var(--s3);
+  border-radius:var(--r-sm);transition:background .12s}
+.tbtn:hover{background:var(--brand-soft)}
+.tbtn--danger{color:var(--bad)}
+.tbtn--danger:hover{background:var(--bad-bg)}
+
+/* 筛选 chip（页内，28px） */
+.fchip{height:28px;padding:0 var(--s4);border-radius:var(--r-sm);border:1px solid var(--border);
+  background:var(--bg-card);color:var(--text-2);font-size:var(--fs-meta);transition:all .12s}
+.fchip:hover{border-color:var(--text-4);color:var(--text-1)}
+.fchip[aria-pressed="true"]{background:var(--text-1);border-color:var(--text-1);color:#fff;font-weight:500}
+.kchips{display:flex;gap:var(--s3)}
+.kchip{flex:1;height:34px;display:flex;align-items:center;justify-content:center;gap:var(--s3);
+  border:1px solid var(--border);border-radius:var(--r);background:var(--bg-card);
+  color:var(--text-2);font-size:var(--fs-base);transition:all .12s}
+.kchip[aria-pressed="true"]{background:var(--text-1);border-color:var(--text-1);color:#fff;font-weight:500}
+.kchip__n{font-size:var(--fs-caption);color:var(--text-3);font-weight:400}
+.kchip[aria-pressed="true"] .kchip__n{color:#d5d8dd}
+
+/* ═══ 卡片 / 行（48px 行高） ═══ */
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.row{display:flex;align-items:center;gap:var(--s5);width:100%;min-height:48px;
+  padding:var(--s3) var(--s5);border-bottom:1px solid var(--border-2);text-align:left;
+  transition:background .12s}
+.row:last-child{border-bottom:0}
+.row:hover{background:var(--bg-sub)}
+.row__t{font-weight:500;font-size:var(--fs-base);color:var(--text-1)}
+.row__d{display:block;font-size:var(--fs-caption);color:var(--text-3);margin-top:var(--s1)}
+.row__r{margin-left:auto;font-size:var(--fs-caption);color:var(--text-2)}
+.pill{font-size:var(--fs-caption);padding:0 var(--s2);height:20px;line-height:20px;
+  border-radius:var(--r-sm);white-space:nowrap;font-weight:400}
+.pill--todo{background:var(--warn-bg);color:var(--warn)}
+.pill--done{background:var(--ok-bg);color:var(--ok)}
+
+/* ═══ 分段控件（antd Segmented） ═══ */
+.seg{display:inline-flex;background:var(--bg-page);border-radius:var(--r);padding:2px;gap:2px}
+.seg button{height:26px;padding:0 var(--s4);font-size:var(--fs-meta);border-radius:var(--r-sm);
+  color:var(--text-2);transition:background .12s,color .12s}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--text-1);font-weight:500;
+  box-shadow:0 1px 2px rgba(31,35,41,.08)}
+
+/* ═══ 表格（antd Table）：表头 12px / 单元格 12-16 / 行 44 ═══ */
+.ftools{display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap;margin-bottom:var(--s4)}
+.fwrap{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.fscroll{max-height:520px;overflow:auto}
+.ftbl{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--fs-base)}
+.ftbl thead th{position:sticky;top:0;z-index:2;background:#fafbfc;color:var(--text-3);
+  font-weight:500;font-size:var(--fs-caption);text-align:left;padding:var(--s3) var(--s5);
+  border-bottom:1px solid var(--border);white-space:nowrap}
+.ftbl thead th.r{text-align:right}
+.ftbl td{padding:var(--s3) var(--s5);height:44px;border-bottom:1px solid var(--border-2)}
+.ftbl tr:last-child td{border-bottom:0}
+.ftbl tbody tr{transition:background .12s}
+.ftbl tbody tr:hover td{background:var(--bg-sub)}
+.ftbl td.name{font-weight:500;white-space:nowrap}
+.ftbl td.name .pos{font-weight:400;color:var(--text-3);font-size:var(--fs-caption);
+  margin-left:var(--s3)}
+.ftbl td.comm{color:var(--text-3);font-size:var(--fs-caption)}
+.ftbl td.prev{color:var(--text-3);text-align:right;font-variant-numeric:tabular-nums;
+  font-size:var(--fs-caption)}
+.ftbl td.inp{text-align:right;width:132px}
+.ftbl input{width:100%;height:32px;padding:0 var(--s4);font-size:var(--fs-base);font-weight:500;
+  text-align:right;border:1px solid var(--border);border-radius:var(--r-sm);
+  background:var(--bg-card);font-variant-numeric:tabular-nums;color:var(--text-1);
+  transition:border-color .12s,box-shadow .12s}
+.ftbl input::placeholder{color:var(--text-4);font-weight:400}
+.ftbl input:focus{outline:none;border-color:var(--brand);box-shadow:var(--ring)}
+.ftbl td.st{text-align:right;white-space:nowrap}
+.fbar{display:flex;align-items:center;gap:var(--s3);padding:var(--s4) var(--s5);
+  border-top:1px solid var(--border);background:var(--bg-card)}
+.stDot{display:inline-flex;align-items:center;gap:var(--s2);font-size:var(--fs-caption);color:var(--text-3)}
+.stDot i{width:6px;height:6px;border-radius:50%;background:var(--text-4)}
+.stDot--done{color:var(--ok)} .stDot--done i{background:var(--ok)}
+.stDot--todo i{background:var(--warn)}
+
+/* 拍照格 */
+.ph{width:52px;height:32px;border:1px solid var(--border);border-radius:var(--r-sm);
+  background:var(--bg-card);display:inline-flex;align-items:center;justify-content:center;
+  color:var(--text-3);font-size:var(--fs-caption);transition:all .12s}
+.ph:hover{border-color:var(--brand);color:var(--brand)}
+.ph--done{background:#eef4ff;color:var(--brand-hover);font-weight:500;border-color:#c7d9fd}
+.ph svg{width:15px;height:15px}
+
+/* ═══ 折叠列表（核对 / 明细） ═══ */
+.acc{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.acc__i{border-bottom:1px solid var(--border-2)}
+.acc__i:last-child{border-bottom:0}
+.acc__h{display:flex;align-items:center;gap:var(--s5);width:100%;min-height:48px;
+  padding:var(--s3) var(--s5);text-align:left;transition:background .12s}
+.acc__h:hover{background:var(--bg-sub)}
+.acc__n{font-weight:500;font-size:var(--fs-base)}
+.acc__d{font-size:var(--fs-caption);color:var(--text-3);margin-top:1px}
+.acc__v{margin-left:auto;font-size:var(--fs-md);font-weight:600;font-variant-numeric:tabular-nums}
+.acc__s{width:84px;text-align:right;font-size:var(--fs-caption);color:var(--text-3)}
+.acc__s--todo{color:var(--warn)}
+.acc__b{padding:var(--s4) var(--s5) var(--s5);background:var(--bg-sub);
+  border-top:1px solid var(--border-2)}
+.acc__nums{display:flex;gap:var(--s7);font-size:var(--fs-caption);color:var(--text-3)}
+.acc__nums b{display:block;font-size:var(--fs-meta);color:var(--text-1);
+  font-variant-numeric:tabular-nums;margin-top:var(--s1);font-weight:600}
+.rgroup{padding:var(--s2) var(--s5);background:var(--bg-sub);border-top:1px solid var(--border-2);
+  border-bottom:1px solid var(--border-2);font-size:var(--fs-caption);color:var(--text-3)}
+.mfold{display:block;width:100%;height:38px;background:var(--bg-card);border:1px solid var(--border);
+  border-radius:var(--r);font-size:var(--fs-meta);color:var(--text-2);
+  transition:all .12s}
+.mfold:hover{background:var(--bg-sub);color:var(--text-1)}
+
+/* 核对页顶部：日期 + 汇总 */
+.heat-head{display:flex;align-items:baseline;gap:var(--s3);margin:var(--s4) 0 var(--s3);
+  font-size:var(--fs-caption);color:var(--text-3)}
+.heat-head b{font-size:var(--fs-base);color:var(--text-1);font-weight:600}
+.heat-head .sep{color:var(--text-4)}
+.heat-head .total{margin-left:auto;font-size:var(--fs-caption)}
+
+/* ═══ 原因选择 ═══ */
+.rsn__k{font-size:var(--fs-caption);color:var(--text-3);margin-bottom:var(--s3)}
+.rchips{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.rchip{height:26px;padding:0 var(--s4);border-radius:var(--r-sm);border:1px solid var(--border);
+  background:var(--bg-card);color:var(--text-2);font-size:var(--fs-meta);transition:all .12s}
+.rchip:hover{border-color:var(--brand);color:var(--brand)}
+.rchip[aria-pressed="true"]{background:var(--brand-soft);border-color:#c7d9fd;
+  color:var(--brand-hover);font-weight:500}
+.rnote{width:100%;max-width:420px;margin-top:var(--s3);padding:var(--s2) var(--s3);
+  border:1px solid var(--border);border-radius:var(--r-sm);font:var(--fs-meta)/var(--lh) inherit;
+  resize:vertical;min-height:52px;transition:border-color .12s,box-shadow .12s}
+.rnote:focus{outline:none;border-color:var(--brand);box-shadow:var(--ring)}
+.rsave{height:32px;padding:0 var(--s5);margin-top:var(--s3);border-radius:var(--r-sm);
+  background:var(--brand);color:#fff;font-weight:500;font-size:var(--fs-base);transition:background .12s}
+.rsave:hover{background:var(--brand-hover)}
+.rsaved{font-size:var(--fs-caption);color:var(--ok);margin-top:var(--s2)}
+
+/* ═══ 手机：机型切换 + 列表 ═══ */
+.mcell{display:flex;align-items:center;gap:var(--s4);width:100%;min-height:56px;
+  padding:var(--s3) var(--s4);background:var(--bg-card);border-bottom:1px solid var(--border-2);
+  text-align:left;transition:background .12s}
+.mcell:hover{background:var(--bg-sub)}
+.mcell__n{font-weight:500;font-size:var(--fs-base)}
+.mcell__d{display:block;font-size:var(--fs-caption);color:var(--text-3);margin-top:var(--s1)}
+.mcell__v{margin-left:auto;font-size:var(--fs-md);font-weight:600;font-variant-numeric:tabular-nums}
+.macc__b{padding:var(--s3) var(--s4) var(--s4);background:var(--bg-sub);
+  border-bottom:1px solid var(--border-2)}
+.macc__nums{font-size:var(--fs-caption);color:var(--text-3)}
+.macc__nums b{color:var(--text-1);font-variant-numeric:tabular-nums}
+.mgroup{padding:var(--s3) var(--s4);background:#fafbfc;border-block:1px solid var(--border-2);
+  font-size:var(--fs-caption);color:var(--text-3);margin-top:var(--s4)}
+
+/* P 位小标签 */
+.posTag{display:inline-block;margin-left:var(--s3);padding:0 var(--s2);height:18px;line-height:18px;
+  border-radius:var(--r-sm);background:var(--bg-card);border:1px solid var(--border);
+  color:var(--text-3);font-size:var(--fs-caption);font-weight:400;vertical-align:1px}
+
+/* ═══ 手机：单台填写 ═══ */
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:var(--s4);margin-top:var(--s4)}
+.f label{display:block;font-size:var(--fs-meta);color:var(--text-2);margin-bottom:var(--s2)}
+.f input{width:100%;height:56px;padding:0 var(--s4);font-size:22px;font-weight:600;text-align:right;
+  border:1px solid var(--border);border-radius:var(--r);font-variant-numeric:tabular-nums;
+  transition:border-color .12s,box-shadow .12s}
+.f input:focus{outline:none;border-color:var(--brand);box-shadow:var(--ring)}
+.photo{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s4);padding:var(--s3);
+  border:1px dashed var(--border);border-radius:var(--r);font-size:var(--fs-base);
+  color:var(--text-2);width:100%;transition:all .12s}
+.photo:hover{background:var(--bg-sub);border-color:var(--text-4)}
+.photo svg{width:18px;height:18px;color:var(--text-3)}
+.bar{height:4px;background:#f2f3f5;border-radius:var(--r-pill);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--brand);transition:width .2s}
+.actbar{display:flex;gap:var(--s3);margin-top:var(--s4)}
+.actbar .btn{flex:1;height:44px;font-size:var(--fs-md);font-weight:500}
+
+/* ═══ 操作记录抽屉 ═══ */
+.scrim{position:absolute;inset:0;background:rgba(31,35,41,.35);opacity:0;pointer-events:none;
+  transition:.15s;z-index:40}
+.scrim[data-open]{opacity:1;pointer-events:auto}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:400px;max-width:92%;background:var(--bg-card);
+  border-left:1px solid var(--border);box-shadow:-8px 0 24px rgba(31,35,41,.08);
+  transform:translateX(100%);transition:transform .2s ease;z-index:41;display:flex;flex-direction:column}
+.drawer[data-open]{transform:none}
+.drawer__h{display:flex;align-items:center;gap:var(--s3);height:46px;padding:0 var(--s5);
+  border-bottom:1px solid var(--border)}
+.drawer__h b{font-size:var(--fs-base)}
+.drawer__h span{font-size:var(--fs-caption);color:var(--text-3)}
+.drawer__x{margin-left:auto}
+.filters{display:flex;gap:var(--s2);padding:var(--s3) var(--s5);border-bottom:1px solid var(--border-2);
+  flex-wrap:wrap}
+.filters button{height:26px;padding:0 var(--s3);border-radius:var(--r-sm);border:1px solid var(--border);
+  color:var(--text-2);font-size:var(--fs-caption);transition:all .12s}
+.filters button[aria-pressed="true"]{background:var(--text-1);border-color:var(--text-1);color:#fff}
+.log{overflow:auto;padding:var(--s1) 0;flex:1}
+.day{padding:var(--s3) var(--s5) var(--s1);font-size:var(--fs-caption);color:var(--text-3)}
+.ev{display:flex;gap:var(--s3);padding:var(--s2) var(--s5);transition:background .12s}
+.ev:hover{background:var(--bg-sub)}
+.ev__t{font-size:var(--fs-caption);color:var(--text-3);width:40px;flex:none;
+  font-variant-numeric:tabular-nums}
+.ev__b{flex:1;font-size:var(--fs-meta)}
+.ev__tag{font-size:var(--fs-caption);padding:0 var(--s2);height:18px;line-height:18px;
+  border-radius:var(--r-sm);background:var(--brand-soft);color:var(--brand-hover)}
+.ev__tag--del{background:var(--bad-bg);color:var(--bad)}
+
+/* ═══ 总部：概览 ═══ */
+.split{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(280px,.9fr);gap:var(--s5);
+  align-items:start}
+.matrix{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--fs-caption)}
+.matrix th{color:var(--text-3);font-weight:400;font-size:var(--fs-caption);
+  padding:var(--s2) var(--s3);text-align:center}
+.matrix th:first-child{text-align:left}
+.matrix td{padding:var(--s1) var(--s3);border-top:1px solid var(--border-2)}
+.matrix td:first-child{font-weight:400;white-space:nowrap;font-size:var(--fs-meta)}
+.matrix tr:hover td{background:var(--bg-sub)}
+.mx{display:block;text-align:center;padding:var(--s1) 0;border-radius:var(--r-sm);
+  font-size:var(--fs-caption);font-weight:500;font-variant-numeric:tabular-nums}
+.mx--ok{background:var(--ok-bg);color:var(--ok)}
+.mx--warn{background:var(--warn-bg);color:var(--warn)}
+.mx--bad{background:var(--bad-bg);color:var(--bad)}
+.mx--none{background:#f5f6f7;color:var(--text-3);font-weight:400}
+.todo__row{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4);
+  border:1px solid var(--border);border-radius:var(--r);background:var(--bg-card);
+  text-align:left;width:100%;margin-bottom:var(--s2);transition:all .12s}
+.todo__row:hover{background:var(--bg-sub);border-color:var(--text-4)}
+.dot{width:6px;height:6px;border-radius:50%;flex:none}
+.badge{margin-left:auto;font-size:var(--fs-caption);padding:0 var(--s2);height:20px;line-height:20px;
+  border-radius:var(--r-sm);white-space:nowrap}
+.badge--bad{background:var(--bad-bg);color:var(--bad)}
+.badge--warn{background:var(--warn-bg);color:var(--warn)}
+.hqhead{display:flex;align-items:center;gap:var(--s3)}
+select.btn{height:32px;padding-right:var(--s2)}
+
+/* ═══ 门店设置：对账参数 ═══ */
+.params{margin:0 var(--s5) var(--s4);padding:var(--s4);border:1px solid var(--border);
+  border-radius:var(--r);background:var(--bg-sub)}
+.params__h{font-size:var(--fs-meta);color:var(--text-2);font-weight:600;margin-bottom:var(--s3)}
+.params__row{display:flex;gap:var(--s6);flex-wrap:wrap}
+.pf{display:flex;align-items:center;gap:var(--s2);font-size:var(--fs-meta);color:var(--text-2)}
+.edit{width:88px;height:32px;padding:0 var(--s3);text-align:right;border:1px solid var(--border);
+  border-radius:var(--r-sm);font-size:var(--fs-base);background:var(--bg-card);
+  font-variant-numeric:tabular-nums;transition:border-color .12s,box-shadow .12s}
+.edit:focus{outline:none;border-color:var(--brand);box-shadow:var(--ring)}
+.save{height:32px;padding:0 var(--s5);border-radius:var(--r-sm);background:var(--brand);
+  color:#fff;font-weight:500;font-size:var(--fs-base)}
+
+/* ═══ 手机底部 tab（50px，飞书/微信小程序惯例） ═══ */
+.tabbar{position:absolute;left:0;right:0;bottom:0;display:flex;background:var(--bg-card);
+  border-top:1px solid var(--border);padding-bottom:4px}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;
+  padding:7px 0 2px;font-size:var(--fs-caption);color:var(--text-3);transition:color .12s}
+.tabbar button[aria-current]{color:var(--brand)}
+.tabbar svg{width:20px;height:20px}
+
+
+/* ═══ 门店设置：键值行 ═══ */
+.kvrow{display:grid;grid-template-columns:96px minmax(0,1fr);gap:var(--s4);
+  padding:var(--s3) var(--s5);border-bottom:1px solid var(--border-2);align-items:baseline}
+.kvrow:last-child{border-bottom:0}
+.kvrow__k{font-size:var(--fs-meta);color:var(--text-3)}
+.kvrow__v{font-size:var(--fs-base);color:var(--text-1);font-weight:500}
+
+/* ═══ 机型区块头 ═══ */
+.sect{margin-top:var(--s6)}
+.sect__h{display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s4)}
+.sect__h b{font-size:var(--fs-md);font-weight:600;letter-spacing:-.01em}
+.sect__h span{font-size:var(--fs-caption);color:var(--text-3)}
+.sect__a{margin-left:auto;display:flex;gap:var(--s2)}
+.sect__list{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);
+  overflow:hidden}
+.sect__row{display:flex;align-items:center;gap:var(--s4);padding:var(--s3) var(--s5);
+  border-bottom:1px solid var(--border-2);min-height:52px}
+.sect__row:last-child{border-bottom:0}
+.sect__row:hover{background:var(--bg-sub)}
+.sect__n{font-size:var(--fs-base);font-weight:500}
+.sect__d{display:block;font-size:var(--fs-caption);color:var(--text-3);margin-top:1px}
+.sect__act{margin-left:auto;display:flex;gap:var(--s2);align-items:center}
+
+
+/* ═══ 总部概览 ═══ */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s3);margin-bottom:var(--s5)}
+.stat{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);
+  padding:var(--s3) var(--s4)}
+.stat__k{display:block;font-size:var(--fs-caption);color:var(--text-3)}
+.stat__v{display:block;font-size:var(--fs-title);font-weight:600;margin-top:2px;
+  font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.stat__v--warn{color:var(--warn)} .stat__v--bad{color:var(--bad)} .stat__v--ok{color:var(--ok)}
+
+/* 门店矩阵 */
+.mtx{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--fs-meta)}
+.mtx thead th{background:var(--bg-sub);color:var(--text-3);font-weight:400;font-size:var(--fs-caption);
+  text-align:right;padding:var(--s3) var(--s4);border-bottom:1px solid var(--border);white-space:nowrap}
+.mtx thead th:first-child{text-align:left}
+.mtx tbody td{padding:var(--s2) var(--s4);border-bottom:1px solid var(--border-2);
+  text-align:right;font-variant-numeric:tabular-nums}
+.mtx tbody td:first-child{text-align:left;font-weight:500;color:var(--text-1);white-space:nowrap}
+.mtx tbody tr{cursor:pointer;transition:background .12s}
+.mtx tbody tr:hover td{background:var(--bg-sub)}
+.mtx tbody tr:last-child td{border-bottom:0}
+.mtx .v-bad{color:var(--bad);font-weight:600}
+.mtx .v-warn{color:var(--warn);font-weight:500}
+.mtx .v-ok{color:var(--text-3)}
+.mtx .v-none{color:var(--text-4)}
+.mtx .arrow{color:var(--text-4);padding-left:var(--s3);font-size:var(--fs-caption)}
+.mtx tbody tr:hover .arrow{color:var(--text-2)}
+
+/* 待处理清单 */
+.task{display:flex;align-items:flex-start;gap:var(--s3);width:100%;padding:var(--s3) var(--s4);
+  border:1px solid var(--border);border-radius:var(--r);background:var(--bg-card);
+  margin-bottom:var(--s2);text-align:left;transition:all .12s}
+.task:hover{background:var(--bg-sub);border-color:var(--text-4)}
+.task:last-child{margin-bottom:0}
+.task__b{flex:1;min-width:0}
+.task__n{font-size:var(--fs-meta);font-weight:500;color:var(--text-1)}
+.task__d{display:block;font-size:var(--fs-caption);color:var(--text-3);margin-top:1px}
+.task__v{margin-left:auto;font-size:var(--fs-meta);font-weight:600;font-variant-numeric:tabular-nums}
+.task__v--bad{color:var(--bad)} .task__v--warn{color:var(--warn)}
+
+/* ═══ 空态 ═══ */
+.empty{padding:var(--s8) var(--s5);text-align:center;color:var(--text-3);font-size:var(--fs-meta)}
+.empty b{display:block;color:var(--text-2);font-size:var(--fs-base);font-weight:600;
+  margin-bottom:var(--s2)}
+
+/* ═══ 通用 ═══ */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s3)}
+.toast{position:absolute;left:50%;bottom:var(--s6);transform:translateX(-50%);background:#1f2329;
+  color:#fff;padding:var(--s2) var(--s4);border-radius:var(--r);font-size:var(--fs-meta);
+  opacity:0;pointer-events:none;transition:.18s;z-index:60;box-shadow:0 6px 16px rgba(31,35,41,.2)}
+.toast[data-on]{opacity:1}
+.rct__v--bad{color:var(--bad)}
+.prev{margin-top:var(--s4);padding:var(--s3);border-radius:var(--r);background:var(--bg-sub);
+  font-size:var(--fs-caption);color:var(--text-2)}
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="demo__g"><span>身份</span>
+    <button id="roleStore" aria-pressed="true">门店</button>
+    <button id="roleHq" aria-pressed="false">总部</button>
+  </div>
+  <div class="demo__g"><span>设备</span>
+    <button id="devMobile" aria-pressed="true">手机</button>
+    <button id="devDesktop" aria-pressed="false">电脑</button>
+  </div>
+  <div class="demo__hint">点按钮切换；页面里都能点（进列表、填数、看明细、操作记录）</div>
+</div>
+
+<div class="stage">
+  <div class="frame frame--phone" id="frame">
+    <div id="app" style="display:flex;flex-direction:column;height:100%"></div>
+  </div>
+</div>
+
+<script>
+/* ============================ 假数据 ============================ */
+const MACHINES = [
+  { n: '凤凰城', d: '合并码表 · 4 个卡头 · P1–P4', shared: true },
+  { n: '可乐风暴', d: '4 个码表位 · P1–P4' },
+  { n: '碧海传说', d: '4 个码表位 · P1–P4' },
+  { n: '法老也疯狂', d: '合并码表 · 4 个卡头 · P1–P4', shared: true },
+];
+const PACH = [
+  { n: '塔兰弹珠机-001', d: '1 个码表位 · 塔兰 · 刷卡出珠出卡' },
+  { n: '潮弹社弹珠机-003', d: '1 个码表位 · 潮弹社 · 刷卡出珠出卡' },
+  { n: '西游弹珠机-002', d: '1 个码表位 · 西游 · 刷卡出珠出卡' },
+];
+const ROWS = [
+  { id: 1, n: '碧海传说 P4', v: -785, cls: 'bad', card: 1240, meter: 2025, pos: 'P4', comm: '733622' },
+  { id: 2, n: '可乐风暴 P2', v: 442, cls: 'warn', card: 4420, meter: 3978, pos: 'P2', comm: '733670' },
+  { id: 3, n: '法老也疯狂', v: -120, cls: 'warn', card: 1200, meter: 1320, pos: 'P1–P4', comm: '733573…' },
+  { id: 4, n: '凤凰城', v: 0, cls: 'ok', card: 2310, meter: 2310, pos: 'P1–P4', comm: '733720…' },
+  { id: 5, n: '可乐风暴 P1', v: 0, cls: 'ok', card: 5120, meter: 5120, pos: 'P1', comm: '733586' },
+  { id: 6, n: '碧海传说 P1', v: 0, cls: 'ok', card: 980, meter: 980, pos: 'P1', comm: '733577' },
+  { id: 7, n: '碧海传说 P2', v: 0, cls: 'ok', card: 760, meter: 760, pos: 'P2', comm: '733581' },
+  { id: 8, n: '塔兰弹珠机-001', v: null, cls: 'none' },
+  { id: 9, n: '塔兰弹珠机-002', v: null, cls: 'none' },
+];
+/* 多机台演示：模拟一家 40 台的店 */
+const ROWS_MOBILE = ROWS.concat(
+  Array.from({ length: 32 }, (_, i) => ({
+    id: 100 + i,
+    n: ['塔兰', '潮弹社', '西游', '萌萌'][i % 4] + '弹珠机-' + String(i + 3).padStart(3, '0'),
+    v: 0, cls: 'ok', card: 700 + i * 13, meter: 700 + i * 13, pos: 'P1', comm: '8' + (100000 + i * 37),
+  }))
+);
+const SHOPS = [
+  { n: '纯玩世界鄂州吾悦', today: -785, y1: 0, w7: -1240, rest: '2 台', cls: 'bad' },
+  { n: '乐掌门-威海万达', today: 312, y1: -88, w7: 540, rest: '—', cls: 'warn' },
+  { n: '慢车道-苏州龙湖', today: 0, y1: 0, w7: 0, rest: '—', cls: 'ok' },
+  { n: '夹机同学-武汉新荣天街', today: null, y1: 0, w7: -320, rest: '45 台', cls: 'none' },
+  { n: '夹机同学苏州大悦城', today: null, y1: null, w7: null, rest: '16 台', cls: 'none' },
+  { n: '嘻哈卡卡-佰港城', today: 0, y1: 0, w7: 0, rest: '—', cls: 'ok' },
+];
+const FILL_PUSH = [
+  { n: '凤凰城 P1', comm: '733719', y: '1,234,567' },
+  { n: '可乐风暴 P1', comm: '733586', y: '512,345' },
+  { n: '可乐风暴 P2', comm: '733670', y: '88,120' },
+  { n: '碧海传说 P4', comm: '733622', y: '2,020,000' },
+  { n: '法老也疯狂', comm: '4 个卡头', y: '合并码表' },
+];
+const FILL_PACH = [
+  { n: '塔兰弹珠机-001', comm: '818249', y: '880,120' },
+  { n: '塔兰弹珠机-002', comm: '817877', y: '756,300' },
+  { n: '潮弹社弹珠机-001', comm: '840411', y: '1,020,880' },
+  { n: '潮弹社弹珠机-002', comm: '840409', y: '991,450' },
+  { n: '西游弹珠机-001', comm: '838715', y: '640,000' },
+  { n: '西游弹珠机-002', comm: '838725', y: '705,400' },
+];
+const FILLS = { pusher: FILL_PUSH, pachinko: FILL_PACH };
+const FILL = () => FILLS[S.kind];
+
+/* ============================ 状态 ============================ */
+const REASONS = ['读数抄错', '卡头故障', '换过卡头', '机台维修', '客人退币', '其他'];
+const S = {
+  role: 'store', device: 'mobile',
+  tab: 'fill',        // 门店：fill|recon|settings  总部：overview|shop|machines
+  sub: 'home',        // 门店手机：home|list|one
+  kind: 'pusher',
+  curIdx: 0,
+  selRow: 1,
+  drawer: false,
+  filled: { pusher: new Set(), pachinko: new Set() },
+  params: { bead: 1.0, card: 0.5, per: 3 },
+  notes: {},
+  photos: new Set(),
+  submitted: false,
+  showSame: false,
+  hqStore: 0,
+  shopSub: 'recon',
+  machFilter: 'all',        // {rowId: reason}
+  noteSel: null,
+  sheetOpen: false,
+};
+
+const $ = (id) => document.getElementById(id);
+const cls = (c) => c === 'bad' ? 'cell--bad' : c === 'warn' ? 'cell--warn' : c === 'ok' ? 'cell--ok' : 'cell--none';
+const mxCls = (c) => c === 'bad' ? 'mx--bad' : c === 'warn' ? 'mx--warn' : c === 'ok' ? 'mx--ok' : 'mx--none';
+
+let toastTimer = null;
+function toast(msg) {
+  const t = document.querySelector('.toast') || (() => {
+    const d = document.createElement('div'); d.className = 'toast'; $('frame').appendChild(d); return d;
+  })();
+  t.textContent = msg;
+  t.setAttribute('data-on', '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.removeAttribute('data-on'), 1600);
+}
+
+/* ============================ 公共片段 ============================ */
+const TAB_ICON = {
+  fill: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  recon: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+};
+
+function topbarMobile() {
+  return `<div class="top">
+    <span class="brand">码表核对</span>
+    <a class="chip" href="#" onclick="return false">任务平台 ↗</a>
+  </div>`;
+}
+function topbarDesktop() {
+  const store = S.role === 'store';
+  const tabs = store
+    ? [['fill', '填写'], ['recon', '核对'], ['settings', '设置']]
+    : [['overview', '概览'], ['shop', '门店']];
+  return `<div class="top">
+    <span class="brand">码表核对</span>
+    <nav class="nav">${tabs.map(([k, l]) =>
+      `<button data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>
+    <div class="topr">
+      ${store ? `<button class="iconbtn" id="btnLogs" aria-label="操作记录">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button>` : ''}
+      <span class="chip">${store ? '纯玩世界鄂州吾悦店' : '2026-11-30 周日'}</span>
+      <a class="chip" href="#" onclick="return false">任务平台 ↗</a>
+      <span>退出</span>
+    </div>
+  </div>`;
+}
+function tabbar() {
+  return `<nav class="tabbar">
+    ${['fill', 'recon'].map((k) => `<button data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${TAB_ICON[k]}</svg>
+      ${k === 'fill' ? '填写' : '核对'}</button>`).join('')}
+  </nav>`;
+}
+
+/* ============================ 门店 · 手机 ============================ */
+function storeMobileFill() {
+  if (S.sub === 'one') {
+    const it = FILL()[S.curIdx];
+    const totalK = FILL().length;
+    return `${topbarMobile()}
+    <div class="body body--phone">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+        <button class="btn" data-act="backList">‹ 返回</button>
+        <span class="muted num" style="margin-left:auto">${S.curIdx + 1} / ${totalK}</span>
+      </div>
+      <div class="bar"><i style="width:${Math.round((S.filled[S.kind].size / totalK) * 100)}%"></i></div>
+      <div class="card" style="padding:15px">
+        <div style="font-size:19px;font-weight:650">${it.n.replace(/ P\d$/, '')}</div>
+        <div class="row__d">码表位 <b>${(it.n.match(/P\d/) || ['—'])[0]}</b> · 卡头 <b>${it.comm}</b> · 昨天 <b class="num">${it.y}</b></div>
+        <div class="fields">
+          <div class="f"><label>入</label><input class="num" value="1234700"></div>
+          <div class="f"><label>出</label><input class="num" value="1000500"></div>
+        </div>
+        <button class="photo" data-act="photo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>
+          拍照 <span class="muted" style="margin-left:auto">未拍</span>
+        </button>
+        <p class="hint">对着码表的累计读数拍，字要清楚。</p>
+      </div>
+      <div class="actbar">
+        <button class="btn" data-act="skip">跳过</button>
+        <button class="btn btn--primary" data-act="saveNext">保存并下一台</button>
+      </div>
+    </div>`;
+  }
+
+  const kinds = [
+    { k: 'pusher', n: '推币机', list: FILL_PUSH },
+    { k: 'pachinko', n: '弹珠机', list: FILL_PACH },
+  ];
+  const cur = FILL();
+  const done = S.filled[S.kind].size;
+
+  return `${topbarMobile()}
+  <div class="body body--phone">
+    <h1 style="display:flex;align-items:baseline;margin-bottom:var(--s4)">填写码表
+      <span class="muted" style="margin-left:auto;font-size:var(--fs-caption)">已填 ${done} / ${cur.length}</span>
+    </h1>
+    <div class="kchips">
+      ${kinds.map((x) => `<button class="kchip" data-kind="${x.k}" aria-pressed="${S.kind === x.k}">
+        ${x.n}<span class="kchip__n num">${S.filled[x.k].size}/${x.list.length}</span></button>`).join('')}
+    </div>
+    <div class="bar" style="margin:0 0 12px"><i style="width:${Math.round((done / cur.length) * 100)}%"></i></div>
+    <div class="card" style="margin:0">
+      ${cur.map((it, i) => {
+        const isDone = S.filled[S.kind].has(i);
+        const pos = (it.n.match(/P\d/) || [''])[0];
+        return `<button class="row" data-kind="${S.kind}" data-fill="${i}">
+          <span><span class="row__t">${it.n.replace(/ P\d$/, '')}${pos ? `<span class="posTag">${pos}</span>` : ''}</span>
+            <span class="row__d">卡头 ${it.comm} · 昨天 ${it.y}</span></span>
+          <span class="row__r">${isDone
+            ? '<span class="pill pill--done">已填</span>'
+            : '<span class="pill pill--todo">待填</span>'}</span>
+        </button>`;
+      }).join('')}
+    </div>
+    <p class="hint" style="margin-top:12px">已填 ${done} / ${cur.length} 台 · ${S.submitted ? '今天已提交' : '全部填完再提交'}</p>
+  </div>${tabbar()}`;
+}
+
+function heatGrid(wide) {
+  return `<div class="grid ${wide ? 'grid--wide' : ''}">
+    ${ROWS.map((r) => `<button class="cell ${cls(r.cls)}" data-row="${r.id}" ${S.selRow === r.id ? 'data-sel' : ''}>
+      <span class="cell__n">${r.n}</span>
+      <span class="cell__v num">${r.v === null ? '未填' : r.v}</span></button>`).join('')}
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--bad)"></i>≥500</span>
+    <span><i style="background:var(--warn)"></i>有差异</span>
+    <span><i style="background:var(--ok)"></i>对得上</span>
+    <span><i style="background:var(--line)"></i>还没填</span>
+  </div>`;
+}
+function detailCard() {
+  const r = ROWS.find((x) => x.id === S.selRow) || ROWS[0];
+  if (r.v === null) {
+    return `<div class="card" style="padding:14px"><b>${r.n}</b>
+      <p class="sub" style="margin:6px 0 0">这台今天还没填读数。</p></div>`;
+  }
+  return `<table class="tbl">
+    <tr><th>${r.n} · 卡头 ${r.comm}</th><th>金额</th></tr>
+    <tr><td>卡头收币</td><td class="num">${r.card.toLocaleString()}</td></tr>
+    <tr><td>码表收币</td><td class="num">${r.meter.toLocaleString()}</td></tr>
+    <tr><td>误差</td><td class="num ${r.v < 0 ? 'neg' : ''}">${r.v.toLocaleString()}</td></tr>
+    <tr><td>照片</td><td class="num muted">2 张</td></tr>
+  </table>`;
+}
+
+function storeMobileRecon() {
+  const list = ROWS_MOBILE;
+  const diffs = list.filter((r) => r.v !== null && r.v !== 0)
+    .sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+  const same = list.filter((r) => r.v === 0);
+  const miss = list.filter((r) => r.v === null);
+
+  const row = (r, kind) => {
+    if (kind === 'miss') {
+      return `<div class="mcell"><span><span class="mcell__n">${r.n}</span>
+        <span class="mcell__d">今天没有读数</span></span>
+        <span class="mcell__v" style="color:var(--ink3);font-size:13px;font-weight:500">未填</span></div>`;
+    }
+    const note = S.notes[r.id];
+    const open = S.selRow === r.id;
+    const vc = Math.abs(r.v) >= 500 ? 'v--bad' : 'v--warn';
+    return `<div class="macc">
+      <button class="mcell" data-row="${r.id}">
+        <span><span class="mcell__n">${r.n}</span>
+          <span class="mcell__d">卡头 ${r.comm}${note ? ' · ' + note : ''}</span></span>
+        <span class="mcell__v ${kind === 'diff' ? vc : ''}">${kind === 'diff' ? (r.v > 0 ? '+' : '') + r.v : '0'}</span>
+      </button>
+      ${open && kind === 'diff' ? `<div class="macc__b">
+        <div class="macc__nums">卡头收币 <b>${r.card.toLocaleString()}</b> · 码表收币 <b>${r.meter.toLocaleString()}</b></div>
+        <div class="rchips" style="margin-top:8px">
+          ${REASONS.map((x) => `<button class="rchip" data-rsn="${x}"
+            aria-pressed="${S.notes[r.id] === x}">${x}</button>`).join('')}
+        </div>
+        <button class="rsave" style="width:100%;margin-top:9px" data-act="saveReason">保存原因</button>
+      </div>` : ''}
+    </div>`;
+  };
+
+  return `${topbarMobile()}
+  <div class="body body--phone">
+    <div class="seg">
+      <button aria-pressed="true">今天</button><button>近 7 天</button><button>选日期</button>
+    </div>
+    <div class="heat-head">
+      <b>${diffs.length} 台有差异</b><span class="sep">·</span>
+      <span>${miss.length} 台没填</span>
+      <span class="total">共 ${list.length} 台</span>
+    </div>
+
+    ${diffs.length ? diffs.map((r) => row(r, 'diff')).join('') : ''}
+    ${miss.length ? `<div class="mgroup">还没填 · ${miss.length} 台</div>` + miss.map((r) => row(r, 'miss')).join('') : ''}
+    ${same.length ? `<button class="mfold" data-act="toggleSame">
+      剩余 ${same.length} 台 ${S.showSame ? '收起' : '展开'} ▾</button>
+      ${S.showSame ? same.map((r) => row(r, 'same')).join('') : ''}` : ''}
+  </div>${tabbar()}`;
+}
+
+/* ============================ 门店 · 电脑 ============================ */
+function storeDesktopFill() {
+  const all = [
+    ...FILL_PUSH.map((x, i) => ({ ...x, kind: 'pusher', i })),
+    ...FILL_PACH.map((x, i) => ({ ...x, kind: 'pachinko', i })),
+  ];
+  const f = S.fillFilter || 'all';
+  const rows = all.filter((r) => (f === 'all' ? true : r.kind === f) &&
+    (S.fillState === 'todo' ? !S.filled[r.kind].has(r.i) : true));
+  const total = all.length;
+  const done = S.filled.pusher.size + S.filled.pachinko.size;
+
+  return `${topbarDesktop()}
+  <div class="body">
+    <div style="display:flex;align-items:baseline;gap:10px">
+      <h1 style="margin:0">今天要填 ${total} 台</h1>
+      <span class="muted" style="font-size:13px">已填 ${done} · 还剩 ${total - done}</span>
+    </div>
+    <div class="bar" style="margin:10px 0 14px"><i style="width:${Math.round((done / total) * 100)}%"></i></div>
+
+    <div class="ftools">
+      <button class="fchip" data-fk="all" aria-pressed="${f === 'all'}">全部 ${total}</button>
+      <button class="fchip" data-fk="pusher" aria-pressed="${f === 'pusher'}">推币机 ${FILL_PUSH.length}</button>
+      <button class="fchip" data-fk="pachinko" aria-pressed="${f === 'pachinko'}">弹珠机 ${FILL_PACH.length}</button>
+      <span style="width:12px"></span>
+      <button class="fchip" data-fstate="todo" aria-pressed="${S.fillState === 'todo'}">只看没填</button>
+      <span class="grow" style="flex:1"></span>
+      <span class="muted" style="font-size:12.5px">表里直接填，回车存这一行</span>
+    </div>
+
+    <div class="fwrap">
+      <div class="fscroll">
+        <table class="ftbl">
+          <thead><tr>
+            <th>机台</th><th>卡头</th><th class="r">昨天</th>
+            <th class="r">今天·入</th><th class="r">今天·出</th><th class="r">照片</th><th class="r">状态</th>
+          </tr></thead>
+          <tbody>
+            ${rows.map((r) => {
+              const isDone = S.filled[r.kind].has(r.i);
+              return `<tr data-done="${isDone ? '1' : '0'}">
+                <td class="name">${r.n.replace(/ P\d$/, '')}<span class="pos">${(r.n.match(/P\d/) || [''])[0]}</span></td>
+                <td class="comm">${r.comm}</td>
+                <td class="prev">${r.y}</td>
+                <td class="inp"><input class="num" placeholder="入" value="${isDone ? '1234700' : ''}" ${S.submitted ? 'disabled' : ''}
+                    data-row="${r.kind}:${r.i}" data-f="in"></td>
+                <td class="inp"><input class="num" placeholder="出" value="${isDone ? '1000500' : ''}"
+                    data-row="${r.kind}:${r.i}" data-f="out"></td>
+                <td class="st">
+                  <button class="ph ${S.photos.has(r.kind + ':' + r.i) ? 'ph--done' : ''}"
+                    data-photo="${r.kind}:${r.i}"
+                    aria-label="给 ${r.n} 拍照">${S.photos.has(r.kind + ':' + r.i) ? '已拍' : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="2.8"/></svg>`}</button>
+                </td>
+                <td class="st"><span class="stDot ${S.submitted ? 'stDot--done' : (isDone ? 'stDot--done' : '')}">
+                  <i></i>${S.submitted ? '已提交' : (isDone ? '已保存' : '待填')}</span></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="fbar">
+        <span class="muted" style="font-size:12.5px">
+          ${S.submitted ? '今天已提交，不能再改' :
+            `已保存 ${done} / ${total} 台${done < total ? '，全部保存后才能提交' : '，可以提交了'}`}</span>
+        <span class="grow"></span>
+        <button class="btn" data-act="saveAll" ${S.submitted ? 'disabled' : ''}>保存</button>
+        <button class="btn btn--primary" data-act="submitDay"
+          ${(!S.submitted && done < total) ? 'disabled style="opacity:.45;cursor:not-allowed"' : ''}>
+          ${S.submitted ? '已提交' : '提交'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function storeDesktopRecon() {
+  const all = ROWS;
+  const diffs = all.filter((r) => r.v !== null && r.v !== 0)
+    .sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+  const same = all.filter((r) => r.v === 0);
+  const miss = all.filter((r) => r.v === null);
+  const vc = (v) => (Math.abs(v) >= 500 ? 'rct__v--bad' : 'rct__v--warn');
+
+  const diffLine = (r) => {
+    const note = S.notes[r.id];
+    const on = S.selRow === r.id;
+    return `<div class="acc__i" ${on ? 'data-on' : ''}>
+      <button class="acc__h" data-row="${r.id}">
+        <span><span class="acc__n">${r.n}</span><span class="acc__d">卡头 ${r.comm}</span></span>
+        <span class="acc__v ${vc(r.v)}">${r.v > 0 ? '+' : ''}${r.v}</span>
+        <span class="acc__s ${note ? '' : 'acc__s--todo'}">${note || '填原因 ›'}</span>
+      </button>
+      ${on ? `<div class="acc__b">
+        <div class="acc__nums">
+          <span>卡头收币<b>${r.card.toLocaleString()}</b></span>
+          <span>码表收币<b>${r.meter.toLocaleString()}</b></span>
+          <span>照片<b>2 张</b></span>
+        </div>
+        <div class="rchips" style="margin-top:8px">
+          ${REASONS.map((x) => `<button class="rchip" data-rsn="${x}"
+            aria-pressed="${S.notes[r.id] === x}">${x}</button>`).join('')}
+        </div>
+        <div style="display:flex;gap:10px;align-items:flex-start;margin-top:9px">
+          <textarea class="rnote" placeholder="补充说明（选填）"></textarea>
+          <button class="rsave" data-act="saveReason">保存原因</button>
+        </div>
+      </div>` : ''}
+    </div>`;
+  };
+
+  const plainLine = (r, kind) => `<div class="acc__i"><div class="acc__h" style="cursor:default">
+    <span><span class="acc__n" style="font-weight:500;color:${kind === 'miss' ? 'var(--ink3)' : 'var(--ink2)'}">${r.n}</span>
+      <span class="acc__d">${kind === 'miss' ? '今天没有读数' : '卡头 ' + r.comm}</span></span>
+    <span class="acc__v" style="font-size:13px;font-weight:500;color:var(--ink3)">
+      ${kind === 'miss' ? '未填' : '无差异'}</span>
+    <span class="acc__s" style="width:88px"></span></div></div>`;
+
+  return `${topbarDesktop()}
+  <div class="body">
+    <div class="rc-h">
+      <div class="seg"><button aria-pressed="true">今天</button><button>近 7 天</button><button>选日期</button></div>
+      <span class="rc-sum"><b>${diffs.length}</b> 台有差异 · <b>${miss.length}</b> 台没填</span>
+      <button class="btn" style="margin-left:auto">导出</button>
+    </div>
+
+    <div class="acc">
+      ${diffs.length ? diffs.map(diffLine).join('') : '<div class="acc__i"><div class="acc__h" style="cursor:default"><span class="acc__n" style="color:var(--ink3);font-weight:500">今天没有差异</span></div></div>'}
+      ${miss.length ? `<div class="rgroup" style="padding:9px 16px;background:var(--sunken);font-size:12px;color:var(--ink3);border-top:1px solid var(--line)">还没填 · ${miss.length} 台</div>` + miss.map((r) => plainLine(r, 'miss')).join('') : ''}
+    </div>
+
+    ${same.length ? `<button class="mfold" data-act="toggleSame" style="margin-top:12px">
+      无差异 ${same.length} 台 ${S.showSame ? '收起' : '展开'} ▾</button>
+      ${S.showSame ? `<div class="acc" style="margin-top:10px">${same.map((r) => plainLine(r, 'same')).join('')}</div>` : ''}` : ''}
+  </div>`;
+}
+
+function storeDesktopSettings() {
+  const params = (id) => `<div class="params">
+    <div class="params__h">对账参数</div>
+    <div class="params__row">
+      <label class="pf">珠值（元/珠）<input class="edit num" id="pBead" value="${S.params.bead}"></label>
+      <label class="pf">卡值（元/张）<input class="edit num" id="pCard" value="${S.params.card}"></label>
+      <label class="pf">一币几珠<input class="edit num" id="pPer" value="${S.params.per}"></label>
+      <button class="save" data-act="saveParams">保存</button>
+    </div>
+  </div>`;
+
+  const kindBlock = (title, list, withParams) => `
+    <div class="sect">
+      <div class="sect__h">
+        <b>${title}</b><span>${list === MACHINES ? '4 台 · 16 个码表位' : '36 台 · 36 个码表位'}</span>
+        <div class="sect__a">
+          <button class="btn" data-act="sync">从后台同步</button>
+          <button class="btn btn--primary" data-act="add">＋ 新增</button>
+        </div>
+      </div>
+      <div class="sect__list">
+        ${withParams ? params() : ''}
+        ${list.map((m) => `<div class="sect__row">
+          <span><span class="sect__n">${m.n}</span><span class="sect__d">${m.d}</span></span>
+          <span class="sect__act">
+            <button class="tbtn" data-act="edit">编辑</button>
+            ${m.shared ? '<button class="tbtn" data-act="split">合并/拆分</button>' : ''}
+          </span>
+        </div>`).join('')}
+      </div>
+    </div>`;
+
+  return `${topbarDesktop()}
+  <div class="body">
+    <h1>门店设置</h1>
+
+    <div class="card">
+      <div class="kvrow"><span class="kvrow__k">门店</span><span class="kvrow__v">纯玩世界鄂州吾悦店</span></div>
+      <div class="kvrow"><span class="kvrow__k">品牌分组</span><span class="kvrow__v">纯玩世界</span></div>
+      <div class="kvrow"><span class="kvrow__k">取数方式</span><span class="kvrow__v">宝点</span></div>
+      <div class="kvrow"><span class="kvrow__k">规模</span><span class="kvrow__v">40 台机 · 52 个码表位</span></div>
+    </div>
+
+    ${kindBlock('推币机', MACHINES, false)}
+    ${kindBlock('弹珠机', PACH, true)}
+  </div>`;
+}
+
+/* ============================ 总部 ============================ */
+function hqOverview() {
+  const bad = SHOPS.filter((x) => x.today !== null && x.today !== 0);
+  const miss = SHOPS.filter((x) => x.today === null);
+  const done = SHOPS.length - miss.length;
+  const cell = (v, kind) => {
+    if (v === null) return `<td class="v-none">未填</td>`;
+    const cls = Math.abs(v) >= 500 ? 'v-bad' : v === 0 ? 'v-ok' : 'v-warn';
+    return `<td class="${cls}">${v > 0 ? '+' : ''}${v.toLocaleString()}</td>`;
+  };
+
+  return `${topbarDesktop()}
+  <div class="body">
+    <h1>今天 20 家店</h1>
+    <p class="sub">11 月 30 日 · 周日</p>
+
+    <div class="stats">
+      <div class="stat"><span class="stat__k">已填报</span>
+        <span class="stat__v num">${done}<span class="muted" style="font-size:var(--fs-meta);font-weight:400"> / ${SHOPS.length}</span></span></div>
+      <div class="stat"><span class="stat__k">还没填完</span><span class="stat__v stat__v--warn num">${miss.length}</span></div>
+      <div class="stat"><span class="stat__k">有差异</span><span class="stat__v stat__v--bad num">${bad.length}</span></div>
+      <div class="stat"><span class="stat__k">差异合计</span>
+        <span class="stat__v num">-463</span></div>
+    </div>
+
+    <div class="split">
+      <div class="card">
+        <div class="sect__h" style="padding:var(--s4) var(--s5);margin:0;border-bottom:1px solid var(--border)">
+          <b>各店差异</b><span>点一行进这家店</span>
+        </div>
+        <table class="mtx">
+          <thead><tr><th>门店</th><th>今天</th><th>昨天</th><th>近 7 天</th><th>未填</th></tr></thead>
+          <tbody>
+            ${SHOPS.map((x, i) => `<tr data-act="openShop" data-store="${i}">
+              <td>${x.n}</td>
+              ${cell(x.today)}${cell(x.y1)}
+              ${cell(x.w7)}
+              <td class="${x.rest === '—' ? 'v-ok' : 'v-none'}">${x.rest}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <div class="sect__h" style="padding:0 0 var(--s3);margin:0">
+          <b>今天要处理</b><span>${bad.length + miss.length} 件</span>
+        </div>
+        ${bad.map((x) => `<button class="task" data-act="openShop" data-store="${SHOPS.indexOf(x)}">
+          <i class="dot" style="background:var(--bad);margin-top:6px"></i>
+          <span class="task__b"><span class="task__n">${x.n}</span>
+            <span class="task__d">碧海传说 P4 差 ${x.today}</span></span>
+          <span class="task__v task__v--bad">${x.today}</span>
+        </button>`).join('')}
+        ${miss.map((x) => `<button class="task" data-act="openShop" data-store="${SHOPS.indexOf(x)}">
+          <i class="dot" style="background:var(--warn);margin-top:6px"></i>
+          <span class="task__b"><span class="task__n">${x.n}</span>
+            <span class="task__d">${x.rest}还没填</span></span>
+          <span class="task__v task__v--warn">未填</span>
+        </button>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+function hqShop() {
+  const store = SHOPS[S.hqStore] || SHOPS[0];
+  const isMach = S.shopSub === 'machines';
+  const mrows = [
+    ...MACHINES.map((m) => ({ ...m, kind: '推币机', shared: !!m.shared })),
+    ...PACH.map((m) => ({ ...m, kind: '弹珠机' })),
+  ];
+  const mk = S.machFilter || 'all';
+  const shown = mk === 'all' ? mrows : mrows.filter((m) => m.kind === (mk === 'pusher' ? '推币机' : '弹珠机'));
+
+  const reconList = `<div class="acc">
+    ${ROWS.map((r) => `<div class="acc__i"><div class="acc__h" style="cursor:default">
+      <span><span class="acc__n" style="font-weight:${r.v && r.v !== 0 ? '600' : '500'};color:${r.v === null ? 'var(--ink3)' : 'var(--ink)'}">${r.n}</span>
+        <span class="acc__d">${r.comm ? '卡头 ' + r.comm : '今天没有读数'}</span></span>
+      <span class="acc__v" style="font-size:13.5px;color:${r.v === null || r.v === 0 ? 'var(--ink3)' : Math.abs(r.v) >= 500 ? 'var(--bad)' : 'var(--warn)'}">
+        ${r.v === null ? '未填' : r.v === 0 ? '无差异' : (r.v > 0 ? '+' : '') + r.v}</span>
+    </div></div>`).join('')}
+  </div>`;
+
+  const machTable = `<div class="ftools" style="margin-bottom:12px">
+      <button class="fchip" data-mk="all" aria-pressed="${mk === 'all'}">全部 ${mrows.length}</button>
+      <button class="fchip" data-mk="pusher" aria-pressed="${mk === 'pusher'}">推币机 ${MACHINES.length}</button>
+      <button class="fchip" data-mk="pachinko" aria-pressed="${mk === 'pachinko'}">弹珠机 ${PACH.length}</button>
+      <span style="flex:1"></span>
+      <button class="btn btn--primary" data-act="sync">从后台同步</button>
+      <button class="btn" data-act="add">＋ 新增</button>
+    </div>
+    <div class="fwrap">
+      <table class="ftbl">
+        <thead><tr><th>机台</th><th>机型</th><th>码表位 / 卡头</th><th style="text-align:right">操作</th></tr></thead>
+        <tbody>
+          ${shown.map((m) => `<tr>
+            <td class="name">${m.n}</td>
+            <td class="comm">${m.kind}</td>
+            <td class="comm">${m.d}</td>
+            <td class="st"><span style="display:inline-flex;gap:8px">
+              <button class="tbtn" data-act="edit">编辑</button>
+              ${m.shared ? '<button class="tbtn" data-act="split">合并/拆分</button>' : ''}
+              <button class="tbtn tbtn--danger" data-act="del">删除</button></span></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+    <p class="hint" style="padding:2px">删除只有总部能做，删了会把历史读数一起清掉。</p>`;
+
+  return `${topbarDesktop()}
+  <div class="body">
+    <div class="hqhead">
+      <div>
+        <h1 style="margin:0">${store.n}</h1>
+        <p class="sub" style="margin:2px 0 0">40 台机 · 52 个码表位</p>
+      </div>
+      <select class="btn" data-act="pickStore" style="margin-left:auto">
+        ${SHOPS.map((x, i) => `<option value="${i}" ${i === S.hqStore ? 'selected' : ''}>${x.n}</option>`).join('')}
+      </select>
+      <button class="btn" data-act="export">导出</button>
+    </div>
+
+    <div class="kchips" style="max-width:340px;margin:14px 0">
+      <button class="kchip" data-sub="recon" aria-pressed="${!isMach}">对账明细</button>
+      <button class="kchip" data-sub="machines" aria-pressed="${isMach}">机台管理</button>
+    </div>
+
+    ${isMach ? machTable : reconList}
+  </div>`;
+}
+
+function hqMobile() {
+  return `${topbarMobile()}
+  <div class="body body--phone">
+    <h1>今天 20 家店</h1>
+    <p class="sub">3 家没填完 · 5 家有差异</p>
+    <div class="card" style="padding:12px 14px">
+      <div style="font-weight:650;margin-bottom:8px">今天要处理</div>
+      ${SHOPS.filter((s) => s.cls !== 'ok').map((s) => `<button class="row" style="padding:11px 0">
+        <i class="dot" style="background:${s.cls === 'bad' ? 'var(--bad)' : 'var(--warn)'}"></i>
+        <span><span class="row__t">${s.n}</span>
+        <span class="row__d">${s.today === null ? s.rest + ' 还没填' : '差异 ' + s.today}</span></span>
+      </button>`).join('')}
+    </div>
+    <p class="hint">总部建议用电脑看完整矩阵。</p>
+  </div>`;
+}
+
+/* ============================ 抽屉 ============================ */
+function drawerHTML() {
+  return `<div class="scrim" id="scrim" ${S.drawer ? 'data-open' : ''}></div>
+  <aside class="drawer" ${S.drawer ? 'data-open' : ''}>
+    <div class="drawer__h"><b>操作记录</b><span>最近 30 天</span>
+      <button class="iconbtn drawer__x" data-act="closeDrawer" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="filters"><button aria-pressed="true">全部</button><button>机台</button>
+      <button>参数</button><button>读数</button></div>
+    <div class="log">
+      <div class="day">今天 · 11 月 30 日</div>
+      <div class="ev"><span class="ev__t">14:22</span><span class="ev__b"><b>张三</b> 改了凤凰城的卡头 <span class="ev__tag">机台</span></span></div>
+      <div class="ev"><span class="ev__t">13:05</span><span class="ev__b"><b>张三</b> 提交了今天的读数 <span class="ev__tag">读数</span> 40 台</span></div>
+      <div class="ev"><span class="ev__t">09:10</span><span class="ev__b"><b>李四</b> 从后台同步弹珠机 <span class="ev__tag">机台</span> 新增 2 台</span></div>
+      <div class="day">昨天 · 11 月 29 日</div>
+      <div class="ev"><span class="ev__t">18:05</span><span class="ev__b"><b>张三</b> 保存了对账参数 <span class="ev__tag">参数</span> 珠值 1.0 → 1.2</span></div>
+      <div class="ev"><span class="ev__t">15:40</span><span class="ev__b"><b>总部 · 王五</b> 删除了机台「快乐小屋-002」 <span class="ev__tag ev__tag--del">删除</span></span></div>
+    </div>
+  </aside>`;
+}
+
+/* ============================ 渲染 ============================ */
+function render() {
+  $('frame').className = 'frame ' + (S.device === 'mobile' ? 'frame--phone' : 'frame--desktop');
+  let html;
+  if (S.role === 'store' && S.device === 'mobile') {
+    html = S.tab === 'fill' ? storeMobileFill() : storeMobileRecon();
+  } else if (S.role === 'store') {
+    html = S.tab === 'fill' ? storeDesktopFill()
+      : S.tab === 'recon' ? storeDesktopRecon() : storeDesktopSettings();
+  } else if (S.device === 'mobile') {
+    html = hqMobile();
+  } else {
+    html = S.tab === 'overview' ? hqOverview() : S.tab === 'shop' ? hqShop() : hqMachines();
+  }
+  if (S.role === 'store' && S.device === 'desktop') html += drawerHTML();
+  $('app').innerHTML = html;
+  $('roleStore').setAttribute('aria-pressed', S.role === 'store');
+  $('roleHq').setAttribute('aria-pressed', S.role === 'hq');
+  $('devMobile').setAttribute('aria-pressed', S.device === 'mobile');
+  $('devDesktop').setAttribute('aria-pressed', S.device === 'desktop');
+}
+
+/* ============================ 交互 ============================ */
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-tab],[data-act],[data-fill],[data-row],'
+    + '[data-kind],[data-rsn],[data-photo],[data-fk],[data-fstate],[data-sub],[data-mk]');
+  if (!t) return;
+
+  if (t.dataset.tab) {
+    S.tab = t.dataset.tab;
+    S.sub = 'home';
+    render();
+    return;
+  }
+  if (t.dataset.kind && t.dataset.fill === undefined) {
+    S.kind = t.dataset.kind;
+    S.tab = 'fill';
+    S.sub = S.device === 'mobile' ? 'list' : 'home';
+    if (S.device === 'desktop') { S.sub = 'home'; }
+    render();
+    return;
+  }
+  if (t.dataset.fill !== undefined) {
+    if (t.dataset.kind) S.kind = t.dataset.kind;
+    S.curIdx = Number(t.dataset.fill);
+    S.tab = 'fill';
+    S.sub = 'one';
+    render();
+    return;
+  }
+  if (t.dataset.rsn) {
+    S.noteSel = t.dataset.rsn;
+    const selId = S.selRow;
+    S.notes[selId] = t.dataset.rsn;
+    render();
+    toast('已选：' + t.dataset.rsn + '（记得点保存）');
+    return;
+  }
+  if (t.dataset.row !== undefined) {
+    const r = ROWS.find((x) => x.id === Number(t.dataset.row));
+    S.selRow = Number(t.dataset.row);
+    S.sheetOpen = false;
+    render();
+    return;
+  }
+  if (t.dataset.photo) {
+    S.photos.add(t.dataset.photo);
+    toast('已拍照（原型不接摄像头）');
+    render();
+    return;
+  }
+  if (t.dataset.mk) { S.machFilter = t.dataset.mk; render(); return; }
+  if (t.dataset.sub) { S.shopSub = t.dataset.sub; render(); return; }
+  if (t.dataset.fk) { S.fillFilter = t.dataset.fk; render(); return; }
+  if (t.dataset.fstate) { S.fillState = S.fillState === 'todo' ? '' : 'todo'; render(); return; }
+  switch (t.dataset.act) {
+    case 'startFill': S.tab = 'fill'; S.kind = 'pusher'; S.sub = 'list'; break;
+    case 'backList': S.sub = 'list'; break;
+    case 'backHome': S.sub = 'home'; break;
+    case 'saveNext':
+      S.filled[S.kind].add(S.curIdx);
+      toast('已保存：' + FILL()[S.curIdx].n);
+      S.curIdx = S.curIdx + 1 < FILL().length ? S.curIdx + 1 : S.curIdx;
+      S.sub = S.filled[S.kind].size >= FILL().length ? 'home' : 'one';
+      break;
+    case 'skip':
+      S.curIdx = S.curIdx + 1 < FILL().length ? S.curIdx + 1 : S.curIdx;
+      toast('已跳过');
+      break;
+    case 'photo': toast('相机打开（原型不接摄像头）'); break;
+    case 'sync': toast('同步中…（看预览弹窗那套）'); break;
+    case 'add': toast('打开新增机台表单'); break;
+    case 'edit': toast('打开编辑面板'); break;
+    case 'split': toast('已切换合并/拆分'); break;
+    case 'del': toast('示例：门店没有删除权限'); break;
+    case 'saveParams': {
+      const b = $('pBead'), c = $('pCard'), p = $('pPer');
+      if (b) S.params = { bead: b.value, card: c.value, per: p.value };
+      toast('参数已保存（原型不落库）');
+      break;
+    }
+    case 'openShop':
+      if (t.dataset.store !== undefined) S.hqStore = Number(t.dataset.store);
+      S.tab = 'shop'; S.shopSub = 'recon';
+      break;
+    case 'export': toast('导出中…（原型）'); break;
+    case 'closeDrawer': S.drawer = false; break;
+    case 'closeSheet': S.sheetOpen = false; break;
+    case 'saveReason': {
+      const r = ROWS.find((x) => x.id === S.selRow);
+      if (!S.notes[S.selRow]) { toast('先选一个原因'); break; }
+      toast('已保存「' + r.n + '」的原因：' + S.notes[S.selRow]);
+      break;
+    }
+    case 'toggleSame': S.showSame = !S.showSame; break;
+    case 'saveAll':
+      FILL_PUSH.forEach((_, i) => S.filled.pusher.add(i));
+      FILL_PACH.forEach((_, i) => S.filled.pachinko.add(i));
+      toast('已保存 ' + (S.filled.pusher.size + S.filled.pachinko.size) + ' 台（可以提交了）');
+      break;
+    case 'submitDay': {
+      const total = FILL_PUSH.length + FILL_PACH.length;
+      const done = S.filled.pusher.size + S.filled.pachinko.size;
+      if (done < total) { toast('还有 ' + (total - done) + ' 台没保存，不能提交'); break; }
+      S.submitted = true;
+      toast('已提交今天的码表');
+      break;
+    }
+    case 'noop': toast('演示用，暂无内容'); break;
+  }
+  render();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.matches('.ftbl input') && !S.submitted) {
+    const [kind, idx] = e.target.dataset.row.split(':');
+    S.filled[kind].add(Number(idx));
+    toast('已保存这一行');
+    render();
+    return;
+  }
+  if (e.key === 'Escape' && S.drawer) { S.drawer = false; render(); }
+});
+
+$('app').addEventListener('click', (e) => {
+  if (e.target.closest('#btnLogs')) { S.drawer = true; render(); }
+  if (e.target.id === 'scrim') { S.drawer = false; render(); }
+});
+
+document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-act=pickStore]')) {
+    S.hqStore = Number(e.target.value);
+    render();
+  }
+});
+
+$('roleStore').onclick = () => { S.role = 'store'; S.tab = 'fill'; S.sub = 'home'; render(); };
+$('roleHq').onclick = () => { S.role = 'hq'; S.tab = 'overview'; render(); };
+$('devMobile').onclick = () => { S.device = 'mobile'; render(); };
+$('devDesktop').onclick = () => { S.device = 'desktop'; render(); };
+
+render();
+</script>
+</body>
+</html>

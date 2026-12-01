@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>码表核对 · 门店电脑端 · 设置</title>
+<style>
+:root{
+  --blue:#2563eb; --blue-dark:#1d4ed8; --blue-soft:#eff6ff;
+  --ink:#111827; --ink2:#4b5563; --ink3:#9ca3af;
+  --line:#e5e7eb; --sunken:#f9fafb;
+  --ok:#16a34a; --bad:#dc2626;
+}
+*{box-sizing:border-box} html,body{margin:0}
+body{font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink); background:#f4f5f7; -webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+.screen{max-width:1240px; margin:24px auto; background:#f4f5f7; border:1px solid var(--line);
+  border-radius:16px; overflow:hidden; box-shadow:0 10px 30px rgba(17,24,39,.08)}
+.screen__label{max-width:1240px; margin:26px auto -12px; font-size:12px; color:#6b7280; letter-spacing:.04em}
+
+.top{display:flex; align-items:center; gap:16px; padding:12px 20px; background:#fff; border-bottom:1px solid var(--line)}
+.brand{font-weight:650; font-size:15px}
+.nav{display:flex; gap:2px}
+.nav button{padding:7px 14px; border-radius:8px; font-size:14px; color:var(--ink2)}
+.nav button[aria-current]{background:var(--blue-soft); color:var(--blue-dark); font-weight:600}
+.nav button:hover:not([aria-current]){background:var(--sunken)}
+.top__r{margin-left:auto; display:flex; align-items:center; gap:10px; font-size:13px; color:var(--ink2)}
+.chip{padding:5px 10px; border:1px solid var(--line); border-radius:999px; background:#fff;
+  text-decoration:none; color:var(--ink2)}
+
+.main{padding:20px 20px 32px}
+h1{font-size:20px; margin:0 0 16px}
+.card{background:#fff; border:1px solid var(--line); border-radius:12px; margin-bottom:16px}
+.card__h{display:flex; align-items:baseline; gap:8px; padding:14px 16px 0}
+.card__h b{font-size:14.5px}
+.card__h span{font-size:12.5px; color:var(--ink3)}
+.card__b{padding:12px 16px 16px}
+
+/* 门店资料：一行 */
+.info{display:flex; flex-wrap:wrap; gap:28px; padding:14px 16px}
+.info div{font-size:13px; color:var(--ink3)}
+.info b{display:block; font-size:14px; color:var(--ink); font-weight:500; margin-top:2px}
+
+/* 机型分块 */
+.kind{padding:0}
+.kind__h{display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--line)}
+.kind__t{font-weight:650; font-size:15px}
+.kind__n{font-size:12.5px; color:var(--ink3)}
+.kind__a{margin-left:auto; display:flex; gap:8px}
+.btn{font-size:12.5px; padding:6px 10px; border-radius:8px; border:1px solid var(--line); background:#fff}
+.btn--primary{background:var(--blue); border-color:var(--blue); color:#fff; font-weight:600}
+
+.mrow{display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line)}
+.mrow:last-child{border-bottom:0}
+.mrow__t{font-weight:600}
+.mrow__d{font-size:12.5px; color:var(--ink3); margin-top:2px}
+.mrow__a{margin-left:auto; display:flex; gap:8px}
+
+/* 对账参数（跟弹珠机放一起） */
+.params{margin:0 16px 16px; padding:14px; border:1px solid var(--line); border-radius:10px; background:var(--sunken)}
+.params__h{font-size:13px; color:var(--ink2); font-weight:600; margin-bottom:10px}
+.params__row{display:flex; gap:24px; flex-wrap:wrap}
+.pf{display:flex; align-items:center; gap:8px; font-size:13.5px; color:var(--ink2)}
+.edit{width:92px; padding:6px 9px; text-align:right; border:1px solid var(--line); border-radius:8px;
+  font-size:14px; background:#fff; font-variant-numeric:tabular-nums}
+.edit:focus{outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+.save{margin-top:12px; padding:7px 14px; border-radius:8px; background:var(--blue); color:#fff;
+  font-weight:600; font-size:13px}
+
+/* 操作记录 */
+.kv{display:flex; align-items:center; gap:12px; padding:11px 16px; border-bottom:1px solid var(--line); font-size:13.5px}
+.kv:last-child{border-bottom:0}
+.kv b{margin-left:auto; font-weight:500; color:var(--ink2)}
+.legend{font-size:12px; color:var(--ink3); padding:0 16px 14px}
+
+/* 顶栏小图标按钮 */
+.iconbtn{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink2)}
+.iconbtn:hover{background:var(--sunken)}
+.iconbtn svg{width:16px;height:16px}
+
+/* 抽屉 */
+.scrim{position:fixed;inset:0;background:rgba(17,24,39,.28);opacity:0;pointer-events:none;
+  transition:opacity .16s ease;z-index:40}
+.scrim[data-open]{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:420px;max-width:92vw;background:#fff;
+  border-left:1px solid var(--line);box-shadow:-12px 0 32px rgba(17,24,39,.12);
+  transform:translateX(100%);transition:transform .2s ease;z-index:41;display:flex;flex-direction:column}
+.drawer[data-open]{transform:none}
+.drawer__h{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.drawer__h b{font-size:15px}
+.drawer__h span{font-size:12.5px;color:var(--ink3)}
+.drawer__x{margin-left:auto}
+.filters{display:flex;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.filters button{font-size:12.5px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink2)}
+.filters button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.log{overflow:auto;padding:6px 0;flex:1}
+.day{padding:12px 16px 6px;font-size:12px;color:var(--ink3)}
+.ev{display:flex;gap:10px;padding:9px 16px}
+.ev:hover{background:var(--sunken)}
+.ev__t{font-size:12.5px;color:var(--ink3);width:44px;flex:none;font-variant-numeric:tabular-nums}
+.ev__b{flex:1;font-size:13.5px}
+.ev__b b{font-weight:600}
+.ev__tag{font-size:11.5px;padding:1px 7px;border-radius:999px;background:var(--blue-soft);color:var(--blue-dark)}
+.ev__tag--del{background:#fef2f2;color:var(--bad)}
+
+</style>
+</head>
+<body>
+
+<p class="screen__label">电脑端 · 门店身份 · 设置</p>
+<div class="screen">
+  <header class="top">
+    <span class="brand">码表核对</span>
+    <nav class="nav">
+      <button>填写</button>
+      <button>核对</button>
+      <button aria-current="page">设置</button>
+    </nav>
+    <div class="top__r">
+      <button class="iconbtn" id="btnLogs" aria-label="操作记录" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>
+        </svg>
+      </button>
+      <a class="chip" href="https://mancado.cn/cwsj/">任务平台 ↗</a>
+      <span>退出</span>
+    </div>
+  </header>
+
+  <div class="main">
+    <h1>门店设置</h1>
+
+    <section class="card">
+      <div class="info">
+        <div>门店<b>纯玩世界鄂州吾悦店</b></div>
+        <div>品牌分组<b>纯玩世界</b></div>
+        <div>取数方式<b>宝点</b></div>
+        <div>机台 / 码表位<b>40 台 / 52 个</b></div>
+      </div>
+    </section>
+
+    <!-- 推币机 -->
+    <section class="card kind">
+      <div class="kind__h">
+        <span class="kind__t">推币机</span>
+        <span class="kind__n">4 台 · 16 个码表位</span>
+        <span class="kind__a">
+          <button class="btn btn--primary">从后台同步</button>
+          <button class="btn">＋ 新增</button>
+        </span>
+      </div>
+      <div class="mrow">
+        <span><span class="mrow__t">凤凰城</span><span class="mrow__d">合并码表 · 4 个卡头 · P1–P4</span></span>
+        <span class="mrow__a"><button class="btn">编辑</button><button class="btn">合并/拆分</button></span>
+      </div>
+      <div class="mrow">
+        <span><span class="mrow__t">可乐风暴</span><span class="mrow__d">4 个码表位 · P1–P4</span></span>
+        <span class="mrow__a"><button class="btn">编辑</button><button class="btn">合并/拆分</button></span>
+      </div>
+      <div class="mrow">
+        <span><span class="mrow__t">碧海传说</span><span class="mrow__d">4 个码表位 · P1–P4</span></span>
+        <span class="mrow__a"><button class="btn">编辑</button><button class="btn">合并/拆分</button></span>
+      </div>
+      <div class="mrow">
+        <span><span class="mrow__t">法老也疯狂</span><span class="mrow__d">合并码表 · 4 个卡头 · P1–P4</span></span>
+        <span class="mrow__a"><button class="btn">编辑</button><button class="btn">合并/拆分</button></span>
+      </div>
+    </section>
+
+    <!-- 弹珠机（含对账参数） -->
+    <section class="card kind">
+      <div class="kind__h">
+        <span class="kind__t">弹珠机</span>
+        <span class="kind__n">36 台 · 36 个码表位</span>
+        <span class="kind__a">
+          <button class="btn btn--primary">从后台同步</button>
+          <button class="btn">＋ 新增</button>
+        </span>
+      </div>
+
+      <div class="params">
+        <div class="params__h">对账参数</div>
+        <div class="params__row">
+          <label class="pf">珠值（元/珠）<input class="edit" value="1.0"></label>
+          <label class="pf">卡值（元/张）<input class="edit" value="0.5"></label>
+          <label class="pf">一币几珠<input class="edit" value="3"></label>
+        </div>
+        <button class="save">保存参数</button>
+      </div>
+
+      <div class="mrow">
+        <span><span class="mrow__t">塔兰弹珠机-001</span><span class="mrow__d">1 个码表位 · 塔兰 · 刷卡出珠出卡</span></span>
+        <span class="mrow__a"><button class="btn">编辑</button></span>
+      </div>
+      <div class="mrow">
+        <span><span class="mrow__t">潮弹社弹珠机-003</span><span class="mrow__d">1 个码表位 · 潮弹社 · 刷卡出珠出卡</span></span>
+        <span class="mrow__a"><button class="btn">编辑</button></span>
+      </div>
+      <p class="legend">门店不能删机台；要删找总部（删了会把历史读数一起清掉）。</p>
+    </section>
+
+    <section class="card">
+      <div class="card__h"><b>操作记录</b><span>最近 30 天</span></div>
+      <div class="card__b" style="padding:8px 0 0">
+        <div class="kv">3 月 5 日 14:22 · 张三<b>改了凤凰城的卡头</b></div>
+        <div class="kv">3 月 4 日 09:10 · 李四<b>同步弹珠机（新增 2 台）</b></div>
+        <div class="kv">3 月 3 日 18:05 · 张三<b>保存了对账参数（珠值 1.0）</b></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+
+<div class="scrim" id="logScrim"></div>
+<aside class="drawer" id="logDrawer" aria-label="操作记录">
+  <div class="drawer__h">
+    <b>操作记录</b><span>最近 30 天 · 按时间倒序</span>
+    <button class="iconbtn drawer__x" id="btnLogsClose" aria-label="关闭">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="filters">
+    <button aria-pressed="true">全部</button>
+    <button aria-pressed="false">机台</button>
+    <button aria-pressed="false">参数</button>
+    <button aria-pressed="false">读数</button>
+  </div>
+  <div class="log">
+    <div class="day">今天 · 11 月 30 日</div>
+    <div class="ev"><span class="ev__t">14:22</span>
+      <span class="ev__b"><b>张三</b> 改了凤凰城的卡头 <span class="ev__tag">机台</span></span></div>
+    <div class="ev"><span class="ev__t">13:05</span>
+      <span class="ev__b"><b>张三</b> 提交了今天的读数 <span class="ev__tag">读数</span> 40 台</span></div>
+    <div class="ev"><span class="ev__t">09:10</span>
+      <span class="ev__b"><b>李四</b> 从后台同步弹珠机 <span class="ev__tag">机台</span> 新增 2 台</span></div>
+    <div class="day">昨天 · 11 月 29 日</div>
+    <div class="ev"><span class="ev__t">18:05</span>
+      <span class="ev__b"><b>张三</b> 保存了对账参数 <span class="ev__tag">参数</span> 珠值 1.0 → 1.2</span></div>
+    <div class="ev"><span class="ev__t">15:40</span>
+      <span class="ev__b"><b>总部 · 王五</b> 删除了机台「快乐小屋-002」 <span class="ev__tag ev__tag--del">删除</span></span></div>
+    <div class="ev"><span class="ev__t">11:02</span>
+      <span class="ev__b"><b>张三</b> 重拍了碧海传说 P4 的照片 <span class="ev__tag">读数</span></span></div>
+  </div>
+</aside>
+<script>
+  const drawer = document.getElementById('logDrawer');
+  const scrim = document.getElementById('logScrim');
+  const btn = document.getElementById('btnLogs');
+  const open = (v) => {
+    drawer.toggleAttribute('data-open', v);
+    scrim.toggleAttribute('data-open', v);
+    btn.setAttribute('aria-expanded', v ? 'true' : 'false');
+  };
+  btn.addEventListener('click', () => open(true));
+  document.getElementById('btnLogsClose').addEventListener('click', () => open(false));
+  scrim.addEventListener('click', () => open(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
+</script>
+</body>
+</html>

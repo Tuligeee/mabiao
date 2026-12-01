@@ -1,0 +1,15 @@
+{"updates":[
+ {"note":"25 工具\\码表核对系统.md","section":"## 五、坑","items":[
+   "宝点机台档案 terminal/getlist 不含 P 位，P 位只能从机台获分记录 consoleNo 取，近 7 天覆盖不全（实测 20/24）",
+   "鲸舰 P 位在 terminal/getall 的 bindConsoleNo（如 1P），机台档案 getmachines 只有 bindCommIds"
+ ]},
+ {"note":"25 工具\\码表核对系统.md","section":"## 卡头与机台归属","items":[
+   "世软卡头 ID = 游戏机编号+A/B/C/D，末位字母即 P 位；Type_Name 是机台中文名"
+ ]},
+ {"note":"25 工具\\码表核对系统.md","section":"## 档案","items":[
+   "app/backend_sync.py 统一取宝点/鲸舰/世软的机台+卡头+P位清单，dry-run 先行不写库"
+ ]},
+ {"note":"01 日志\\2026-11-26.md","section":"## 遗留","items":[
+   "定了：非手工店机台信息以后台为准，设置页砍改名/新增/改卡头；先清理重建再同步，上线等通知"
+ ]}
+]}

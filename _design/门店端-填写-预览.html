@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>码表核对 · 门店填写页</title>
+<style>
+:root{
+  --blue:#2563eb; --blue-dark:#1d4ed8; --blue-soft:#eff6ff;
+  --ink:#111827; --ink2:#4b5563; --ink3:#9ca3af;
+  --line:#e5e7eb; --sunken:#f9fafb;
+  --ok:#16a34a; --ok-bg:#f0fdf4; --ok-line:#bbf7d0;
+  --warn:#d97706; --warn-bg:#fffbeb; --warn-line:#fde68a;
+  --bad:#dc2626; --bad-bg:#fef2f2;
+}
+*{box-sizing:border-box} html,body{margin:0}
+body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink); background:#eef0f3; -webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.screen{width:390px; margin:22px auto; background:#f4f5f7; border:1px solid var(--line);
+  border-radius:18px; overflow:hidden; position:relative; min-height:700px;
+  box-shadow:0 10px 30px rgba(17,24,39,.10)}
+.screen__label{width:390px; margin:26px auto -10px; font-size:12px; color:#6b7280; letter-spacing:.04em}
+.top{display:flex; align-items:center; gap:10px; padding:10px 14px; background:#fff; border-bottom:1px solid var(--line)}
+.brand{font-weight:650}
+.back{display:inline-flex; align-items:center; gap:4px; font-size:13px; color:var(--blue)}
+.step{margin-left:auto; font-size:12.5px; color:var(--ink3)}
+.wrap{padding:14px 14px 92px}
+
+/* 进度 */
+.prog{display:flex; align-items:center; gap:10px; margin-bottom:14px}
+.prog__bar{flex:1; height:6px; background:var(--line); border-radius:99px; overflow:hidden}
+.prog__bar i{display:block; height:100%; width:30%; background:var(--blue)}
+.prog__n{font-size:12.5px; color:var(--ink2)}
+
+/* 当前机台卡 */
+.cur{background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px}
+.cur__t{font-size:19px; font-weight:650}
+.cur__d{font-size:12.5px; color:var(--ink3); margin-top:3px}
+.cur__d b{color:var(--ink2); font-weight:500}
+.fields{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px}
+.f label{display:block; font-size:12.5px; color:var(--ink2); margin-bottom:5px}
+.f input{
+  width:100%; padding:14px 12px; font-size:24px; font-weight:600; text-align:right;
+  border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink);
+  font-variant-numeric:tabular-nums;
+}
+.f input:focus{outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+.f--active label{color:var(--blue); font-weight:600}
+
+.photo{display:flex; align-items:center; gap:8px; margin-top:14px; padding:12px;
+  border:1px dashed var(--line); border-radius:10px; font-size:14px; color:var(--ink2); width:100%}
+.photo svg{width:20px; height:20px}
+.photo__ok{margin-left:auto; font-size:12.5px; color:var(--ok)}
+.hint{margin-top:12px; font-size:12.5px; color:var(--ink3)}
+.prev{margin-top:14px; padding:12px 14px; border-radius:10px; background:var(--sunken);
+  font-size:13px; color:var(--ink2)}
+.prev b{font-weight:600; color:var(--ink)}
+
+/* 底部主按钮 */
+.actbar{position:absolute; left:0; right:0; bottom:0; display:flex; gap:10px;
+  padding:12px 14px 16px; background:#fff; border-top:1px solid var(--line)}
+.btn{flex:1; padding:14px; border-radius:12px; font-size:16px; font-weight:650; text-align:center}
+.btn--ghost{background:var(--sunken); color:var(--ink2); flex:0 0 92px; font-weight:500; font-size:14px}
+.btn--primary{background:var(--blue); color:#fff}
+
+/* 待填列表 */
+.list{background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden}
+.li{display:flex; align-items:center; gap:12px; width:100%; padding:14px 16px;
+  border-bottom:1px solid var(--line); text-align:left}
+.li:last-child{border-bottom:0}
+.li__t{font-weight:600}
+.li__d{font-size:12.5px; color:var(--ink3); margin-top:2px}
+.li__r{margin-left:auto; font-size:12.5px}
+.tag{font-size:11.5px; padding:2px 7px; border-radius:999px}
+.tag--todo{background:var(--warn-bg); color:var(--warn)}
+.tag--done{background:var(--ok-bg); color:var(--ok)}
+.tabbar{position:absolute; left:0; right:0; bottom:0; display:flex; background:#fff;
+  border-top:1px solid var(--line); padding-bottom:8px}
+.tabbar button{flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+  padding:9px 0 4px; font-size:11.5px; color:var(--ink3)}
+.tabbar button[aria-current]{color:var(--blue)}
+.tabbar svg{width:22px;height:22px}
+</style>
+</head>
+<body>
+
+<p class="screen__label">填写 · 单台填写（最常用的一屏）</p>
+<div class="screen">
+  <header class="top">
+    <button class="back">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>
+      返回
+    </button>
+    <span class="step num">3 / 10</span>
+  </header>
+  <div class="wrap">
+    <div class="prog">
+      <div class="prog__bar"><i></i></div>
+      <span class="prog__n num">已填 3 台</span>
+    </div>
+
+    <div class="cur">
+      <div class="cur__t">凤凰城</div>
+      <div class="cur__d">码表位 <b>P1</b> · 卡头 <b>733719</b> · 昨天 <b class="num">1,234,567</b></div>
+
+      <div class="fields">
+        <div class="f f--active">
+          <label for="inp1">入</label>
+          <input id="inp1" class="num" value="1234700">
+        </div>
+        <div class="f">
+          <label for="inp2">出</label>
+          <input id="inp2" class="num" value="1000500">
+        </div>
+      </div>
+
+      <button class="photo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>
+        拍照
+        <span class="photo__ok">已拍 1 张</span>
+      </button>
+
+      <p class="hint">对着码表的累计读数拍，字要清楚，后面总部会看这张图。</p>
+    </div>
+
+    <div class="prev">
+      昨天这台填的是 <b class="num">1,234,567 / 1,000,000</b>，今天比昨天少就会标红提醒。
+    </div>
+  </div>
+
+  <div class="actbar">
+    <button class="btn btn--ghost">跳过</button>
+    <button class="btn btn--primary">保存并下一台</button>
+  </div>
+</div>
+
+<p class="screen__label">填写 · 按列表补填 / 换一台</p>
+<div class="screen">
+  <header class="top">
+    <span class="brand">码表核对</span>
+    <span class="step">纯玩世界鄂州吾悦店</span>
+  </header>
+  <div class="wrap">
+    <div class="prog">
+      <div class="prog__bar"><i style="width:30%"></i></div>
+      <span class="prog__n num">已填 3 / 10 台</span>
+    </div>
+
+    <div class="list">
+      <button class="li">
+        <span><span class="li__t">凤凰城 P2</span><span class="li__d">卡头 733720 · 昨天 987,600</span></span>
+        <span class="li__r"><span class="tag tag--done">已填</span></span>
+      </button>
+      <button class="li">
+        <span><span class="li__t">可乐风暴 P1</span><span class="li__d">卡头 733586 · 昨天 512,345</span></span>
+        <span class="li__r"><span class="tag tag--todo">待填</span></span>
+      </button>
+      <button class="li">
+        <span><span class="li__t">可乐风暴 P2</span><span class="li__d">卡头 733670 · 昨天 88,120</span></span>
+        <span class="li__r"><span class="tag tag--todo">待填</span></span>
+      </button>
+      <button class="li">
+        <span><span class="li__t">碧海传说 P4</span><span class="li__d">卡头 733622 · 昨天 2,020,000</span></span>
+        <span class="li__r"><span class="tag tag--todo">待填</span></span>
+      </button>
+      <button class="li">
+        <span><span class="li__t">法老也疯狂</span><span class="li__d">合并码表 · 4 个卡头</span></span>
+        <span class="li__r"><span class="tag tag--todo">待填</span></span>
+      </button>
+    </div>
+  </div>
+
+  <nav class="tabbar">
+    <button aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+      填写
+    </button>
+    <button>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      核对
+    </button>
+    <button>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="3"/></svg>
+      设置
+    </button>
+  </nav>
+</div>
+
+</body>
+</html>

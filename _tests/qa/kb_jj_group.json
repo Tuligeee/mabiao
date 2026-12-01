@@ -1,0 +1,5 @@
+{"updates":[
+ {"note":"25 工具\\码表核对系统.md","section":"### 机台分两类","items":[
+   "鲸舰机台分组按门店配置，接口 /device/manager/machinegroup/getall 能取清单；苏州大悦城79台未挂分组"
+ ]}
+]}

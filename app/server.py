@@ -163,11 +163,14 @@ def ensure_codes():
             c.execute("UPDATE units SET code=? WHERE id=?",
                       ("%s-%03d" % (shops.get(r["shop_id"]) or "X", k2), r["id"]))
 
-        # 机台品牌：没填过的按机台名自动补一次，之后以库里存的为准
-        for r in c.execute("SELECT id, name FROM units "
-                           "WHERE (brand IS NULL OR brand='') AND kind='pachinko'"):
-            c.execute("UPDATE units SET brand=? WHERE id=?",
-                      (unit_brand(r["name"]), r["id"]))
+        # 机台品牌：没填过的按机台名自动补一次，之后以库里存的为准。
+        # 拆出来的「机台名 P2」以前会把「P」带进品牌（弹弹乐3人位001 P），这里一并改回来；
+        # 只动结尾是「 P」的假品牌，人工设过的不碰。
+        for r in c.execute("SELECT id, name, brand FROM units WHERE kind='pachinko' "
+                           "AND (brand IS NULL OR brand='' OR brand LIKE '% P')"):
+            b = unit_brand(r["name"])
+            if b and b != (r["brand"] or ""):
+                c.execute("UPDATE units SET brand=? WHERE id=?", (b, r["id"]))
 
         # 位置号：同一台机下按通讯ID顺序重排 P1..Pn。
         # 每次都全量重算 —— 只补 NULL 的话，删掉重建的机台会停在 P1（可乐风暴撞过一次）。
@@ -306,7 +309,12 @@ SCOPE_CLASS = "推币机"          # 参与码表核对的机台大类
 PUBLIC_BASE = (os.environ.get("METER_PUBLIC_BASE") or "").rstrip("/")
 
 SHARED_TEAM = "屏幕机"          # 该子类型是四联机共用一个码表
-RATE = 10.0                     # 彩票 → 币 换算率
+# 三种下分资产折成「币」的除数：蓝票 10 张 = 1 币，红票 50 张 = 1 币，币 1:1。
+# 2026-11-30 起按机台实际下分的资产取数（原：一律按 10 折算）。
+RATE_BLUE = 10.0                # 蓝彩票 → 币
+RATE_RED = 50.0                 # 红彩票 → 币
+RATE_COIN = 1.0                 # 币 → 币
+RATE = RATE_BLUE                # 兼容旧代码/测试里的单口径引用
 
 
 # ---------------------------------------------------------------- 类型映射
@@ -525,6 +533,22 @@ class Baodian:
                          "operator": 0, "relation": 0, "fieldType": 1}]}, shop)
         return b.get("listData") or []
 
+    def fetch_tickets(self, shop: dict, day: str) -> list:
+        """机台获票记录-按设备汇总 → 红彩票（valueType 2 实物 / 5 电子）"""
+        b = self.post("/terminals/machinereport/payout/tickets/summary", {
+            "page": 0, "limit": 1000, "sortField": "amount", "sort": "desc",
+            "filters": [{"field": "CreateTime", "fieldType": 1, "operator": 0,
+                         "relation": 0, "value": f"{day} ~ {day}"}]}, shop)
+        return b.get("listData") or []
+
+    def fetch_coins(self, shop: dict, day: str) -> list:
+        """机台获币记录-按设备汇总 → 电子币/实物币"""
+        b = self.post("/terminals/machinereport/payout/coins/summary", {
+            "page": 0, "limit": 1000, "sortField": "amount", "sort": "desc",
+            "filters": [{"field": "CreateTime", "fieldType": 1, "operator": 0,
+                         "relation": 0, "value": f"{day} ~ {day}"}]}, shop)
+        return b.get("listData") or []
+
 
 _BD = None
 _BD_ERR = None
@@ -626,6 +650,7 @@ CREATE TABLE IF NOT EXISTS audit(
 CREATE TABLE IF NOT EXISTS card_daily(
   shop_id TEXT, day TEXT, comm_id TEXT, up_native REAL, up_give REAL,
   up_a REAL, up_b REAL, down_qty REAL, fetched_at TEXT,
+  down_blue REAL, down_red REAL, down_coin REAL, down_total REAL,
   PRIMARY KEY(shop_id, day, comm_id));
 -- 取数覆盖：这天真的拉过数没有（0 行也算「拉过，当天没流水」）
 -- 核对时靠它区分「机器没玩」和「这一天没取到」
@@ -712,6 +737,12 @@ def init_db():
         pcols = [r["name"] for r in c.execute("PRAGMA table_info(photos)")]
         if "expired" not in pcols:
             c.execute("ALTER TABLE photos ADD COLUMN expired INTEGER DEFAULT 0")
+        # 下分三路（蓝票/红票/币）原始值与折币合计：只加列，不动 readings/photos/notes。
+        # 老库的历史行这四列为 NULL，核对时按旧的「down_qty/10」解释，历史结果不变。
+        dcols = [r["name"] for r in c.execute("PRAGMA table_info(card_daily)")]
+        for col in ("down_blue", "down_red", "down_coin", "down_total"):
+            if col not in dcols:
+                c.execute("ALTER TABLE card_daily ADD COLUMN %s REAL" % col)
 
 
 def meta_get(k, default=None):
@@ -1305,7 +1336,10 @@ def sync_jingjian_comms(shop_id: str, days: int = 7) -> dict:
 
 
 def fetch_shiruan_day(shop_id: str, day: str) -> dict:
-    """世软店：拉机台收币，落 machine_daily（世软也是机台维度）。"""
+    """世软店：按机位拉投币 + 红票，落 card_daily（机位号就是 commId）。
+
+    世软的机台级下分是红彩票：Tick_Num ÷ 50 = 币（2026-11-30 用户定）。
+    """
     import shiruan
     d = shop_row(shop_id) or {}
     store_id = (d.get("jj_shop_id") or "").strip()
@@ -1321,6 +1355,23 @@ def fetch_shiruan_day(shop_id: str, day: str) -> dict:
                       "VALUES(?,?,?,?,?,?,?)",
                       (shop_id, day, r["machine"], r["coins"], r["count"],
                        json.dumps(r, ensure_ascii=False), ts))
+            cid = str(r.get("machine") or "")
+            if not cid:
+                continue
+            ticks = float(r.get("ticks") or 0)
+            total = ticks / RATE_RED
+            c.execute("INSERT INTO card_daily(shop_id,day,comm_id,up_native,up_give,up_a,up_b,"
+                      "down_qty,down_blue,down_red,down_coin,down_total,fetched_at) "
+                      "VALUES(?,?,?,?,0,0,0,0,0,?,0,?,?) "
+                      "ON CONFLICT(shop_id,day,comm_id) DO UPDATE SET "
+                      "up_native=excluded.up_native, up_give=excluded.up_give, "
+                      "down_qty=excluded.down_qty, down_blue=excluded.down_blue, "
+                      "down_red=excluded.down_red, down_coin=excluded.down_coin, "
+                      "down_total=excluded.down_total, fetched_at=excluded.fetched_at",
+                      (shop_id, day, cid, float(r.get("coins") or 0), ticks, total, ts))
+            if r.get("pos"):
+                c.execute("UPDATE comms SET console_no=COALESCE(?,console_no), updated_at=? "
+                          "WHERE comm_id=?", ("P%d" % int(r["pos"]), ts, cid))
     card_fetch_set(shop_id, day, 1, len(rows))
     return {"ok": True, "provider": "shiruan", "machines": len(rows)}
 
@@ -1343,8 +1394,12 @@ def fetch_day(shop_id: str, day: str) -> dict:
     shop = shop_of(d)
     bd = baodian(shop_id)
     up = bd.fetch_up(shop, day)
-    time.sleep(0.6)
-    down = bd.fetch_down(shop, day)
+    time.sleep(0.4)
+    blue = bd.fetch_down(shop, day)
+    time.sleep(0.4)
+    red = bd.fetch_tickets(shop, day)
+    time.sleep(0.4)
+    coin = bd.fetch_coins(shop, day)
 
     U = {}
     for r in up:
@@ -1353,26 +1408,42 @@ def fetch_day(shop_id: str, day: str) -> dict:
             continue
         U[cid] = (r.get("actualNativeCoinNum") or 0, r.get("actualGiveCoinNum") or 0,
                   r.get("giveCoinA") or 0, r.get("giveCoinB") or 0)
-    D = {}
-    for r in down:
+    B = {}                                  # 蓝票原始值（integralQuantity，1/10 币）
+    for r in blue:
         cid = str(r.get("commId") or "")
-        if not cid:
-            continue
-        D[cid] = D.get(cid, 0) + (r.get("integralQuantity") or 0)
+        if cid:
+            B[cid] = B.get(cid, 0) + (r.get("integralQuantity") or 0)
+    R = {}                                  # 红票张数
+    for r in red:
+        cid = str(r.get("commId") or "")
+        if cid:
+            R[cid] = R.get(cid, 0) + (r.get("amount") or 0)
+    C = {}                                  # 币（1:1）
+    for r in coin:
+        cid = str(r.get("commId") or "")
+        if cid:
+            C[cid] = C.get(cid, 0) + (r.get("amount") or 0)
 
     ts = now()
     with conn() as c:
-        for cid in set(U) | set(D):
+        for cid in set(U) | set(B) | set(R) | set(C):
             u = U.get(cid, (0, 0, 0, 0))
+            bq = B.get(cid, 0.0)
+            rq = R.get(cid, 0.0)
+            cq = C.get(cid, 0.0)
+            total = bq / RATE_BLUE + rq / RATE_RED + cq / RATE_COIN
             c.execute("INSERT INTO card_daily(shop_id,day,comm_id,up_native,up_give,up_a,up_b,"
-                      "down_qty,fetched_at) VALUES(?,?,?,?,?,?,?,?,?) "
+                      "down_qty,down_blue,down_red,down_coin,down_total,fetched_at) "
+                      "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) "
                       "ON CONFLICT(shop_id,day,comm_id) DO UPDATE SET "
                       "up_native=excluded.up_native, up_give=excluded.up_give, "
                       "up_a=excluded.up_a, up_b=excluded.up_b, "
-                      "down_qty=excluded.down_qty, fetched_at=excluded.fetched_at",
-                      (shop_id, day, cid, u[0], u[1], u[2], u[3], D.get(cid, 0), ts))
-        # 顺带补 consoleNo / 设备名（下币接口有 consoleNo）
-        for r in down:
+                      "down_qty=excluded.down_qty, down_blue=excluded.down_blue, "
+                      "down_red=excluded.down_red, down_coin=excluded.down_coin, "
+                      "down_total=excluded.down_total, fetched_at=excluded.fetched_at",
+                      (shop_id, day, cid, u[0], u[1], u[2], u[3], bq, bq, rq, cq, total, ts))
+        # 顺带补 consoleNo / 设备名（三路都有 consoleNo）
+        for r in blue + red + coin:
             cid = str(r.get("commId") or "")
             if not cid:
                 continue
@@ -1380,8 +1451,9 @@ def fetch_day(shop_id: str, day: str) -> dict:
             if row:
                 c.execute("UPDATE comms SET console_no=COALESCE(?,console_no), updated_at=? "
                           "WHERE comm_id=?", (r.get("consoleNo"), ts, cid))
-    card_fetch_set(shop_id, day, 1, len(set(U) | set(D)))
-    return {"up_rows": len(U), "down_rows": len(D), "_up": up, "_down": down}
+    card_fetch_set(shop_id, day, 1, len(set(U) | set(B) | set(R) | set(C)))
+    return {"up_rows": len(U), "down_rows": len(set(B) | set(R) | set(C)),
+            "_up": up, "_down": blue + red + coin}
 
 
 def shift_day(day: str, n: int) -> str:
@@ -1752,9 +1824,24 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
         # 卡头ID 按 P 位排（P1 在前），和墙上/Excel 的顺序对得上
         comms_sorted = sorted(comms, key=lambda x: (cno.get(x, "~"), x))
         up = sum((g["up_native"] or 0) + (g["up_give"] or 0) for g in got) if got else None
-        down = sum((g["down_qty"] or 0) for g in got) / RATE if got else None
-        # 机台维度（鲸舰 / 世软）：按机台名逐天把投币额加起来，这类系统没有下币
-        if prov in ("jingjian", "shiruan"):
+        # 下分按资产三路折币：蓝票/10 + 红票/50 + 币/1。
+        # 老行只有 down_qty（蓝票原始值）→ 回退按 /10 解释，历史结果不变。
+        if got:
+            down = 0.0
+            d_blue = d_red = d_coin = 0.0
+            for g in got:
+                if g.get("down_total") is not None:
+                    down += g["down_total"] or 0
+                else:
+                    down += (g.get("down_qty") or 0) / RATE_BLUE
+                d_blue += (g.get("down_blue") if g.get("down_blue") is not None
+                           else (g.get("down_qty") or 0))
+                d_red += g.get("down_red") or 0
+                d_coin += g.get("down_coin") or 0
+        else:
+            down = d_blue = d_red = d_coin = None
+        # 机台维度（鲸舰）：按机台名逐天把投币额加起来，这类系统没有下分
+        if prov == "jingjian":
             names = {u["name"]}
             if mu.get("name"):
                 names.add(mu["name"])
@@ -1762,6 +1849,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             if hits:
                 up = sum((h["coins"] or 0) for h in hits)
                 down = 0.0
+                d_blue = d_red = d_coin = 0.0
                 got = hits
 
         # 这天码表归零了：增量直接取当天读数
@@ -1862,10 +1950,11 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             "unit_id": u["id"], "name": u["name"], "team": u["team"],
             "shared": bool(u["shared"]), "comm_count": len(comms),
             "comms": comms_sorted,
-            "poss": _poss_one(cno, comms_sorted),
+            "poss": pos_labels(u, comms_sorted),
             "win_from": win_days[0], "win_days": len(win_days), "win_missing": missing,
             "last_fill": last_fill, "last_days": last_days,
             "up": up, "down": down, "head": head, "meter_in": tin, "meter_out": tout,
+            "down_blue": d_blue, "down_red": d_red, "down_coin": d_coin,
             "meter": meter, "diff": diff, "rate": rate, "status": status,
             "in_r": rd["in_r"] if rd else None, "out_r": rd["out_r"] if rd else None,
             "prev_in": pv["in_r"] if pv else None, "prev_out": pv["out_r"] if pv else None,
@@ -2001,9 +2090,13 @@ def entry_view(shop_id: str, day: str, kind: str | None = None) -> dict:
         if wf > day:
             wf = day
         comms = [str(x["comm_id"]) for x in u["comms"]]
-        # 卡头清单：P 位取 comms.console_no（units.pos 是老字段，拆完都还是 1）
-        pcomms = [{"p": (x.get("console_no") or "").strip(), "comm": str(x["comm_id"])}
-                  for x in u["comms"] if x.get("comm_id")]
+        # 卡头 P 位一律按槽位顺序（units.pos）；改卡头 ID 时 console_no 会丢，
+        # 以前照抄 console_no 就会让这台排在最后、变成 P5/P10（2026-11-30 修）
+        if len(u["comms"]) <= 1:
+            pcomms = [{"p": "P%d" % (u.get("pos") or 1), "comm": str(x["comm_id"])}
+                      for x in u["comms"] if x.get("comm_id")]
+        else:
+            pcomms = pcomms_of([x["comm_id"] for x in u["comms"] if x.get("comm_id")])
         rows.append({
             "unit_id": u["id"], "name": u["name"], "team": u["team"], "shared": bool(u["shared"]),
             "active": bool(u["active"]),
@@ -2148,6 +2241,31 @@ def photo_bytes(photo_id: str) -> bytes:
     if not p.is_file():
         raise RuntimeError("照片已过期")
     return p.read_bytes()
+
+
+def delete_photo(photo_id: str) -> dict:
+    """删一张码表照片：门店只能删今天和昨天拍的，总部不限。"""
+    with conn() as c:
+        r = c.execute("SELECT * FROM photos WHERE id=?", (photo_id,)).fetchone()
+    if not r:
+        raise RuntimeError("照片不存在")
+    guard_shop(r["shop_id"])
+    if not can_edit(r["day"]):
+        raise AuthError("只能删今天和昨天的照片")
+    if r["path"]:
+        p = PHOTO_DIR / r["path"]
+        try:
+            if p.is_file():
+                p.unlink()
+        except OSError:
+            pass
+    with conn() as c:
+        c.execute("DELETE FROM photos WHERE id=?", (photo_id,))
+        c.execute("INSERT INTO audit(ts,shop_id,day,unit_id,field,old_v,new_v,note) "
+                  "VALUES(?,?,?,?,?,?,?,?)",
+                  (now(), r["shop_id"], r["day"], r["unit_id"], "photo",
+                   r["bytes"], 0, "删除码表照片"))
+    return {"ok": True, "id": photo_id}
 
 
 def dates_with_data(shop_id: str) -> list:
@@ -2465,6 +2583,8 @@ class Handler(BaseHTTPRequestHandler):
                 sid = guard_shop(b["shop_id"])
                 return self._send(200, save_photo(sid, int(b["unit_id"]), b["day"],
                                                   b.get("data") or "", b.get("w"), b.get("h")))
+            if p == "/api/photo/delete":
+                return self._send(200, delete_photo((b.get("id") or "").strip()))
             if p == "/api/fetch":
                 sid, day = guard_shop(b["shop_id"]), b["day"]
                 prov = (shop_row(sid) or {}).get("provider") or "baodian"
@@ -2650,6 +2770,9 @@ def api_overview(day: str) -> dict:
             "shop_id": sh["id"], "shop": sh["name"], "units": sh["units"],
             "ok": s["ok"], "diff_ok": s["diff_ok"], "diff_all": s["diff_all"],
             "big": s["big"], "warn": s["warn"],
+            "total": s.get("total", sh["units"]),
+            "unfilled": s.get("unfilled", 0),
+            "filled": max(0, s.get("total", sh["units"]) - s.get("unfilled", 0)),
         })
     tot = {
         "shops": len(rows),
@@ -2692,6 +2815,19 @@ def _poss_one(cno: dict, comms_sorted) -> list:
         return ["P1"]
     return vals
 
+
+def pos_labels(u, comms_sorted) -> list:
+    """卡头 P 位一律按槽位顺序编 P1..Pn。
+
+    以前照抄 comms.console_no，改一次卡头 ID（console_no 变空）就会按通讯ID重排，
+    原来 P1 的那块跑到最后变成 P5/P10（2026-11-30 滁州店反馈）。
+    """
+    comms = [str(c) for c in (comms_sorted or [])]
+    if len(comms) <= 1:
+        return ["P%d" % (u.get("pos") or 1)]
+    return ["P%d" % (i + 1) for i in range(len(comms))]
+
+
 def pcomms_of(all_comms) -> list:
     """把通讯ID列表变成 [{p: 'P1'..'Pn', comm}]。
 
@@ -2707,6 +2843,14 @@ def pcomms_of(all_comms) -> list:
     pos = {str(r["comm_id"]): (r["console_no"] or "") for r in rows}
     ordered = sorted(ids, key=lambda cid: (pos.get(cid) or "~", cid))
     return [{"p": "P%d" % (i + 1), "comm": cid} for i, cid in enumerate(ordered)]
+
+
+def unit_base(name: str) -> str:
+    """机台名：去掉拆分后缀「(2)」「P2」和尾巴上的通讯ID。"""
+    s = re.sub(r"\s*\(\d+\)\s*$", "", name or "").strip()
+    s = re.sub(r"\s+\d{5,}$", "", s).strip()
+    s = re.sub(r"\s+P\d+$", "", s).strip()
+    return s or (name or "")
 
 
 def _machine_groups(shop_id: str) -> list:
@@ -3430,6 +3574,8 @@ _BRAND_TAILS = ("超级弹珠台", "弹珠台", "弹珠机", "多珠机", "推�
 def unit_brand(name: str) -> str:
     """从机台名剥出机台品牌：塔兰弹珠机-001 → 塔兰。"""
     s0 = re.sub(r"\s+\d{5,}$", "", name or "").strip()
+    # 拆出来的「机台名 P2」先去掉 P 后缀，否则最后只剩一个「P」被当成品牌
+    s0 = re.sub(r"\s+P\d+$", "", s0).strip()
     s1 = re.sub(r"[-_ ]*\d+$", "", s0).strip()
     s1 = re.sub(r"\d+号$", "", s1).strip()
     s1 = re.sub(r"\d+人位$", "", s1).strip()
@@ -3766,14 +3912,18 @@ def manage_machines(shop_id: str) -> list:
     for (_, _, base), units in groups.items():
         units.sort(key=lambda x: (x.get("pos") or 1, x["name"]))
         comms = [c["comm_id"] for u in units for c in u["comms"]]
-        all_comms = sorted(str(c) for c in comms)
+        # 卡头编号按机台里的槽位顺序，不按通讯ID大小：改一次 ID 才能还待在原位
+        pcomms = []
+        for u in units:
+            for cid in sorted(str(c["comm_id"]) for c in u["comms"]):
+                pcomms.append({"p": "P%d" % (len(pcomms) + 1), "comm": cid})
         out.append({
             "key": base,
             "kind": (units[0].get("kind") or "pusher"),
             "brand": brand_of(units[0]) if (units[0].get("kind") == "pachinko") else None,
             "units": units,
             "comms": comms,
-            "pcomms": pcomms_of(all_comms),
+            "pcomms": pcomms,
             "heads": len(comms),
             "merged": len(units) == 1 and len(comms) > 1,
             "shared": any(bool(u["shared"]) for u in units),
@@ -3884,6 +4034,34 @@ def rename_machine(c, shop_id: str, mid: int, name: str) -> str:
     return new_base
 
 
+def plan_slots(c, slots, comms, pos_map=None) -> list:
+    """把提交的卡头排到槽位上：老卡头留自己那一格，新 ID 只填空出来的格子。
+
+    以前按提交顺序从 P1 重排，删掉 P1 这一行再保存，后面整体往上顶，
+    再建一个就排到最后——贴纸上的 P1 回不来（2026-11-30 滁州店反馈）。
+    """
+    mine = {}
+    for u in slots:
+        for r in c.execute("SELECT comm_id FROM comms WHERE unit_id=?", (u["id"],)):
+            mine[str(r["comm_id"])] = u["pos"] or 0
+    pm = pos_map or {}
+    assign, used, loose = {}, set(), []
+    for cid in comms:
+        p = mine.get(cid) or pos_num(pm.get(cid))
+        if p and p not in used:
+            assign[cid] = p
+            used.add(p)
+        else:
+            loose.append(cid)
+    top = max([u["pos"] or 0 for u in slots] + [len(comms)] + [1])
+    free = [p for p in range(1, top + 1) if p not in used]
+    free += list(range(top + 1, top + 1 + max(0, len(loose) - len(free))))
+    for cid, p in zip(loose, free):
+        assign[cid] = p
+        used.add(p)
+    return sorted(((p, [cid]) for cid, p in assign.items()), key=lambda x: x[0])
+
+
 def save_unit(b: dict, pos_map: dict | None = None) -> dict:
     shop_id = guard_shop(b["shop_id"])
     name = (b.get("name") or "").strip()
@@ -3951,6 +4129,15 @@ def save_unit(b: dict, pos_map: dict | None = None) -> dict:
             "SELECT * FROM units WHERE machine_id=? ORDER BY COALESCE(pos,99), id", (mid,))]
         keep = set(comms)
         today = date.today().isoformat()
+        # 换卡头 ID 时把这一格的 P 位带过去：旧通讯ID 一删，console_no 就丢了，
+        # 页面按通讯ID重排，原来 P1 的块会跑到最后（2026-11-30 滁州店反馈）
+        prev_cno = {}
+        for u in slots:
+            cn = [r["console_no"] for r in c.execute(
+                "SELECT console_no FROM comms WHERE unit_id=? AND console_no IS NOT NULL "
+                "AND console_no<>'' ORDER BY comm_id LIMIT 1", (u["id"],))]
+            if cn:
+                prev_cno[u["id"]] = cn[0]
         # 不在新清单里的卡头：解绑；位子留着但停用
         for u in slots:
             for r in c.execute("SELECT comm_id FROM comms WHERE unit_id=?", (u["id"],)):
@@ -3964,24 +4151,8 @@ def save_unit(b: dict, pos_map: dict | None = None) -> dict:
         elif is_shared:
             plan = [(1, comms)]
         else:
-            # 和 Excel 一致：卡头是 P 几，看获分记录的 consoleNo；
-            # 没有 P 位的排在最后，不占别人的位子
-            pm = pos_map or {}
-            ordered = sorted(
-                enumerate(comms),
-                key=lambda iv: (pos_num(pm.get(iv[1])) or 999, iv[0]))
-            plan, used_p, nxt = [], set(), 1
-            for _i, cid in ordered:
-                pnum = pos_num(pm.get(cid))
-                if pnum and pnum not in used_p:
-                    pos = pnum
-                else:
-                    while nxt in used_p:
-                        nxt += 1
-                    pos = nxt
-                used_p.add(pos)
-                plan.append((pos, [cid]))
-            plan.sort(key=lambda x: x[0])
+            # 槽位优先：已经在台账里的卡头留在自己那一格，新 ID 只填空出来的格子
+            plan = plan_slots(c, slots, comms, pos_map)
         assigned = set()
         first_id = None
         for pos, cids in plan:
@@ -4008,6 +4179,10 @@ def save_unit(b: dict, pos_map: dict | None = None) -> dict:
                           "VALUES(?,?,NULL,NULL,NULL,?) ON CONFLICT(comm_id) DO UPDATE SET "
                           "unit_id=excluded.unit_id, updated_at=excluded.updated_at",
                           (cid, u["id"], now()))
+                if prev_cno.get(u["id"]):
+                    c.execute("UPDATE comms SET console_no=? WHERE comm_id=? "
+                              "AND (console_no IS NULL OR console_no='')",
+                              (prev_cno[u["id"]], cid))
                 comm_owner_set(c, cid, u["id"], shop_id, today)
         # 多出来的位子：没卡头没读数就删掉，有读数的停用
         for u in slots:
@@ -4106,6 +4281,13 @@ def save_machine(b: dict) -> dict:
         slots = [dict(r) for r in c.execute(
             "SELECT * FROM units WHERE machine_id=? ORDER BY COALESCE(pos,99), id", (mid,))]
         keep = set(comms)
+        prev_cno = {}
+        for u in slots:
+            cn = [r["console_no"] for r in c.execute(
+                "SELECT console_no FROM comms WHERE unit_id=? AND console_no IS NOT NULL "
+                "AND console_no<>'' ORDER BY comm_id LIMIT 1", (u["id"],))]
+            if cn:
+                prev_cno[u["id"]] = cn[0]
         for u in slots:                               # 不在清单里的卡头解绑
             for r in c.execute("SELECT comm_id FROM comms WHERE unit_id=?", (u["id"],)):
                 if r["comm_id"] not in keep:
@@ -4114,7 +4296,7 @@ def save_machine(b: dict) -> dict:
                               (_tomorrow(date.today().isoformat()), r["comm_id"]))
 
         plan = ([(1, comms)] if shared
-                else [(i, [cid]) for i, cid in enumerate(comms, start=1)])
+                else plan_slots(c, slots, comms))
         assigned = set()
         for pos, cids in plan:
             u = next((x for x in slots if (x["pos"] or 0) == pos), None)
@@ -4139,6 +4321,10 @@ def save_machine(b: dict) -> dict:
                           "VALUES(?,?,NULL,NULL,NULL,?) ON CONFLICT(comm_id) DO UPDATE SET "
                           "unit_id=excluded.unit_id, updated_at=excluded.updated_at",
                           (cid, u["id"], now()))
+                if prev_cno.get(u["id"]):
+                    c.execute("UPDATE comms SET console_no=? WHERE comm_id=? "
+                              "AND (console_no IS NULL OR console_no='')",
+                              (prev_cno[u["id"]], cid))
                 comm_owner_move(c, cid, u["id"], shop_id, date.today().isoformat())
 
         # 多出来的码表位：没卡头没读数就删，有读数的停用

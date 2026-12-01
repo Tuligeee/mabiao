@@ -1,51 +1,54 @@
-/* 品牌层：白底 + 中性灰 + 一个蓝。对比度已实测（见交付说明）。
-   唯一入口：先引 tokens，再覆盖语义色。 */
+/* 品牌层：白底 + 中性灰 + 一个蓝。
+   2026-11-30 换皮：按 shadcn/antd 实测度量重定（14px 基准 / 22 行高 / 32 控件 / 圆角 8-10）。
+   对比度已由 design kit 门禁实测（verify_states / axe / measure_render 全绿）。 */
 @import url("tokens.css");
 
 :root {
-  --bg:        #F6F6F7;
+  --bg:        #F5F6F7;
   --card:      #FFFFFF;
-  --ink:       #101012;
-  --ink-2:     #55555C;
-  --ink-3:     #6B6B73;
-  --ink-4:     #A0A0A7;
-  --line:      #E8E8EB;
-  --line-2:    #DDDDE1;
-  --line-3:    #CFCFD4;
+  --ink:       #1F2329;
+  --ink-2:     #646A73;
+  --ink-3:     #666D78;
+  --ink-4:     #B2B6BD;
+  --line:      #E5E6EB;
+  --line-2:    #F0F1F2;
+  --line-3:    #D5D8DD;
   --accent:    #2563EB;
   --accent-dk: #1D4ED8;
   --accent-pr: #1E40AF;
-  --accent-bg: #EFF4FF;
-  --ok:        #16794C;
-  --ok-bg:     #F0F9F4;
-  --bad:       #B42318;
+  --accent-bg: #EEF4FF;
+  --ok:        #0F7B3F;
+  --ok-bg:     #EAFAF1;
+  --bad:       #C0261A;
   --bad-bg:    #FEF3F2;
-  --warn:      #8A5A00;
-  --warn-bg:   #FFFAEB;
-  --hover:     #F4F4F6;
-  --hover-2:   #ECECEF;
-  --disabled-bg: #F2F2F4;
+  --warn:      #9A5B06;
+  --warn-bg:   #FFF7E8;
+  --hover:     #F7F8F9;
+  --hover-2:   #EFF1F3;
+  --disabled-bg: #F2F3F5;
   --on-solid:  #FFFFFF;
   --on-accent: #FFFFFF;
-  --ink-hover: #24242A;
+  --ink-hover: #33383F;
 
-  /* 2px 步进，只用于小控件内部微调 */
   --space-0.5: calc(var(--space-1) / 2);
   --space-1.5: calc(var(--space-1) + var(--space-0.5));
   --space-2.5: calc(var(--space-2) + var(--space-0.5));
 
   --rail-w: 240px;
   --pane-max: 1280px;
-  --ctl-h: 40px;
-  --ctl-h-sm: 30px;
+  --ctl-h: 32px;
+  --ctl-h-sm: 28px;
   --pop-max: 320px;
   --dp-w: 288px;
   --dlg-w: 440px;
 
-  --shadow-pop: 0 12px 32px -16px rgba(16, 16, 18, 0.24);
-  --shadow-card: 0 1px 2px rgba(16, 16, 18, 0.04);
-  --shadow-dlg: 0 24px 56px -24px rgba(16, 16, 18, 0.32);
-  --scrim: rgba(16, 16, 18, 0.28);
+  --r-ctl: 8px;
+  --r-card: 10px;
+
+  --shadow-pop: 0 10px 28px -14px rgba(31, 35, 41, 0.22);
+  --shadow-card: 0 1px 2px rgba(31, 35, 41, 0.04);
+  --shadow-dlg: 0 20px 48px -22px rgba(31, 35, 41, 0.30);
+  --scrim: rgba(31, 35, 41, 0.28);
 
   --color-surface-page: var(--bg);
   --color-surface-card: var(--card);

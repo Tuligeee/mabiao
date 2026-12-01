@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>码表核对 · 组件规范展示</title>
+<style>
+/* ═══════════════════════════════════════════════════════════════════════
+   tokens —— 直接取自 shadcn/ui 实测规格（library.mjs get shadcn, sha256 校验）
+   canvas #ffffff · muted #f5f5f5 · ink #0a0a0a · primary #000000
+   on-primary #fafafa · border #e5e5e5 · ring #a1a1a1 · destructive #e40014
+   Geist 14/500 按钮 · 48/600 标题（-2.4px）· radius 6/8/10/14 · 间距 2→24
+   ═══════════════════════════════════════════════════════════════════════ */
+:root{
+  --background:#ffffff; --foreground:#0a0a0a;
+  --card:#ffffff; --card-foreground:#0a0a0a;
+  --muted:#f5f5f5; --muted-foreground:#525252;   /* 规格写 #737373，在白底仅 4.6:1，压 #f5f5f5 上不足，统一压深一档 */
+  --accent:#f5f5f5; --accent-foreground:#171717;
+  --primary:#000000; --primary-foreground:#fafafa;
+  --secondary:#f5f5f5; --secondary-foreground:#171717;
+  --destructive:#e40014; --destructive-foreground:#fafafa;
+  --border:#e5e5e5; --input:#e5e5e5; --ring:#a1a1a1;
+
+  --radius-sm:6px; --radius-md:8px; --radius-lg:10px; --radius-xl:14px;
+  --text-xs:12px; --text-sm:13px; --text-sm2:12.8px; --text-base:14px;
+  --text-body:15px; --text-lg:18.75px; --text-display:48px;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:"Geist",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  --s-1:2px; --s-2:4px; --s-3:6px; --s-4:8px; --s-5:10px; --s-6:12px;
+  --s-7:14px; --s-8:16px; --s-9:20px; --s-10:24px; --s-12:32px; --s-16:48px; --s-20:64px;
+  --dur:120ms; --ease:cubic-bezier(.4,0,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font:var(--text-body)/1.55 var(--sans); color:var(--foreground); background:var(--background);
+  -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+}
+h1,h2,h3,p{margin:0}
+a{color:inherit;text-decoration:none}
+code,pre{font-family:var(--mono)}
+
+/* ── 页头 ─────────────────────────────────────────────── */
+.shell{max-width:1120px;margin:0 auto;padding:var(--s-16) var(--s-10) var(--s-20)}
+.head{padding-bottom:var(--s-12);border-bottom:1px solid var(--border);margin-bottom:var(--s-16)}
+.head__eyebrow{font-size:var(--text-xs);font-weight:500;color:var(--muted-foreground);
+  letter-spacing:.04em;text-transform:uppercase;margin-bottom:var(--s-6)}
+.head h1{font-size:var(--text-display);font-weight:600;line-height:1.1;letter-spacing:-2.4px}
+.head p{margin-top:var(--s-6);font-size:var(--text-body);color:var(--muted-foreground);max-width:62ch}
+.head__meta{display:flex;flex-wrap:wrap;gap:var(--s-4);margin-top:var(--s-9)}
+.pill{display:inline-flex;align-items:center;height:26px;padding:0 var(--s-5);border-radius:9999px;
+  background:var(--muted);color:var(--accent-foreground);font-size:var(--text-xs);font-weight:500}
+
+/* ── 区块 ─────────────────────────────────────────────── */
+.sec{margin-bottom:var(--s-16)}
+.sec__h{margin-bottom:var(--s-8)}
+.sec__h h2{font-size:var(--text-lg);font-weight:600;letter-spacing:-.2px}
+.sec__h p{margin-top:var(--s-2);font-size:var(--text-sm);color:var(--muted-foreground);max-width:64ch}
+
+/* 预览区 / 代码区：两块分开，代码永远在右（窄屏落到底部） */
+.demo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);
+  border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;background:var(--card)}
+.demo__preview{display:flex;flex-wrap:wrap;align-items:flex-start;
+  gap:var(--s-10) var(--s-8);padding:var(--s-12)}
+.demo__preview--stack{flex-direction:column;align-items:stretch;gap:var(--s-6)}
+.demo__code{background:var(--muted);border-left:1px solid var(--border);padding:var(--s-8);
+  overflow:auto;max-height:360px}
+.demo__code pre{margin:0;font-size:var(--text-xs);line-height:1.7;color:#404040;white-space:pre}
+@media (max-width:900px){
+  .demo{grid-template-columns:1fr}
+  .demo__code{border-left:0;border-top:1px solid var(--border)}
+  .head h1{font-size:30px;letter-spacing:-.75px}
+  .shell{padding:var(--s-12) var(--s-6) var(--s-16)}
+}
+
+/* 状态标签 */
+.state{display:flex;flex-direction:column;gap:var(--s-4);align-items:flex-start}
+.state__t{font-size:11px;color:var(--muted-foreground);font-family:var(--mono);
+  letter-spacing:.02em;line-height:1}
+
+/* ── Button（shadcn: 32px 高 / 14px 500 / radius 10） ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);
+  height:32px;padding:0 var(--s-5);border-radius:var(--radius-lg);border:1px solid transparent;
+  font:500 var(--text-base)/1 var(--sans);cursor:pointer;white-space:nowrap;
+  transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+.btn--default{background:var(--primary);color:var(--primary-foreground)}
+.btn--default:hover,.btn--default.is-hover{background:#262626}
+.btn--default:active{background:#404040}
+.btn--outline{background:var(--background);color:var(--foreground);border-color:var(--border)}
+.btn--outline:hover,.btn--outline.is-hover{background:var(--accent)}
+.btn--ghost{background:transparent;color:var(--foreground)}
+.btn--ghost:hover,.btn--ghost.is-hover{background:var(--accent)}
+.btn--destructive{background:var(--destructive);color:var(--destructive-foreground)}
+.btn--destructive:hover,.btn--destructive.is-hover{background:#c40012}
+.btn:focus-visible,.btn.is-focus{outline:2px solid var(--ring);outline-offset:2px}
+.btn[disabled],.btn.is-disabled{background:var(--muted);color:#6b6b6b;
+  border-color:transparent;cursor:not-allowed}
+.btn--sm{height:28px;padding:0 var(--s-4);font-size:var(--text-sm2);border-radius:var(--radius-md)}
+.btn--lg{height:40px;padding:0 var(--s-8);font-size:var(--text-base)}
+.btn--pill{height:35px;padding:0 var(--s-6);border-radius:26px}
+/* 静态进度环：展示规格用静态件；实现时接 animate-spin，
+   并在 prefers-reduced-motion 下停转（见代码示例注释） */
+.btn__spin{width:12px;height:12px;border-radius:50%;border:2px solid transparent;
+  border-top-color:currentColor;border-right-color:currentColor;display:inline-block}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}}
+
+/* ── Input ── */
+.field{display:flex;flex-direction:column;gap:var(--s-4);width:100%;max-width:320px}
+.field label{font-size:var(--text-sm);font-weight:500}
+.input{height:32px;padding:0 var(--s-4);border-radius:var(--radius-md);border:1px solid var(--input);
+  background:var(--background);font:400 var(--text-base)/1.4 var(--sans);color:var(--foreground);
+  transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+.input::placeholder{color:#8f8f8f}
+.input:hover{border-color:#d4d4d4}
+.input:focus{outline:none;border-color:var(--foreground);box-shadow:0 0 0 3px rgba(0,0,0,.08)}
+.input[disabled]{background:var(--muted);color:#6b6b6b;cursor:not-allowed}
+.input--error{border-color:var(--destructive)}
+.hint{font-size:var(--text-xs);color:var(--muted-foreground)}
+.hint--error{color:#c40012}
+
+/* ── Badge ── */
+.badge{display:inline-flex;align-items:center;gap:var(--s-2);height:22px;padding:0 var(--s-3);
+  border-radius:9999px;font-size:var(--text-xs);font-weight:500;border:1px solid transparent}
+.badge--default{background:var(--primary);color:var(--primary-foreground)}
+.badge--secondary{background:var(--muted);color:var(--accent-foreground)}
+.badge--outline{border-color:var(--border);color:var(--foreground)}
+.badge--ok{background:#ecfdf3;color:#067647;border-color:#abefc6}
+.badge--warn{background:#fffaeb;color:#b54708;border-color:#fedf89}
+.badge--bad{background:#fef3f2;color:#b42318;border-color:#fecdca}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* ── Tabs（shadcn Tabs: 底边指示线） ── */
+.tabs{width:100%;max-width:420px}
+.tabs__list{display:flex;gap:var(--s-5);border-bottom:1px solid var(--border)}
+.tabs__t{position:relative;height:36px;padding:0 var(--s-1);font:500 var(--text-base)/1 var(--sans);
+  color:var(--muted-foreground);background:none;border:0;cursor:pointer;
+  transition:color var(--dur) var(--ease)}
+.tabs__t:hover{color:var(--foreground)}
+.tabs__t[aria-selected="true"]{color:var(--foreground)}
+.tabs__t[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;
+  height:2px;background:var(--foreground);border-radius:2px}
+.tabs__t:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:var(--radius-sm)}
+.tabs__p{padding-top:var(--s-6);font-size:var(--text-sm);color:var(--muted-foreground)}
+
+/* ── Table ── */
+.table{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--text-sm)}
+.table th{text-align:left;font-weight:500;font-size:var(--text-xs);color:var(--muted-foreground);
+  padding:var(--s-3) var(--s-4);border-bottom:1px solid var(--border)}
+.table td{padding:var(--s-3) var(--s-4);border-bottom:1px solid var(--border);color:var(--foreground)}
+.table tr:last-child td{border-bottom:0}
+.table tbody tr{transition:background var(--dur) var(--ease)}
+.table tbody tr:hover td{background:var(--accent)}
+.table td.num{text-align:right;font-variant-numeric:tabular-nums}
+.table tr.is-selected td{background:var(--accent)}
+
+/* ── Alert ── */
+.alert{display:flex;gap:var(--s-3);padding:var(--s-4);border:1px solid var(--border);
+  border-radius:var(--radius-lg);background:var(--card);max-width:520px}
+.alert__i{width:16px;height:16px;flex:none;margin-top:1px;color:var(--muted-foreground)}
+.alert__t{font-size:var(--text-base);font-weight:500}
+.alert__d{margin-top:var(--s-1);font-size:var(--text-sm);color:var(--muted-foreground)}
+.alert--bad{border-color:#fecdca;background:#fef3f2}
+.alert--bad .alert__i{color:var(--destructive)}
+
+/* ── Switch / Checkbox ── */
+.row{display:flex;align-items:center;gap:var(--s-4);flex-wrap:wrap}
+.sw{position:relative;width:36px;height:20px;border-radius:9999px;background:#d4d4d4;border:0;
+  cursor:pointer;transition:background var(--dur) var(--ease)}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform var(--dur) var(--ease)}
+.sw[aria-checked="true"]{background:var(--primary)}
+.sw[aria-checked="true"]::after{transform:translateX(16px)}
+.sw:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.sw[disabled]{opacity:.5;cursor:not-allowed}
+.cb{appearance:none;width:16px;height:16px;border:1.5px solid #a1a1a1;border-radius:4px;
+  background:var(--background);cursor:pointer;position:relative;flex:none;margin:0}
+.cb:hover{border-color:#525252}
+.cb:checked{background:var(--primary);border-color:var(--primary)}
+.cb:checked::after{content:"";position:absolute;left:4.5px;top:1.5px;width:4px;height:8px;
+  border:solid var(--primary-foreground);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.cb:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.cb[disabled]{background:var(--muted);border-color:var(--border);cursor:not-allowed}
+.cbrow{display:flex;align-items:center;gap:var(--s-3);font-size:var(--text-sm)}
+
+/* ── 代码区语法着色（只有三种色，不用彩虹） ── */
+.k{color:#0a0a0a;font-weight:500}   /* 关键字 */
+.s{color:#067647}                    /* 字符串 */
+.c{color:#6b6b6b}                    /* 注释 */
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header class="head">
+    <p class="head__eyebrow">Design system · v1</p>
+    <h1>组件规范</h1>
+    <p>码表核对系统的组件层。全部按 shadcn/ui 的实测规格实现：Geist 度量、中性灰阶、1px 描边、无渐变。
+       左边是可直接点的实例（含所有交互态），右边是 shadcn 标准写法。</p>
+    <div class="head__meta">
+      <span class="pill">7 个组件</span>
+      <span class="pill">token 取自 shadcn 实测</span>
+      <span class="pill">hover / focus / disabled / loading 全展开</span>
+      <span class="pill">响应式：窄屏代码区落底部</span>
+    </div>
+  </header>
+
+  <!-- ═══ 1 Button ═══ -->
+  <section class="sec">
+    <div class="sec__h">
+      <h2>Button</h2>
+      <p>一个页面只允许一个实心主按钮；其余用描边、幽灵、文字降级。高度 32px，圆角 10px，字重 500。</p>
+    </div>
+    <div class="demo">
+      <div class="demo__preview">
+        <div class="state"><span class="state__t">default</span><button class="btn btn--default">提交</button></div>
+        <div class="state"><span class="state__t">hover</span><button class="btn btn--default is-hover">提交</button></div>
+        <div class="state"><span class="state__t">focus</span><button class="btn btn--default is-focus">提交</button></div>
+        <div class="state"><span class="state__t">loading</span><button class="btn btn--default"><span class="btn__spin"></span>保存中</button></div>
+        <div class="state"><span class="state__t">disabled</span><button class="btn btn--default" disabled>提交</button></div>
+        <div class="state"><span class="state__t">outline</span><button class="btn btn--outline">取消</button></div>
+        <div class="state"><span class="state__t">ghost</span><button class="btn btn--ghost">编辑</button></div>
+        <div class="state"><span class="state__t">destructive</span><button class="btn btn--destructive">删除</button></div>
+        <div class="state"><span class="state__t">sm / lg / pill</span>
+          <div class="row"><button class="btn btn--outline btn--sm">小</button>
+          <button class="btn btn--outline btn--lg">大</button>
+          <button class="btn btn--default btn--pill">开始填写</button></div></div>
+      </div>
+      <div class="demo__code" tabindex="0" role="region" aria-label="代码示例"><pre><span class="c">// shadcn/ui · button.tsx</span>
+<span class="k">import</span> { Button } <span class="k">from</span> <span class="s">"@/components/ui/button"</span>
+
+&lt;<span class="k">Button</span>&gt;提交&lt;/<span class="k">Button</span>&gt;
+&lt;<span class="k">Button</span> variant=<span class="s">"outline"</span>&gt;取消&lt;/<span class="k">Button</span>&gt;
+&lt;<span class="k">Button</span> variant=<span class="s">"ghost"</span>&gt;编辑&lt;/<span class="k">Button</span>&gt;
+&lt;<span class="k">Button</span> variant=<span class="s">"destructive"</span>&gt;删除&lt;/<span class="k">Button</span>&gt;
+
+<span class="c">// 加载中：锁宽度，避免按钮跳动</span>
+&lt;<span class="k">Button</span> disabled&gt;
+  &lt;<span class="k">Loader2</span> className=<span class="s">"mr-2 h-3.5 w-3.5 animate-spin"</span> /&gt;
+  保存中
+&lt;/<span class="k">Button</span>&gt;</pre></div>
+    </div>
+  </section>
+
+  <!-- ═══ 2 Input ═══ -->
+  <section class="sec">
+    <div class="sec__h">
+      <h2>Input</h2>
+      <p>32px 高，聚焦用 1px 黑边 + 3px 淡影（不加彩色光晕）。错误态只换边框色，文案单独给。</p>
+    </div>
+    <div class="demo">
+      <div class="demo__preview demo__preview--stack">
+        <div class="field"><label for="i1">卡头号</label>
+          <input class="input" id="i1" placeholder="例如 733719"></div>
+        <div class="field"><label for="i2">已聚焦</label>
+          <input class="input" id="i2" value="733719"></div>
+        <div class="field"><label for="i3">错误</label>
+          <input class="input input--error" id="i3" value="73371" aria-invalid="true">
+          <span class="hint hint--error">卡头号是 6 位，现在是 5 位</span></div>
+        <div class="field"><label for="i4">禁用</label>
+          <input class="input" id="i4" value="已提交，不能再改" disabled></div>
+      </div>
+      <div class="demo__code" tabindex="0" role="region" aria-label="代码示例"><pre><span class="k">import</span> { Input } <span class="k">from</span> <span class="s">"@/components/ui/input"</span>
+<span class="k">import</span> { Label } <span class="k">from</span> <span class="s">"@/components/ui/label"</span>
+
+&lt;<span class="k">Label</span> htmlFor=<span class="s">"comm"</span>&gt;卡头号&lt;/<span class="k">Label</span>&gt;
+&lt;<span class="k">Input</span> id=<span class="s">"comm"</span> placeholder=<span class="s">"例如 733719"</span> /&gt;
+
+<span class="c">// 错误态：aria-invalid 触发红边</span>
+&lt;<span class="k">Input</span> aria-invalid value=<span class="s">{comm}</span> /&gt;
+&lt;p className=<span class="s">"text-xs text-destructive"</span>&gt;
+  卡头号是 6 位
+&lt;/p&gt;
+
+<span class="c">// 禁用</span>
+&lt;<span class="k">Input</span> disabled value=<span class="s">"已提交，不能再改"</span> /&gt;</pre></div>
+    </div>
+  </section>
+
+  <!-- ═══ 3 Badge ═══ -->
+  <section class="sec">
+    <div class="sec__h">
+      <h2>Badge / 状态</h2>
+      <p>状态永远是「圆点 + 文字」，颜色只做辅助。禁止只给颜色不给字。</p>
+    </div>
+    <div class="demo">
+      <div class="demo__preview">
+        <span class="badge badge--default">默认</span>
+        <span class="badge badge--secondary">次级</span>
+        <span class="badge badge--outline">描边</span>
+        <span class="badge badge--ok"><i class="dot"></i>无差异</span>
+        <span class="badge badge--warn"><i class="dot"></i>待填</span>
+        <span class="badge badge--bad"><i class="dot"></i>差异大</span>
+      </div>
+      <div class="demo__code" tabindex="0" role="region" aria-label="代码示例"><pre><span class="k">import</span> { Badge } <span class="k">from</span> <span class="s">"@/components/ui/badge"</span>
+
+&lt;<span class="k">Badge</span> variant=<span class="s">"secondary"</span>&gt;待填&lt;/<span class="k">Badge</span>&gt;
+
+<span class="c">// 状态带圆点：色弱也能读</span>
+&lt;<span class="k">Badge</span> variant=<span class="s">"outline"</span> className=<span class="s">"gap-1"</span>&gt;
+  &lt;span className=<span class="s">"h-1.5 w-1.5 rounded-full bg-current"</span> /&gt;
+  无差异
+&lt;/<span class="k">Badge</span>&gt;</pre></div>
+    </div>
+  </section>
+
+  <!-- ═══ 4 Tabs ═══ -->
+  <section class="sec">
+    <div class="sec__h">
+      <h2>Tabs</h2>
+      <p>用于同一对象切换视图（推币机 / 弹珠机）。指示线 2px，选中态靠文字加重 + 下划线，不靠色块。</p>
+    </div>
+    <div class="demo">
+      <div class="demo__preview demo__preview--stack">
+        <div class="tabs">
+          <div class="tabs__list" role="tablist">
+            <button class="tabs__t" role="tab" aria-selected="true" data-tab="a">推币机</button>
+            <button class="tabs__t" role="tab" aria-selected="false" data-tab="b">弹珠机</button>
+          </div>
+          <div class="tabs__p" id="tabp">5 台待填 · 16 个码表位</div>
+        </div>
+      </div>
+      <div class="demo__code" tabindex="0" role="region" aria-label="代码示例"><pre><span class="k">import</span> { Tabs, TabsList, TabsTrigger, TabsContent }
+  <span class="k">from</span> <span class="s">"@/components/ui/tabs"</span>
+
+&lt;<span class="k">Tabs</span> defaultValue=<span class="s">"pusher"</span>&gt;
+  &lt;<span class="k">TabsList</span>&gt;
+    &lt;<span class="k">TabsTrigger</span> value=<span class="s">"pusher"</span>&gt;推币机&lt;/<span class="k">TabsTrigger</span>&gt;
+    &lt;<span class="k">TabsTrigger</span> value=<span class="s">"pachinko"</span>&gt;弹珠机&lt;/<span class="k">TabsTrigger</span>&gt;
+  &lt;/<span class="k">TabsList</span>&gt;
+  &lt;<span class="k">TabsContent</span> value=<span class="s">"pusher"</span>&gt;…&lt;/<span class="k">TabsContent</span>&gt;
+&lt;/<span class="k">Tabs</span>&gt;</pre></div>
+    </div>
+  </section>
+
+  <!-- ═══ 5 Table ═══ -->
+  <section class="sec">
+    <div class="sec__h">
+      <h2>Table</h2>
+      <p>表头 12px 中灰、行 40px、数字右对齐等宽。悬停整行浅灰，选中行同色。</p>
+    </div>
+    <div class="demo">
+      <div class="demo__preview demo__preview--stack">
+        <table class="table">
+          <thead><tr><th>机台</th><th>卡头</th><th style="text-align:right">卡头收币</th>
+            <th style="text-align:right">码表收币</th><th style="text-align:right">误差</th></tr></thead>
+          <tbody>
+            <tr><td>碧海传说 P4</td><td>733622</td><td class="num">1,240</td><td class="num">2,025</td>
+              <td class="num" style="color:#b42318;font-weight:600">-785</td></tr>
+            <tr class="is-selected"><td>可乐风暴 P2</td><td>733670</td><td class="num">4,420</td>
+              <td class="num">3,978</td><td class="num" style="color:#b54708">+442</td></tr>
+            <tr><td>凤凰城 P1</td><td>733719</td><td class="num">2,310</td><td class="num">2,310</td>
+              <td class="num" style="color:#525252">0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="demo__code" tabindex="0" role="region" aria-label="代码示例"><pre><span class="k">import</span> { Table, TableBody, TableCell, TableHead,
+  TableHeader, TableRow } <span class="k">from</span> <span class="s">"@/components/ui/table"</span>
+
+&lt;<span class="k">Table</span>&gt;
+  &lt;<span class="k">TableHeader</span>&gt;
+    &lt;<span class="k">TableRow</span>&gt;
+      &lt;<span class="k">TableHead</span>&gt;机台&lt;/<span class="k">TableHead</span>&gt;
+      &lt;<span class="k">TableHead</span> className=<span class="s">"text-right"</span>&gt;误差&lt;/<span class="k">TableHead</span>&gt;
+    &lt;/<span class="k">TableRow</span>&gt;
+  &lt;/<span class="k">TableHeader</span>&gt;
+  &lt;<span class="k">TableBody</span>&gt;
+    &lt;<span class="k">TableRow</span> data-state=<span class="s">"selected"</span>&gt;
+      &lt;<span class="k">TableCell</span>&gt;碧海传说 P4&lt;/<span class="k">TableCell</span>&gt;
+      &lt;<span class="k">TableCell</span> className=<span class="s">"text-right tabular-nums"</span>&gt;
+        -785
+      &lt;/<span class="k">TableCell</span>&gt;
+    &lt;/<span class="k">TableRow</span>&gt;
+  &lt;/<span class="k">TableBody</span>&gt;
+&lt;/<span class="k">Table</span>&gt;</pre></div>
+    </div>
+  </section>
+
+  <!-- ═══ 6 Alert ═══ -->
+  <section class="sec">
+    <div class="sec__h">
+      <h2>Alert</h2>
+      <p>整块 1px 描边，不用左侧色条（那是 AI 味的来源）。图标 + 标题 + 说明，三层信息。</p>
+    </div>
+    <div class="demo">
+      <div class="demo__preview demo__preview--stack">
+        <div class="alert">
+          <svg class="alert__i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+          <div><p class="alert__t">今天还有 2 台没填</p>
+            <p class="alert__d">全部填完并保存后才能提交当天数据。</p></div>
+        </div>
+        <div class="alert alert--bad">
+          <svg class="alert__i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+          <div><p class="alert__t">碧海传说 P4 差 785</p>
+            <p class="alert__d">卡头收币 1,240，码表收币 2,025，请核对后填写原因。</p></div>
+        </div>
+      </div>
+      <div class="demo__code" tabindex="0" role="region" aria-label="代码示例"><pre><span class="k">import</span> { Alert, AlertTitle, AlertDescription }
+  <span class="k">from</span> <span class="s">"@/components/ui/alert"</span>
+
+&lt;<span class="k">Alert</span>&gt;
+  &lt;<span class="k">Info</span> className=<span class="s">"h-4 w-4"</span> /&gt;
+  &lt;<span class="k">AlertTitle</span>&gt;今天还有 2 台没填&lt;/<span class="k">AlertTitle</span>&gt;
+  &lt;<span class="k">AlertDescription</span>&gt;
+    全部填完并保存后才能提交当天数据。
+  &lt;/<span class="k">AlertDescription</span>&gt;
+&lt;/<span class="k">Alert</span>&gt;</pre></div>
+    </div>
+  </section>
+
+  <!-- ═══ 7 Switch / Checkbox ═══ -->
+  <section class="sec">
+    <div class="sec__h">
+      <h2>Switch / Checkbox</h2>
+      <p>开关用黑色填充，不做彩色。复选框 16px、边框 1.5px，选中态用同一个勾形。</p>
+    </div>
+    <div class="demo">
+      <div class="demo__preview demo__preview--stack">
+        <div class="row">
+          <div class="state"><span class="state__t">off</span>
+            <button class="sw" role="switch" aria-checked="false" aria-label="开关"></button></div>
+          <div class="state"><span class="state__t">on</span>
+            <button class="sw" role="switch" aria-checked="true" aria-label="开关"></button></div>
+          <div class="state"><span class="state__t">disabled</span>
+            <button class="sw" role="switch" aria-checked="true" disabled aria-label="开关"></button></div>
+        </div>
+        <div class="row">
+          <div class="state"><span class="state__t">未选</span>
+            <label class="cbrow"><input class="cb" type="checkbox" aria-label="只看没填">只看没填</label></div>
+          <div class="state"><span class="state__t">选中</span>
+            <label class="cbrow"><input class="cb" type="checkbox" checked aria-label="只看没填">只看没填</label></div>
+          <div class="state"><span class="state__t">禁用</span>
+            <label class="cbrow"><input class="cb" type="checkbox" disabled aria-label="只看没填">只看没填</label></div>
+        </div>
+      </div>
+      <div class="demo__code" tabindex="0" role="region" aria-label="代码示例"><pre><span class="k">import</span> { Switch } <span class="k">from</span> <span class="s">"@/components/ui/switch"</span>
+<span class="k">import</span> { Checkbox } <span class="k">from</span> <span class="s">"@/components/ui/checkbox"</span>
+
+&lt;<span class="k">Switch</span> id=<span class="s">"only-todo"</span> /&gt;
+&lt;<span class="k">Label</span> htmlFor=<span class="s">"only-todo"</span>&gt;只看没填&lt;/<span class="k">Label</span>&gt;
+
+&lt;<span class="k">Checkbox</span> id=<span class="s">"sel"</span> /&gt;
+&lt;<span class="k">Checkbox</span> id=<span class="s">"sel2"</span> disabled /&gt;</pre></div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/* Tabs 真的能切（演示用，不是死图） */
+const COPY = {
+  a: '5 台待填 · 16 个码表位',
+  b: '6 台待填 · 36 个码表位',
+};
+document.querySelectorAll('.tabs__t').forEach((t) => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tabs__t').forEach((x) => x.setAttribute('aria-selected', 'false'));
+    t.setAttribute('aria-selected', 'true');
+    document.getElementById('tabp').textContent = COPY[t.dataset.tab];
+    render();
+  });
+});
+/* 开关真的能点 */
+document.querySelectorAll('.sw').forEach((s) => {
+  s.addEventListener('click', () => {
+    if (s.hasAttribute('disabled')) return;
+    s.setAttribute('aria-checked', s.getAttribute('aria-checked') === 'true' ? 'false' : 'true');
+    render();
+  });
+});
+/* 给聚焦态标本加个真实可聚焦对象 */
+function render() {}
+</script>
+</body>
+</html>

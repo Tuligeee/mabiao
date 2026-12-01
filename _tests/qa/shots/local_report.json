@@ -1,0 +1,200 @@
+{
+ "home@desktop": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#home\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#home\", waiting until \"domcontentloaded",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_home_desktop.png"
+ },
+ "entry_pusher@desktop": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#home\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#home\", waiting until \"domcontentloaded",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_entry_pusher_desktop.png"
+ },
+ "entry_pachinko@desktop": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#home\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#home\", waiting until \"domcontentloaded",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_entry_pachinko_desktop.png"
+ },
+ "recon_pusher@desktop": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#recon\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#recon\", waiting until \"domcontentload",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_recon_pusher_desktop.png"
+ },
+ "recon_pachinko@desktop": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#recon\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#recon\", waiting until \"domcontentload",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_recon_pachinko_desktop.png"
+ },
+ "overview@desktop": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#overview\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#overview\", waiting until \"domconte",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_overview_desktop.png"
+ },
+ "settings_shops@desktop": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#settings\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#settings\", waiting until \"domconte",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_settings_shops_desktop.png"
+ },
+ "settings_machines@desktop": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#settings\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#settings\", waiting until \"domconte",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_settings_machines_desktop.png"
+ },
+ "dialog_export@desktop": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#recon\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#recon\", waiting until \"domcontentload",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_dialog_export_desktop.png"
+ },
+ "dialog_reason@desktop": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#recon\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#recon\", waiting until \"domcontentload",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_dialog_reason_desktop.png"
+ },
+ "viewer_photo@desktop": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#recon\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#recon\", waiting until \"domcontentload",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_viewer_photo_desktop.png"
+ },
+ "home@phone": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#home\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#home\", waiting until \"domcontentloaded",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_home_phone.png"
+ },
+ "entry_pusher@phone": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#home\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#home\", waiting until \"domcontentloaded",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_entry_pusher_phone.png"
+ },
+ "entry_pachinko@phone": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#home\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#home\", waiting until \"domcontentloaded",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_entry_pachinko_phone.png"
+ },
+ "recon_pusher@phone": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#recon\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#recon\", waiting until \"domcontentload",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_recon_pusher_phone.png"
+ },
+ "recon_pachinko@phone": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#recon\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#recon\", waiting until \"domcontentload",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_recon_pachinko_phone.png"
+ },
+ "overview@phone": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#overview\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#overview\", waiting until \"domconte",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_overview_phone.png"
+ },
+ "settings_shops@phone": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#settings\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#settings\", waiting until \"domconte",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_settings_shops_phone.png"
+ },
+ "settings_machines@phone": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#settings\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#settings\", waiting until \"domconte",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_settings_machines_phone.png"
+ },
+ "dialog_export@phone": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#recon\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#recon\", waiting until \"domcontentload",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_dialog_export_phone.png"
+ },
+ "dialog_reason@phone": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#recon\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#recon\", waiting until \"domcontentload",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_dialog_reason_phone.png"
+ },
+ "viewer_photo@phone": {
+  "error": "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8911/#recon\nCall log:\n  - navigating to \"http://127.0.0.1:8911/#recon\", waiting until \"domcontentload",
+  "console": [],
+  "pageerrors": [
+   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "net4xx": [],
+  "shot": "C:\\Users\\Tuilge\\Desktop\\码表线上化\\_tests\\qa\\shots\\local_viewer_photo_phone.png"
+ }
+}

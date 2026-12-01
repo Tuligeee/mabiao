@@ -464,7 +464,7 @@ body {
 .progress { margin: 0; font-size: var(--text-sm); color: var(--ink-3); }
 
 /* ---------------------------------------------------------------- 移动端 */
-@media (max-width: 47.99em) {
+@media (max-width: 767px) {
   .topbar {
     flex-wrap: wrap; block-size: auto;
     gap: var(--space-2); padding: var(--space-3) var(--space-4);
@@ -722,7 +722,7 @@ body {
 }
 
 /* 手机：一行一台，输入更大 */
-@media (max-width: 47.99em) {
+@media (max-width: 767px) {
   .lrow { padding: var(--space-4); }
   .lrow__name { font-size: var(--text-lg); }
   .lrow__inputs { gap: var(--space-3); }
@@ -886,7 +886,7 @@ body[data-scanning="1"] { overflow: hidden; }
 .pick--sm .pick__btn { block-size: var(--ctl-h-sm); font-size: var(--text-sm); }
 .pick--sm .pick__val { max-inline-size: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-@media (max-width: 47.99em) {
+@media (max-width: 767px) {
   .tools { gap: var(--space-1); }
   /* 宝点登录按钮手机上保留 */
     .conn--btn { padding: 5px 9px; font-size: 11px; }
@@ -1212,7 +1212,7 @@ body[data-scanning="1"] { overflow: hidden; }
 .bd-dlg__go { inline-size: 100%; margin-block-end: var(--space-3); }
 
 /* 手机顶栏：两行，第一行品牌 + 工具，第二行导航 */
-@media (max-width: 47.99em) {
+@media (max-width: 767px) {
   .topbar {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -1260,7 +1260,7 @@ body[data-scanning="1"] { overflow: hidden; }
 }
 
 /* 手机：门店用户只有一家店，顶栏不占位显示门店选择器 */
-@media (max-width: 47.99em) {
+@media (max-width: 767px) {
   body[data-role="store"] .tools .pick:first-child { display: none; }
   .tools { flex: 0 0 auto; }
   .conn--btn { flex: none; }
@@ -1268,7 +1268,7 @@ body[data-scanning="1"] { overflow: hidden; }
 }
 
 /* 手机：抄码表卡片压扁，四个数一行 */
-@media (max-width: 47.99em) {
+@media (max-width: 767px) {
   .lrow { padding: var(--space-3); }
   .lrow__id { flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
   .lrow__name { font-size: var(--text-base); }
@@ -1286,7 +1286,7 @@ body[data-scanning="1"] { overflow: hidden; }
 }
 
 /* 手机：再紧一档 */
-@media (max-width: 47.99em) {
+@media (max-width: 767px) {
   .lrow { padding: 10px var(--space-3); border-radius: var(--radius-lg); }
   .lrow__id { gap: 0 var(--space-2); }
   .lrow__prev { flex-basis: auto; margin-inline-start: auto; }
@@ -1297,7 +1297,7 @@ body[data-scanning="1"] { overflow: hidden; }
 }
 
 /* 手机：核对表格变卡片，一机一行卡 */
-@media (max-width: 47.99em) {
+@media (max-width: 767px) {
   .card--flush { background: transparent; border: 0; }
   .tbl { display: block; }
   .tbl thead { display: none; }
@@ -1329,19 +1329,19 @@ body[data-scanning="1"] { overflow: hidden; }
   #view-recon .figure__v { font-size: var(--text-4xl); }
 }
 
-@media (max-width: 47.99em) {
+@media (max-width: 767px) {
   /* 卡片里没内容的格子不占行（比如没填原因时的「原因」） */
   .tbl td:empty { display: none; }
   .tbl td.reason { padding-block-start: var(--space-2); }
 }
 
 /* 手机：表格一律变卡片，避免窄列把中文压成竖排 */
-@media (max-width: 47.99em) {
+@media (max-width: 767px) {
   .tbl td { white-space: normal; }
   .tbl th, .tbl td { inline-size: auto; }
 }
 
-@media (max-width: 47.99em) {
+@media (max-width: 767px) {
   /* 手机上不提供打印二维码（要打印在电脑上做） */
   #btnQr, #qrHint { display: none; }
 }
@@ -1428,7 +1428,7 @@ body[data-scanning="1"] { overflow: hidden; }
 }
 .pic__btn-ico { display: inline-flex; }
 .pic__btn-ico svg { inline-size: 18px; block-size: 18px; }
-@media (max-width: 47.99em) {
+@media (max-width: 767px) {
   .pic__btn { block-size: 44px; font-size: var(--text-base); padding-inline: var(--space-4); }
 }
 
@@ -1456,7 +1456,7 @@ body[data-scanning="1"] { overflow: hidden; }
   inline-size: 100%; block-size: 100%;
   object-fit: contain; display: block;
 }
-.vw__nav, .vw__close, .vw__count, .vw__dl { z-index: 2; }
+.vw__nav, .vw__close, .vw__count, .vw__dl, .vw__del { z-index: 2; }
 .vw__count {
   position: absolute; inset-block-end: 14px; inset-inline-start: 50%; transform: translateX(-50%);
   padding: 4px 14px; border-radius: 999px; background: rgba(0,0,0,.06);
@@ -1480,8 +1480,15 @@ body[data-scanning="1"] { overflow: hidden; }
   border: 1px solid var(--line); font: inherit; font-size: 13px;
   color: var(--ink-1); text-decoration: none; cursor: pointer;
 }
+/* 删照片：放在左下角，和「保存到相册」一头一个，手机上不会挤在一起 */
+.vw__del {
+  position: absolute; inset-block-end: 14px; inset-inline-start: 16px;
+  padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,.92);
+  border: 1px solid var(--line); font: inherit; font-size: 13px;
+  color: var(--bad); cursor: pointer;
+}
 
-@media (max-width: 47.99em) {
+@media (max-width: 767px) {
   .vw { background: #000; }
   /* iOS 的 100vh 比可见区域高，居中后图会被挤偏、上面留一大片黑。
      改成 fixed + inset:0：直接贴着可见区域四边，地址栏收放也不跑偏 */
@@ -1507,6 +1514,11 @@ body[data-scanning="1"] { overflow: hidden; }
     inset-block-end: calc(24px + env(safe-area-inset-bottom));
     inset-inline: auto; inset-inline-start: 50%; transform: translateX(-50%);
     padding: 10px 22px; border-radius: 999px; background: #fff; color: #111;
+  }
+  .vw__del {
+    inset-block-end: calc(24px + env(safe-area-inset-bottom));
+    inset-inline-start: 16px;
+    padding: 10px 18px; border-radius: 999px; background: #fff; color: var(--bad);
   }
 }
 
@@ -1741,3 +1753,662 @@ body[data-scanning="1"] { overflow: hidden; }
   .recon-filter { inline-size: 100%; display: flex; }
   .recon-filter .seg__b { flex: 1; }
 }
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   新视觉层（2026-11-30）：控件 32px / 14px / 圆角 8-10 / 手机底部 tab
+   只覆盖观感，不动结构与逻辑；结构改造按屏推进。
+   ══════════════════════════════════════════════════════════════════════ */
+.btn { border-radius: var(--r-ctl); font-size: 14px; height: var(--ctl-h); padding: 0 12px; }
+.btn--sm { height: var(--ctl-h-sm); padding: 0 10px; font-size: 13px; }
+.btn--primary { box-shadow: none; }
+.btn--primary:hover { background: var(--accent-dk); }
+.nav__item { border-radius: var(--r-ctl); font-size: 14px; padding: 6px 12px; }
+.nav__item[aria-current="page"] { background: var(--accent-bg); color: var(--accent-pr); font-weight: 600; }
+.pick__btn, .conn { border-radius: var(--r-ctl); }
+.card, .pane__card { border-radius: var(--r-card); }
+.topbar { height: 48px; }
+
+/* 手机底部 tab：只在窄屏出现 */
+.tabbar { display: none; }
+@media (max-width: 767px) {
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    display: flex; background: var(--card); border-top: 1px solid var(--line);
+    padding-bottom: 0;
+  }
+  .tabbar__b {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 7px 0 5px; font-size: 11px; color: var(--ink-3);
+    background: none; border: 0; cursor: pointer;
+  }
+  .tabbar__b svg { width: 20px; height: 20px; }
+  .tabbar__b[aria-current="page"] { color: var(--accent); font-weight: 600; }
+  /* 给底部 tab 留出空间 */
+  .main { padding-bottom: 64px; }
+  /* 手机上顶部导航不再显示四个文字项，交给底部 tab */
+  .nav { display: none; }
+}
+
+/* 手机顶栏收敛：只留 品牌 / 门店 / 任务平台 / 退出 */
+@media (max-width: 767px) {
+  .topbar { gap: 8px; padding: 0 12px; flex-wrap: nowrap; height: 52px; }
+  .brand { font-size: 15px; flex: none; }
+  #conn { display: none; }
+  #shopPick { min-width: 0; max-width: 44vw; }
+  #shopPick .pick__btn { max-width: 100%; }
+  .topbar .btn, .topbar a.btn { white-space: nowrap; font-size: 12.5px; padding: 0 6px; }
+  .tools { gap: 5px; min-width: 0; }
+  /* 日期选择必须留在手机上：门店要能填今天和昨天 */
+  #dayPick { display: inline-flex !important; }
+  #dayPick .pick__btn { padding: 0 8px; font-size: 12.5px; }
+  #dayPick .pick__val { font-size: 12.5px; }
+  /* 任务平台只留箭头，把宽度让给日期和门店 */
+  .topbar a.btn[title="回到任务平台"] { font-size: 0; padding: 0 6px; }
+  .topbar a.btn[title="回到任务平台"]::after { content: "↗"; font-size: 13px; }
+  /* 退出也只留字，不换行 */
+  #btnLogout { padding: 0 6px; }
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   ① 填写页表格化（2026-11-30）
+   把「一台机一张卡」压成「一台机一行」：机台/卡头在左，读数横排在右，
+   照片在最右，差异跟在输入框后面。分组标题吸附在顶部。
+   只改布局，不改输入与保存逻辑。
+   ══════════════════════════════════════════════════════════════════════ */
+#entryList {
+  display: block;            /* 旧样式是两列网格，这里强制一列 */
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  overflow: hidden;
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+
+/* 分组标题：像表头一样贴在列表里 */
+#entryList .entry-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 9px 14px;
+  margin: 0;
+  background: var(--hover);
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+#entryList .entry-group__name { font-size: 13px; font-weight: 600; color: var(--ink); }
+#entryList .entry-group__n { font-size: 12px; color: var(--ink-3); }
+
+/* 一行一台机 */
+#entryList .lrow {
+  display: grid;
+  /* 第三列放「缩略图 + 拍照」，原来写死 52px，装不下 48px 缩略图加按钮，会压到输入框上 */
+  grid-template-columns: minmax(140px, 1.2fr) minmax(0, 1.4fr) max-content;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line-2);
+  border-radius: 0;
+  background: var(--card);
+  box-shadow: none;
+}
+#entryList .lrow:last-child { border-bottom: 0; }
+#entryList .lrow:hover { background: var(--hover); }
+
+/* 左：机台名 + 卡头 + 上次读数 */
+#entryList .lrow__id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+#entryList .lrow__name { font-size: 14px; font-weight: 600; color: var(--ink); }
+#entryList .lrow__comm { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+#entryList .lrow__meta { font-size: 11px; color: var(--ink-3); }
+#entryList .lrow__prev { flex: 1 0 100%; font-size: 11.5px; color: var(--ink-3); }
+
+/* 中：读数输入横排（标签 + 输入 + 与上次差） */
+#entryList .lrow__inputs {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+#entryList .lrow__inputs .cell {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 6px;
+  margin: 0;
+}
+#entryList .lrow__inputs .cell__k {
+  font-size: 12px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+#entryList .lrow__inputs .input {
+  width: 104px;
+  height: 32px;
+  padding: 0 8px;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--card);
+}
+#entryList .lrow__inputs .input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+#entryList .lrow__inputs .cell__d {
+  grid-column: 2;
+  text-align: right;
+  font-size: 11px;
+  color: var(--ink-3);
+  min-height: 0;
+  font-variant-numeric: tabular-nums;
+}
+#entryList .lrow__inputs .cell__d[data-neg="true"] { color: var(--bad); }
+
+/* 右：拍照 */
+#entryList .lrow .pic { margin: 0; justify-self: end; }
+#entryList .lrow .pic__btn { height: 30px; padding: 0 9px; font-size: 12.5px; }
+#entryList .lrow .pic__btn-t { display: none; }
+#entryList .lrow .pic__btn-ico svg { width: 16px; height: 16px; }
+
+/* 手机：不要横向挤压，改成两行一格 */
+@media (max-width: 767px) {
+  #entryList .lrow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "id pic" "inputs inputs";
+    gap: 8px 10px;
+    padding: 12px 12px;
+  }
+  #entryList .lrow__id { grid-area: id; }
+  #entryList .lrow .pic { grid-area: pic; }
+  #entryList .lrow__inputs {
+    grid-area: inputs;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  #entryList .lrow__inputs .input { width: 100%; min-width: 88px; }
+  #entryList .lrow__inputs .cell { flex: 1 1 120px; }
+  #entryList .lrow .pic__btn-t { display: inline; }
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   ② 核对页（2026-11-30 v2）：密表格；点一行展开这台机的全部指标
+   ══════════════════════════════════════════════════════════════════════ */
+#view-recon .recon-sum { display: flex; align-items: center; gap: 16px; padding: 14px 16px; }
+#view-recon .figure { display: flex; flex-direction: column; gap: 2px; }
+#view-recon .figure__k { font-size: 12px; color: var(--ink-3); }
+#view-recon .figure__v { font-size: 26px; font-weight: 650; line-height: 1.1;
+  font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+#view-recon .figure__meta { font-size: 12px; color: var(--ink-3); }
+#view-recon .recon-filter { margin-left: auto; }
+
+#view-recon .tbl { font-size: 13px; }
+#view-recon .tbl thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--hover); color: var(--ink-3);
+  font-size: 11.5px; font-weight: 500; text-align: left;
+  padding: 8px 12px; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+#view-recon .tbl thead th.num { text-align: right; }
+#view-recon .tbl tbody td {
+  padding: 8px 12px; border-bottom: 1px solid var(--line-2); vertical-align: middle;
+}
+#view-recon .tbl tbody tr:not(.recon-group):not(.recon-detail) { cursor: pointer; }
+#view-recon .tbl tbody tr:not(.recon-group):not(.recon-detail):hover td { background: var(--hover); }
+#view-recon .tbl tbody tr[data-open] td { background: var(--accent-bg); }
+#view-recon .tbl tbody td.num { text-align: right; font-variant-numeric: tabular-nums; }
+#view-recon .recon-group td { background: var(--hover); border-bottom: 1px solid var(--line); padding: 7px 12px; }
+#view-recon .recon-group__name { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+#view-recon .recon-group__n { font-size: 11.5px; color: var(--ink-3); margin-left: 6px; }
+#view-recon .tbl__mach { font-weight: 600; }
+#view-recon .tbl__pos { font-weight: 600; font-variant-numeric: tabular-nums; }
+#view-recon .tbl__comm { color: var(--ink-3); font-size: 11.5px; }
+#view-recon .recon-win {
+  display: inline-block; margin-left: 6px; padding: 0 6px; height: 18px; line-height: 18px;
+  border-radius: 4px; background: var(--hover); color: var(--ink-3); font-size: 11px;
+}
+#view-recon .recon-win--mute { background: transparent; padding: 0; }
+#view-recon .recon-win--bad { background: var(--warn-bg); color: var(--warn); font-weight: 500; }
+#view-recon .pic-chip {
+  margin-left: 6px; height: 20px; padding: 0 7px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card);
+  font-size: 11px; color: var(--ink-2); cursor: pointer;
+}
+#view-recon .pic-chip[data-has="true"] { border-color: var(--accent); color: var(--accent); }
+#view-recon .pic-chip:disabled { color: var(--ink-4); cursor: default; }
+#view-recon .st { display: inline-flex; align-items: center; gap: 5px; font-size: 12px;
+  color: var(--ink-2); white-space: nowrap; }
+#view-recon .st__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line-3); }
+#view-recon .st[data-tone="ok"] { color: var(--ok); }
+#view-recon .st[data-tone="ok"] .st__dot { background: var(--ok); }
+#view-recon .st[data-tone="bad"] { color: var(--bad); }
+#view-recon .st[data-tone="bad"] .st__dot { background: var(--bad); }
+#view-recon .st[data-tone="warn"] { color: var(--warn); }
+#view-recon .st[data-tone="warn"] .st__dot { background: var(--warn); }
+
+/* 展开区：这台机的全部指标 */
+#view-recon .recon-detail td {
+  background: var(--hover); border-bottom: 1px solid var(--line);
+  padding: 12px 14px;
+}
+#view-recon .rdl {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px 20px; margin: 0;
+}
+#view-recon .rdl__row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+#view-recon .rdl__k { font-size: 12px; color: var(--ink-3); }
+#view-recon .rdl__v {
+  margin: 0; font-size: 13px; font-weight: 600; color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+#view-recon .rdl__v[data-tone="bad"] { color: var(--bad); }
+
+@media (max-width: 767px) {
+  #view-recon .recon-sum { flex-direction: column; align-items: flex-start; gap: 10px; }
+  #view-recon .recon-filter { margin-left: 0; }
+  #view-recon .tbl-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  /* 分段标题（未填 · N 台）只有一格，别让它冒出一个空标签方块 */
+  #view-recon .tbl tr > td:only-child::before { display: none; }
+  #view-recon .rdl { grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   ③ 总部概览（2026-11-30）：指标条 + 各店矩阵 + 今天要处理
+   ══════════════════════════════════════════════════════════════════════ */
+#view-overview .ov-stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px; margin-bottom: 14px;
+}
+#view-overview .ov-stat {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card);
+  padding: 10px 12px;
+}
+#view-overview .ov-stat__k { display: block; font-size: 12px; color: var(--ink-3); }
+#view-overview .ov-stat__v {
+  display: block; margin-top: 2px; font-size: 22px; font-weight: 650;
+  letter-spacing: -.4px; font-variant-numeric: tabular-nums;
+}
+#view-overview .ov-stat__v[data-tone="bad"] { color: var(--bad); }
+#view-overview .ov-stat__v[data-tone="warn"] { color: var(--warn); }
+
+#view-overview .ov-grid {
+  display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, .9fr);
+  gap: 14px; align-items: start;
+}
+#view-overview .ov-main, #view-overview .ov-side {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card);
+  overflow: hidden;
+}
+#view-overview .ov-head {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 11px 14px; border-bottom: 1px solid var(--line);
+}
+#view-overview .ov-head b { font-size: 14px; font-weight: 600; }
+#view-overview .ov-head span { font-size: 12px; color: var(--ink-3); }
+#view-overview .ov-side .ov-head { background: var(--hover); }
+
+#view-overview .ov-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+#view-overview .ov-table th {
+  background: var(--hover); color: var(--ink-3); font-weight: 500; font-size: 11.5px;
+  text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+#view-overview .ov-table th.num { text-align: right; }
+#view-overview .ov-table td { padding: 9px 12px; border-bottom: 1px solid var(--line-2); }
+#view-overview .ov-table tr:last-child td { border-bottom: 0; }
+#view-overview .ov-table td.name { font-weight: 500; white-space: nowrap; }
+#view-overview .ov-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+#view-overview .ov-table tbody tr { cursor: pointer; }
+#view-overview .ov-table tbody tr:hover td { background: var(--hover); }
+#view-overview .ov-table td[data-tone="bad"] { color: var(--bad); font-weight: 600; }
+#view-overview .ov-table td[data-tone="warn"] { color: var(--warn); }
+#view-overview .ov-table td[data-tone="ok"] { color: var(--ink-3); }
+#view-overview .ov-table td[data-tone="mute"] { color: var(--ink-4); }
+
+#view-overview .ov-task {
+  display: flex; align-items: flex-start; gap: 8px; width: 100%;
+  padding: 10px 14px; border-bottom: 1px solid var(--line-2);
+  background: var(--card); text-align: left; cursor: pointer; border-left: 0; border-right: 0; border-top: 0;
+}
+#view-overview .ov-task:last-child { border-bottom: 0; }
+#view-overview .ov-task:hover { background: var(--hover); }
+#view-overview .ov-task .dot { margin-top: 6px; }
+#view-overview .ov-task .dot[data-tone="bad"] { background: var(--bad); }
+#view-overview .ov-task .dot[data-tone="warn"] { background: var(--warn); }
+#view-overview .ov-task__b { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+#view-overview .ov-task__n { font-size: 13px; font-weight: 500; }
+#view-overview .ov-task__d { font-size: 11.5px; color: var(--ink-3); }
+#view-overview .ov-task__v {
+  margin-left: auto; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+#view-overview .ov-task__v[data-tone="bad"] { color: var(--bad); }
+#view-overview .ov-task__v[data-tone="warn"] { color: var(--warn); }
+
+@media (max-width: 767px) {
+  #view-overview .ov-stats { grid-template-columns: 1fr 1fr; }
+  #view-overview .ov-grid { grid-template-columns: 1fr; }
+  #view-overview .ov-tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #view-overview .ov-table { min-width: 520px; }
+}
+
+/* 手机顶栏：任务平台入口让位给日期与门店
+   之前整行撑到 408px（视口 390），把底部 tab 挤到屏幕外，点不到 */
+@media (max-width: 767px) {
+  .topbar a.btn[title="回到任务平台"] { display: none; }
+  .tools { flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
+  #shopPick { max-width: 40vw; }
+}
+
+
+/* ── 手机核对：展开面板与分组标题（2026-11-30） ─────────────────────
+   手机端 .tbl tr 会被转成卡片，展开行原来是「一块浅灰 + 挤成一行的键值」，
+   这里把它改成白底卡片：两列键值、行间虚线，分组标题去掉底色方块。 */
+@media (max-width: 767px) {
+  #view-recon .tbl tr.recon-detail {
+    padding: 12px 14px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg, 12px);
+    margin-block-end: 8px;
+  }
+  #view-recon .tbl tr.recon-detail td {
+    display: block;
+    background: transparent;
+    border: 0;
+    padding: 0;
+  }
+  #view-recon .tbl tr.recon-detail td::before { display: none; }
+
+  #view-recon .rdl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 18px;
+    margin: 0;
+  }
+  #view-recon .rdl__row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 0;
+    border-block-end: 1px dashed var(--line-2);
+  }
+  #view-recon .rdl__k { font-size: 12px; color: var(--ink-3); flex: none; }
+  #view-recon .rdl__v { font-size: 13.5px; font-weight: 600; text-align: right; }
+
+  /* 分组标题：手机上是普通小标题，不要浅灰方块 */
+  #view-recon .tbl tr.recon-group {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    margin-block-end: 6px;
+  }
+  #view-recon .tbl tr.recon-group td {
+    display: block;
+    background: transparent;
+    border: 0;
+    padding: 6px 2px;
+  }
+  #view-recon .recon-group__name { font-size: 13px; }
+}
+
+
+/* ── 筛选段控件：手机上一行放下，不换行、不肥大（2026-11-30） ── */
+#view-recon .recon-filter {
+  padding: 3px;
+  gap: 2px;
+  border-radius: 10px;
+  background: var(--hover);
+}
+#view-recon .recon-filter .seg__b {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  border-radius: 8px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#view-recon .recon-filter .seg__b span {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  opacity: .85;
+}
+#view-recon .recon-filter .seg__b[aria-selected="true"] {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+@media (max-width: 767px) {
+  #view-recon .recon-filter {
+    inline-size: 100%;
+    display: flex;
+  }
+  #view-recon .recon-filter .seg__b {
+    flex: 1 1 0;
+    justify-content: center;
+    height: 32px;
+    padding: 0 6px;
+  }
+  /* 分段标题那一行不要冒空标签方块 */
+  #view-recon .tbl tr > td:only-child::before { content: none !important; }
+}
+
+@media (max-width: 767px) {
+  /* 分段标题（未填 · N 台）：原来是一块灰底 td，手机上被裁成一个小方块 */
+  #reconBody tr.recon-sep {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    margin-block-end: 6px;
+  }
+  #reconBody tr.recon-sep td {
+    display: block;
+    background: transparent;
+    border: 0;
+    padding: 4px 2px;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   ④ 机台管理（2026-11-30）：卡片墙 → 一行一台
+   名称 | 卡头 chips | 操作，行高 44px，hover 浅底，分组标题当表头
+   ══════════════════════════════════════════════════════════════════════ */
+#unitList .machines {
+  display: block;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+#unitList .machine {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.1fr) minmax(0, 1.5fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line-2);
+  border-radius: 0;
+  background: var(--card);
+  box-shadow: none;
+}
+#unitList .machine:last-child { border-bottom: 0; }
+#unitList .machine:hover { background: var(--hover); }
+
+#unitList .machine__head {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; min-width: 0;
+}
+#unitList .machine__name { font-size: 14px; font-weight: 600; margin: 0; letter-spacing: 0; }
+#unitList .machine__meta { font-size: 11.5px; color: var(--ink-3); }
+#unitList .machine__tag {
+  font-size: 10.5px; padding: 0 5px; height: 16px; line-height: 16px;
+  border-radius: 4px; background: var(--hover-2); color: var(--ink-3);
+}
+#unitList .machine__tag--shared { background: var(--accent-bg); color: var(--accent-pr); }
+
+#unitList .machine__comms {
+  display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none;
+}
+#unitList .machine__comms .chip {
+  font-size: 12px; padding: 2px 8px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--card);
+  font-variant-numeric: tabular-nums; color: var(--ink-2);
+}
+#unitList .machine__comms .chip b { font-weight: 500; color: var(--ink-3); }
+
+#unitList .machine__foot {
+  display: flex; gap: 6px; justify-content: flex-end; align-items: center;
+  margin: 0; padding: 0;
+}
+#unitList .machine__foot .btn { height: 28px; padding: 0 10px; font-size: 12.5px; }
+
+/* 分组标题当表头 */
+#unitList .machine-group {
+  display: flex; align-items: baseline; gap: 8px;
+  margin: 0; padding: 10px 14px;
+  background: var(--hover); border: 0; border-bottom: 1px solid var(--line);
+  font-size: 13px; font-weight: 600;
+}
+#unitList .machine-group__n { font-size: 11.5px; font-weight: 400; color: var(--ink-3); }
+#unitList .machine-group__add { margin-left: auto; height: 26px; padding: 0 9px; font-size: 12px; }
+#unitList .brand-group {
+  display: flex; align-items: baseline; gap: 8px;
+  margin: 14px 0 0; padding: 6px 2px;
+  font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+  border: 0;
+}
+#unitList .brand-group__n { font-size: 11.5px; font-weight: 400; color: var(--ink-3); }
+
+/* 门店列表页（总部） */
+#shopPane .tbl td, #shopPane .tbl th { font-size: 13px; }
+#shopPane .pane__head .lede { color: var(--ink-3); }
+
+/* 手机：一行一台改成两行（名称/卡头 + 操作） */
+@media (max-width: 767px) {
+  #unitList .machine {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "head foot" "comms comms";
+    gap: 6px 10px;
+    padding: 10px 12px;
+  }
+  #unitList .machine__head { grid-area: head; }
+  #unitList .machine__comms { grid-area: comms; }
+  #unitList .machine__foot { grid-area: foot; }
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   ⑤ 操作记录抽屉（2026-11-30）
+   ══════════════════════════════════════════════════════════════════════ */
+.scrim--drawer { z-index: 90; }
+.drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 91;
+  width: min(420px, 92vw);
+  background: var(--card); border-left: 1px solid var(--line);
+  box-shadow: -12px 0 32px -18px rgba(31, 35, 41, .28);
+  display: flex; flex-direction: column;
+  transform: translateX(12px); opacity: 0;
+  transition: transform 180ms ease, opacity 180ms ease;
+}
+.drawer[data-open="true"] { transform: none; opacity: 1; }
+.drawer__head {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 14px 16px; border-bottom: 1px solid var(--line);
+}
+.drawer__hb { min-width: 0; }
+.drawer__t { margin: 0; font-size: 15px; font-weight: 600; }
+.drawer__sub { margin: 2px 0 0; font-size: 12px; color: var(--ink-3); }
+.drawer__head .btn { margin-left: auto; }
+.drawer__body { flex: 1; overflow: auto; padding: 6px 0 16px; }
+
+.alist { list-style: none; margin: 0; padding: 0; }
+.alist__i { padding: 10px 16px; border-bottom: 1px solid var(--line-2); }
+.alist__top { display: flex; align-items: baseline; gap: 8px; }
+.alist__t { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.alist__who { font-size: 11.5px; color: var(--ink-3); margin-left: auto; }
+.alist__what { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; }
+.alist__mach { font-size: 13.5px; font-weight: 600; }
+.alist__day { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.alist__chg {
+  display: flex; align-items: baseline; gap: 6px; margin-top: 4px;
+  font-size: 12.5px; font-variant-numeric: tabular-nums;
+}
+.alist__k { color: var(--ink-3); }
+.alist__v { color: var(--ink-2); }
+.alist__v--new { font-weight: 600; color: var(--ink); }
+.alist__arrow { color: var(--ink-4); }
+.alist__note { margin: 4px 0 0; font-size: 12px; color: var(--ink-3); }
+
+
+/* ── 设置页收尾（2026-11-30）：列表更紧、机台一行装下 ── */
+#shopPane .tbl tbody td { padding: 9px 12px; height: 48px; font-size: 13px; }
+#shopPane .tbl thead th { padding: 9px 12px; }
+#shopPane .tbl .input.add-panel__sel { height: 30px; font-size: 12.5px; padding: 0 26px 0 8px; }
+#shopPane .tbl td .btn--sm { height: 28px; padding: 0 10px; font-size: 12.5px; }
+
+/* 机台行：名称与卡头在同一行，不再折到第二行 */
+#unitList .machine {
+  grid-template-columns: minmax(210px, auto) minmax(0, 1fr) auto;
+  padding: 8px 14px;
+}
+#unitList .machine__head { flex-wrap: nowrap; align-items: baseline; }
+#unitList .machine__name { white-space: nowrap; }
+#unitList .machine__comms { flex-wrap: nowrap; overflow: hidden; }
+#unitList .machine__comms .chip { white-space: nowrap; }
+@media (max-width: 767px) {
+  #unitList .machine { grid-template-columns: minmax(0, 1fr) auto; }
+  #unitList .machine__comms { flex-wrap: wrap; }
+}
+
+/* 机台行用 flex：grid 在窄列下会把卡头挤到第二行 */
+#unitList .machine {
+  display: flex;
+  flex-direction: row;      /* 基础样式是 column，必须显式改回 row */
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+}
+#unitList .machine__head { flex: 0 0 auto; }
+#unitList .machine__comms { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+#unitList .machine__foot { flex: 0 0 auto; margin-left: auto; }
+@media (max-width: 767px) {
+  #unitList .machine { flex-wrap: wrap; }
+  #unitList .machine__comms { flex: 1 1 100%; order: 3; }
+}
+
+/* 删除这类危险操作：文字红、不加红框（和表格式后台的习惯一致） */
+#unitList .machine__foot .btn[aria-label*="删除"],
+#shopPane .tbl .btn[aria-label*="删除"],
+#unitList .machine__foot .btn--danger,
+#shopPane .tbl .btn--danger {
+  border-color: transparent;
+  background: transparent;
+  color: var(--bad);
+}
+#unitList .machine__foot .btn[aria-label*="删除"]:hover,
+#shopPane .tbl .btn[aria-label*="删除"]:hover { background: var(--bad-bg); }

@@ -1880,9 +1880,11 @@ async function loadOverview() {
     ((dy && dy.rows) || []).forEach((r) => { yMap[r.shop_id] = r; });
 
     // 指标条
-    const filled = rows.filter((r) => (r.ok || 0) > 0).length;
+    // 已填报 = 这家店今天填过数（不是「可核对」：宝点没取到卡头也算填了）
+    const filled = rows.filter((r) => (r.filled || 0) > 0).length;
     const bad = rows.filter((r) => Math.abs(r.diff_ok || 0) >= 500).length;
-    const miss = rows.filter((r) => !(r.ok > 0)).length;
+    const miss = rows.filter((r) => (r.unfilled || 0) > 0).length;
+    const unfilledUnits = rows.reduce((t, r) => t + (r.unfilled || 0), 0);
     const sum = rows.reduce((t, r) => t + (r.diff_ok || 0), 0);
     const stats = $('ovStats');
     if (stats) {
@@ -1902,13 +1904,15 @@ async function loadOverview() {
     }
 
     $('ovTitle').textContent = '今天 ' + rows.length + ' 家店';
-    $('ovLede').textContent = d.day + ' · 已填报 ' + filled + ' 家 · 还没填完 ' + miss + ' 家';
+    $('ovLede').textContent = d.day + ' · 已填报 ' + filled + ' 家 · 还没填完 ' + miss
+      + ' 家（共 ' + unfilledUnits + ' 台没填）';
 
     // 矩阵
     const body = $('ovBody');
     body.innerHTML = '';
     $('ovEmpty').hidden = rows.length > 0;
     const cmp = (r) => (r.ok > 0 ? r.diff_ok : null);
+    const none = (r) => (r.filled || 0) === 0;   // 一台都没填
     rows.slice().sort((x, y) => Math.abs(cmp(y) || 0) - Math.abs(cmp(x) || 0)).forEach((r) => {
       const tr = el('tr');
       tr.dataset.shop = r.shop_id;
@@ -1922,7 +1926,18 @@ async function loadOverview() {
         else td.dataset.tone = 'ok';
         return td;
       };
-      tr.appendChild(cell(cmp(r), true));
+      const tdToday = none(r) ? (() => {
+        const td = el('td', 'num');
+        td.textContent = '未填';
+        td.dataset.tone = 'mute';
+        return td;
+      })() : (cmp(r) === null ? (() => {
+        const td = el('td', 'num');
+        td.textContent = '已填 · 等卡头';
+        td.dataset.tone = 'mute';
+        return td;
+      })() : cell(cmp(r), true));
+      tr.appendChild(tdToday);
       const y = yMap[r.shop_id];
       tr.appendChild(cell(y && y.ok > 0 ? y.diff_ok : null));
       const td7 = el('td', 'num');
@@ -1930,7 +1945,7 @@ async function loadOverview() {
       td7.dataset.tone = 'mute';
       tr.appendChild(td7);
       const tdM = el('td', 'num');
-      const missN = Math.max(0, (r.units || 0) - (r.ok || 0));
+      const missN = r.unfilled || 0;
       tdM.textContent = missN ? missN + ' 台' : '—';
       if (missN) tdM.dataset.tone = 'mute';
       tr.appendChild(tdM);
@@ -1944,8 +1959,11 @@ async function loadOverview() {
     rows.forEach((r) => {
       if (r.ok > 0 && Math.abs(r.diff_ok) >= 1) {
         list.push({ shop: r.shop, id: r.shop_id, v: r.diff_ok, kind: 'bad' });
-      } else if (!(r.ok > 0)) {
-        list.push({ shop: r.shop, id: r.shop_id, v: null, kind: 'miss', n: r.units });
+      } else if ((r.filled || 0) > 0 && (r.unfilled || 0) > 0) {
+        list.push({ shop: r.shop, id: r.shop_id, v: null, kind: 'partial',
+          n: r.unfilled, filled: r.filled });
+      } else if (!(r.filled > 0)) {
+        list.push({ shop: r.shop, id: r.shop_id, v: null, kind: 'miss', n: r.unfilled });
       }
     });
     list.sort((x, y) => Math.abs(y.v || 1e9) - Math.abs(x.v || 1e9));
@@ -1961,11 +1979,14 @@ async function loadOverview() {
       const box = el('span', 'ov-task__b');
       box.appendChild(el('span', 'ov-task__n', t.shop));
       box.appendChild(el('span', 'ov-task__d',
-        t.kind === 'miss' ? (t.n || 0) + ' 台还没填' : '差异 ' + fmt1(t.v)));
+        t.kind === 'miss' ? (t.n || 0) + ' 台还没填'
+          : t.kind === 'partial' ? '填了 ' + t.filled + ' 台，还有 ' + (t.n || 0) + ' 台没填'
+            : '差异 ' + fmt1(t.v)));
       b.appendChild(box);
       const val = el('span', 'ov-task__v');
-      val.textContent = t.kind === 'miss' ? '未填' : fmt1(t.v);
-      val.dataset.tone = t.kind === 'miss' ? 'warn' : 'bad';
+      val.textContent = t.kind === 'miss' ? '未填'
+        : t.kind === 'partial' ? '未填完' : fmt1(t.v);
+      val.dataset.tone = t.kind === 'bad' ? 'bad' : 'warn';
       b.appendChild(val);
       tasks.appendChild(b);
     });
