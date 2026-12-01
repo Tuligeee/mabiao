@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>填写页 v2 · 对照稿</title>
+<style>
+/* ========== 设计稿外壳（不是产品的一部分） ========== */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:Inter,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  background:#e9ebee;color:#1F2329;-webkit-font-smoothing:antialiased;
+}
+.switchbar{
+  position:fixed;inset:0 0 auto 0;z-index:100;height:48px;
+  display:flex;align-items:center;gap:8px;padding:0 16px;
+  background:#1F2329;color:#fff;font-size:13px;
+}
+.switchbar b{font-weight:600;margin-right:12px}
+.sb-btn{
+  height:28px;padding:0 12px;border:1px solid rgba(255,255,255,.18);
+  background:transparent;color:rgba(255,255,255,.72);border-radius:6px;
+  font:inherit;font-size:12px;cursor:pointer;
+}
+.sb-btn[aria-pressed="true"]{background:#fff;color:#1F2329;border-color:#fff;font-weight:600}
+.sb-grp{display:flex;gap:6px}
+.sb-sep{width:1px;height:18px;background:rgba(255,255,255,.18);margin:0 4px}
+.sb-note{margin-left:auto;color:rgba(255,255,255,.55);font-size:12px}
+
+@media (max-width:640px){
+  .switchbar{gap:6px;padding:0 10px;font-size:12px}
+  .switchbar b{display:none}
+  .sb-note{display:none}
+  .sb-btn{padding:0 10px;white-space:nowrap}
+}
+
+.stage{padding:72px 24px 48px;display:flex;justify-content:center}
+.frame{
+  width:100%;max-width:1440px;background:#F0F1F2;border-radius:12px;overflow:hidden;
+  box-shadow:0 12px 40px -18px rgba(31,35,41,.35);
+}
+body[data-mode="phone"] .frame{max-width:390px;border-radius:0;box-shadow:none}
+body[data-mode="phone"] .stage{padding:48px 0 0}
+body[data-mode="phone"] .m-bar{position:static}
+body[data-mode="phone"] .only-d{display:none!important}
+body[data-mode="desktop"] .only-m{display:none!important}
+
+/* ========== 产品 token（与 app/theme.css 一致） ========== */
+.frame{
+  --bg:#F5F6F7;--card:#fff;--ink:#1F2329;--ink2:#646A73;--ink3:#666D78;
+  --line:#E5E6EB;--line2:#F0F1F2;--accent:#2563EB;--accent-bg:#EEF4FF;
+  --ok:#0F7B3F;--ok-bg:#F3FBF6;--bad:#C0261A;--bad-bg:#FEF3F2;
+  font-size:14px;line-height:1.5714;
+  font-family:Inter,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  color:var(--ink);-webkit-font-smoothing:antialiased;
+}
+.frame .num{font-variant-numeric:tabular-nums}
+
+/* ---------- 顶栏 ---------- */
+.tb{display:flex;align-items:center;gap:20px;height:52px;padding:0 20px;
+  background:var(--card);border-bottom:1px solid var(--line)}
+.tb__brand{font-size:14px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.tb__nav{display:flex;gap:2px}
+.tb__nav a{display:flex;align-items:center;height:28px;padding:0 10px;border-radius:6px;
+  color:var(--ink2);text-decoration:none;font-size:13px}
+.tb__nav a:hover{background:#F7F8F9;color:var(--ink)}
+.tb__nav a[aria-current="page"]{background:var(--accent-bg);color:var(--accent);font-weight:500}
+.tb__right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.tb__pick{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;
+  border:1px solid var(--line);border-radius:6px;background:var(--card);font-size:13px;color:var(--ink)}
+.tb__pick svg{width:12px;height:12px;color:var(--ink3)}
+.tb__ghost{height:30px;padding:0 10px;border:0;background:transparent;border-radius:6px;
+  font:inherit;font-size:13px;color:var(--ink2);cursor:pointer}
+.tb__ghost:hover{background:#F7F8F9;color:var(--ink)}
+
+/* ---------- 页头 ---------- */
+.pg{background:var(--bg);padding:20px 20px 0}
+.pg__row{display:flex;align-items:baseline;gap:12px}
+.pg__t{font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0}
+.pg__sub{font-size:13px;color:var(--ink2)}
+.pg__meta{margin-left:auto;font-size:13px;color:var(--ink2)}
+.pg__meta b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* 细进度条：替代原来的大块 meter，不占高度 */
+.pbar{height:3px;background:var(--line2);border-radius:2px;margin:12px 0 0;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--accent);border-radius:2px}
+
+/* ---------- 筛选条 ---------- */
+.filt{display:flex;align-items:center;gap:6px;padding:14px 0 12px}
+.chip{height:28px;padding:0 12px;border:1px solid var(--line);border-radius:999px;
+  background:var(--card);color:var(--ink2);font:inherit;font-size:13px;cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.chip:hover{border-color:#D5D8DD;color:var(--ink)}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:500}
+.chip span{font-variant-numeric:tabular-nums;opacity:.72}
+.filt__hint{margin-left:auto;font-size:12px;color:var(--ink3);white-space:nowrap}
+
+/* ---------- 台账表（桌面） ---------- */
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
+.tbl th{
+  height:36px;padding:0 12px;text-align:left;font-size:12px;font-weight:400;
+  color:var(--ink2);background:#FAFBFC;border-bottom:1px solid var(--line);white-space:nowrap;
+}
+.tbl th.r,.tbl td.r{text-align:right}
+/* 上次 | 今天 之间一道中性分隔，让「今天要填的」自成一区 */
+.tbl th:nth-child(5),.tbl td:nth-child(5){border-left:1px solid var(--line2)}
+.tbl td{height:52px;padding:0 12px;border-bottom:1px solid var(--line2);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr:hover td{background:#FAFBFC}
+
+.grp td{height:32px;background:#FAFBFC;border-bottom:1px solid var(--line2);
+  font-size:12px;color:var(--ink2);padding:0 12px}
+.grp b{font-size:12px;font-weight:600;color:var(--ink)}
+.grp em{font-style:normal;margin-left:8px;color:var(--ink3)}
+
+.mc{display:flex;align-items:center;gap:8px;min-width:0}
+.mc__n{font-size:14px;font-weight:500;color:var(--ink);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.pos{flex:none;font-size:11px;line-height:18px;padding:0 6px;border-radius:4px;
+  background:#F2F3F5;color:var(--ink2);font-weight:500;font-variant-numeric:tabular-nums}
+.comm{font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+
+.prev{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums;text-align:right}
+.prev--0{color:#B2B6BD}
+
+.inp{width:100%;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:6px;
+  background:var(--card);text-align:right;font:inherit;font-size:15px;font-weight:500;
+  font-variant-numeric:tabular-nums;color:var(--ink);outline:none;
+  transition:border-color .12s ease,box-shadow .12s ease}
+.inp::placeholder{font-weight:400;color:#C3C7CD;font-size:13px}
+.inp:hover{border-color:#D5D8DD}
+.inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+/* 虚线 = 还没做。和「拍照」虚线同一个语言，扫一眼就知道哪几台空着 */
+.inp[data-todo="true"]{border-style:dashed;border-color:#D5D8DD;background:#FBFCFD}
+.inp[data-todo="true"]:hover{border-color:#C3C7CD}
+
+.dif{font-size:13px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.dif[data-s="pos"]{color:var(--ink2)}
+.dif[data-s="zero"]{color:#B2B6BD}
+.dif[data-s="neg"]{color:var(--bad);font-weight:600}
+.dif small{display:block;font-size:11px;font-weight:400;color:var(--bad);letter-spacing:0}
+
+.ph{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:30px;
+  border:1px dashed #D5D8DD;border-radius:6px;background:transparent;color:var(--ink3);
+  font:inherit;font-size:12px;cursor:pointer}
+.ph:hover{border-color:var(--accent);color:var(--accent);background:#F8FAFF}
+.ph[data-done="true"]{border-style:solid;border-color:#DCEFE4;color:var(--ok);
+  background:var(--ok-bg);justify-content:flex-start;padding:0 8px}
+.ph svg{width:14px;height:14px;flex:none}
+
+/* 已上传：缩略图。点开才是完整的图，表里只占一格 */
+.ph.ph--thumb{position:relative;width:48px;height:34px;padding:0;border:1px solid var(--line);
+  border-radius:6px;overflow:hidden;background:#0d0e10;
+  display:flex;align-items:center;justify-content:center}
+.ph.ph--thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ph.ph--thumb:hover{border-color:var(--accent);background:#0d0e10}
+.ph.ph--thumb:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(37,99,235,.28)}
+.ph.ph--thumb::after{content:"";position:absolute;inset:0;border-radius:5px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);pointer-events:none}
+
+.st{display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap}
+.st i{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.st[data-s="todo"]{color:var(--ink3)}
+.st[data-s="saved"]{color:var(--ok)}
+.st[data-s="bad"]{color:var(--bad)}
+
+/* 总部改过的行：行尾一个小标，不进颜色语义，只是来源 */
+.ed{display:inline-block;font-size:11px;line-height:16px;padding:0 5px;margin-right:5px;
+  border-radius:4px;background:#F2F3F5;color:var(--ink2);vertical-align:1px}
+
+/* ---------- 底部提交条 ---------- */
+.foot{
+  position:sticky;bottom:0;display:flex;align-items:center;gap:10px;
+  padding:12px 20px;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);
+  border-top:1px solid var(--line);margin:16px -20px 0;
+}
+.foot__n{font-size:13px;color:var(--ink2)}
+.foot__n b{font-size:15px;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.foot__acts{margin-left:auto;display:flex;gap:8px}
+.btn{height:32px;padding:0 14px;border:1px solid var(--line);border-radius:6px;
+  background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.btn:hover{background:#F7F8F9}
+.btn--p{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn--p:hover{background:#1D4ED8;border-color:#1D4ED8}
+
+/* ==================== 手机 ==================== */
+.m-bar{display:flex;align-items:center;gap:8px;height:48px;padding:0 12px;
+  background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.m-bar .tb__brand{font-size:15px}
+.m-bar__sel{display:flex;align-items:center;gap:4px;height:30px;padding:0 8px;
+  border:1px solid var(--line);border-radius:6px;font-size:12px;color:var(--ink);max-width:150px}
+.m-bar__sel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-bar__d{margin-left:auto;font-size:12px;color:var(--ink2);display:flex;align-items:center;gap:4px}
+
+.m-pg{background:var(--bg);padding:14px 12px 0;min-block-size:620px}
+.m-h{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+.m-h h1{font-size:19px;font-weight:600;margin:0;letter-spacing:-.01em}
+.m-h span{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.m-sub{font-size:12px;color:var(--ink3);margin:2px 0 10px}
+.m-filt{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+.m-filt::-webkit-scrollbar{display:none}
+.m-filt .chip{flex:none;height:26px;font-size:12px;padding:0 10px}
+
+/* 连续台账：一块白底 + hairline 分隔，不一台一张卡 */
+.m-sheet{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.m-grp{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#FAFBFC;
+  border-bottom:1px solid var(--line2);font-size:12px;color:var(--ink2)}
+.m-grp b{color:var(--ink);font-weight:600}
+
+.m-row{padding:10px 12px 9px;border-bottom:1px solid var(--line2)}
+.m-row:last-child{border-bottom:0}
+.m-row__top{display:flex;align-items:center;gap:6px;margin-bottom:7px}
+.m-row__n{font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.m-row__c{margin-left:auto;font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums}
+
+/* 两个字段：标签在框内左侧，数字右对齐，省掉表头 */
+.m-fld{display:flex;align-items:center;gap:6px;flex:1;min-width:0;height:42px;
+  padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--card)}
+.m-fld:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+/* 虚线 = 还没做，与桌面同一个语言 */
+.m-fld:has(.m-fld__i[data-todo="true"]){border-style:dashed;border-color:#D5D8DD;background:#FBFCFD}
+.m-fld__k{flex:none;font-size:12px;color:var(--ink3);font-weight:400}
+.m-fld__i{flex:1;min-width:0;border:0;outline:none;background:transparent;text-align:right;
+  font:inherit;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);
+  padding:0}
+.m-fld__i::placeholder{font-weight:400;font-size:13px;color:#C3C7CD}
+.m-row__mid{display:flex;gap:8px}
+
+/* 底行：上次读数 + 差 + 照片。基准和变化并排，不用滚回去看 */
+.m-row__bot{display:flex;align-items:center;gap:8px;margin-top:7px}
+.m-base{font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-dif{font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink2);flex:none}
+.m-dif[data-s="neg"]{color:var(--bad);font-weight:600}
+.m-dif[data-s="zero"]{color:#B2B6BD}
+.m-ph{margin-left:auto;display:inline-flex;align-items:center;gap:4px;flex:none;
+  border:0;background:transparent;font:inherit;font-size:12px;color:var(--ink3);
+  cursor:pointer;padding:4px 0}
+.m-ph[data-done="true"]{color:var(--ok)}
+.m-ph svg{width:13px;height:13px}
+
+/* 手机上已上传：缩略图顶替「已拍」两个字 */
+.m-ph.m-ph--thumb{margin-left:auto;width:46px;height:34px;padding:0;border:1px solid var(--line);
+  border-radius:6px;overflow:hidden;background:#0d0e10;display:inline-flex;flex:none}
+.m-ph.m-ph--thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.m-ph.m-ph--thumb:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(37,99,235,.28)}
+
+.m-foot{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);
+  backdrop-filter:blur(8px);border-top:1px solid var(--line);margin:12px -12px 0}
+.m-foot__n{font-size:11px;color:var(--ink2);line-height:1.3}
+.m-foot__n b{display:block;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.m-foot .btn{height:40px;padding:0 16px;font-size:14px}
+.m-foot .btn:first-of-type{margin-left:auto}
+
+/* ---------- 身份切换（门店 / 总部） ---------- */
+.tb__seg{display:flex;padding:2px;background:#F2F3F5;border-radius:6px}
+.tb__seg button{height:26px;padding:0 10px;border:0;border-radius:5px;background:transparent;
+  font:inherit;font-size:12px;color:var(--ink2);cursor:pointer}
+.tb__seg button[aria-pressed="true"]{background:#fff;color:var(--ink);font-weight:600;
+  box-shadow:0 1px 2px rgba(31,35,41,.10)}
+body[data-id="store"] .only-hq{display:none!important}
+body[data-id="hq"] .only-store{display:none!important}
+/* 门店只能改自己这家：选择器不给下拉；总部可切 20 家 */
+body[data-id="store"] #pickChev{display:none}
+body[data-id="store"] .m-bar__sel svg{display:none}
+.pick__n{font-size:11px;color:var(--ink2);background:#F2F3F5;border-radius:4px;padding:0 5px;line-height:16px}
+
+/* 总部代填提示：一条说明，不拦操作 */
+.ro-note{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:7px 12px;
+  background:#EEF4FF;border:1px solid #D7E4FB;border-radius:8px;
+  font-size:12px;color:#1E40AF;line-height:1.5}
+.ro-note b{font-weight:600;color:#1B3A8F}
+
+/* ---------- 照片查看器 ---------- */
+.lb{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:24px}
+.lb[hidden]{display:none}
+.lb__scrim{position:absolute;inset:0;background:rgba(20,22,26,.72)}
+.lb__box{position:relative;width:100%;max-width:880px;background:#fff;border-radius:12px;
+  overflow:hidden;box-shadow:0 24px 64px -24px rgba(0,0,0,.55)}
+.lb__img{display:block;width:100%;max-height:66vh;object-fit:contain;background:#0d0e10}
+.lb__bar{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid #E5E6EB}
+.lb__cap{font-size:13px;color:#646A73}
+.lb__cap b{color:#1F2329;font-weight:600}
+.lb__acts{margin-left:auto;display:flex;gap:8px}
+.lb .btn{height:32px;padding:0 14px;border:1px solid #E5E6EB;border-radius:6px;background:#fff;
+  color:#1F2329;font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.lb .btn:hover{background:#F7F8F9}
+.lb .btn--p{background:#2563EB;border-color:#2563EB;color:#fff}
+.lb .btn--p:hover{background:#1D4ED8}
+.lb .btn--bad{color:#C0261A}
+@media (max-width:640px){
+  .lb{padding:12px}
+  .lb__img{max-height:58vh}
+  .lb__bar{flex-wrap:wrap;padding:10px 12px}
+  .lb__cap{flex:1 0 100%;margin-bottom:6px}
+  .lb__acts{margin-left:0;width:100%}
+  .lb .btn{flex:1;height:40px}
+}
+</style>
+</head>
+<body data-mode="desktop" data-id="store">
+
+<div class="switchbar">
+  <b>填写页 v2 · 对照稿</b>
+  <span class="sb-grp">
+    <button class="sb-btn" type="button" id="rS" aria-pressed="true">门店</button>
+    <button class="sb-btn" type="button" id="rH" aria-pressed="false">总部</button>
+  </span>
+  <span class="sb-sep" aria-hidden="true"></span>
+  <span class="sb-grp">
+    <button class="sb-btn" type="button" id="bD" aria-pressed="true">电脑 1440</button>
+    <button class="sb-btn" type="button" id="bM" aria-pressed="false">手机 390</button>
+  </span>
+  <span class="sb-note">身份和设备都能切；数据是鄂州吾悦店的 11 台</span>
+</div>
+
+<div class="stage">
+<div class="frame">
+
+  <!-- ============================== 桌面 ============================== -->
+  <div class="only-d">
+    <div class="tb">
+      <span class="tb__brand">码表核对</span>
+      <nav class="tb__nav">
+        <a href="#" aria-current="page">填写</a>
+        <a class="only-hq" href="#">概览</a>
+        <a href="#">核对</a><a href="#">门店</a>
+      </nav>
+      <div class="tb__right">
+        <span class="tb__pick" id="pickBox">
+          <span id="pickName">纯玩世界鄂州吾悦店</span>
+          <span class="pick__n only-hq">20 家</span>
+          <svg id="pickChev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 7.5 10 12.5 15 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="tb__pick">2026-11-30 周一
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3.5" y="4.5" width="13" height="12" rx="2"/><path d="M3.5 8.5h13M7 3v3M13 3v3" stroke-linecap="round"/></svg>
+        </span>
+        <div class="tb__seg" role="group" aria-label="切换身份">
+          <button type="button" data-role="store" aria-pressed="true">门店</button>
+          <button type="button" data-role="hq" aria-pressed="false">总部</button>
+        </div>
+        <button class="tb__ghost" type="button">退出</button>
+      </div>
+    </div>
+
+    <div class="pg">
+      <div class="pg__row">
+        <h1 class="pg__t" id="pgTitle">填写码表</h1>
+        <span class="pg__sub">推币机 5 台 · 弹珠机 6 台</span>
+        <span class="pg__meta" id="pgMeta">已填 <b>7</b> / 11</span>
+      </div>
+      <div class="pbar" role="progressbar" aria-valuenow="7" aria-valuemin="0" aria-valuemax="11"
+           aria-label="本次已填台数"><i style="width:63.6%"></i></div>
+
+      <p class="ro-note only-hq" style="margin-top:12px">
+        <b>总部代填</b>　你正在改 纯玩世界鄂州吾悦店 的码表；提交仍记成这家店，改动会写进操作记录。
+      </p>
+
+      <div class="filt">
+        <button class="chip" aria-pressed="true" type="button">全部 <span>11</span></button>
+        <button class="chip" aria-pressed="false" type="button">推币机 <span>5</span></button>
+        <button class="chip" aria-pressed="false" type="button">弹珠机 <span>6</span></button>
+        <button class="chip" aria-pressed="false" type="button">只看没填 <span>4</span></button>
+        <span class="filt__hint only-store">表里直接填，回车跳到下一行</span>
+        <span class="filt__hint only-hq">点任意一行看这台机的明细</span>
+      </div>
+
+      <div class="sheet" id="sheetD">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th style="width:246px">机台</th>
+            <th style="width:86px">卡头</th>
+            <th class="r" style="width:102px">上次入</th>
+            <th class="r" style="width:102px">上次出</th>
+            <th class="r" style="width:132px">今天入</th>
+            <th class="r" style="width:132px">今天出</th>
+            <th class="r" style="width:100px">差</th>
+            <th style="width:92px">照片</th>
+            <th style="width:122px">状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="grp"><td colspan="9"><b>推币机</b><em>5 台</em></td></tr>
+
+          <tr>
+            <td><div class="mc"><span class="mc__n">凤凰城</span><span class="pos">P1</span></div></td>
+            <td><span class="comm">733719</span></td>
+            <td class="r"><div class="prev">1,234,567</div></td>
+            <td class="r"><div class="prev">12,004</div></td>
+            <td class="r"><input class="inp" inputmode="numeric" value="1,235,890" aria-label="凤凰城 P1 今天入"></td>
+            <td class="r"><input class="inp" inputmode="numeric" value="12,340" aria-label="凤凰城 P1 今天出"></td>
+            <td class="r"><div class="dif num" data-s="pos">+1,323</div></td>
+            <td><button class="ph" type="button" data-done="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>已拍</button></td>
+            <td><span class="st" data-s="saved"><i></i>已保存</span></td>
+          </tr>
+
+          <tr>
+            <td><div class="mc"><span class="mc__n">可乐风暴</span><span class="pos">P1</span></div></td>
+            <td><span class="comm">733586</span></td>
+            <td class="r"><div class="prev">512,345</div></td>
+            <td class="r"><div class="prev">5,002</div></td>
+            <td class="r"><input class="inp" inputmode="numeric" value="512,980" aria-label="可乐风暴 P1 今天入"></td>
+            <td class="r"><input class="inp" inputmode="numeric" value="5,210" aria-label="可乐风暴 P1 今天出"></td>
+            <td class="r"><div class="dif num" data-s="pos">+635</div></td>
+            <td><button class="ph" type="button" data-done="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>已拍</button></td>
+            <td><span class="st" data-s="saved"><i></i>已保存</span></td>
+          </tr>
+
+          <tr>
+            <td><div class="mc"><span class="mc__n">可乐风暴</span><span class="pos">P2</span></div></td>
+            <td><span class="comm">733670</span></td>
+            <td class="r"><div class="prev">88,120</div></td>
+            <td class="r"><div class="prev prev--0">0</div></td>
+            <td class="r"><input class="inp" inputmode="numeric" data-todo="true" placeholder="填累计" aria-label="可乐风暴 P2 今天入"></td>
+            <td class="r"><input class="inp" inputmode="numeric" data-todo="true" placeholder="填累计" aria-label="可乐风暴 P2 今天出"></td>
+            <td class="r"><div class="dif num" data-s="zero"></div></td>
+            <td><button class="ph" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3"/></svg>拍照</button></td>
+            <td><span class="st" data-s="todo"><i></i>待填</span></td>
+          </tr>
+
+          <tr>
+            <td><div class="mc"><span class="mc__n">碧海传说</span><span class="pos">P4</span></div></td>
+            <td><span class="comm">733622</span></td>
+            <td class="r"><div class="prev">2,020,000</div></td>
+            <td class="r"><div class="prev">21,880</div></td>
+            <td class="r"><input class="inp" inputmode="numeric" value="1,998,230" aria-label="碧海传说 P4 今天入"></td>
+            <td class="r"><input class="inp" inputmode="numeric" value="21,006" aria-label="碧海传说 P4 今天出"></td>
+            <td class="r"><div class="dif num" data-s="neg">-21,770<small>比上次小</small></div></td>
+            <td><button class="ph" type="button" data-done="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>已拍</button></td>
+            <td><span class="st" data-s="bad"><span class="ed">总部改</span><i></i>要确认</span></td>
+          </tr>
+
+          <tr>
+            <td><div class="mc"><span class="mc__n">法老也疯狂</span><span class="pos">合并</span></div></td>
+            <td><span class="comm">4 个卡头</span></td>
+            <td class="r"><div class="prev">4,320,118</div></td>
+            <td class="r"><div class="prev">40,220</div></td>
+            <td class="r"><input class="inp" inputmode="numeric" value="4,325,002" aria-label="法老也疯狂 今天入"></td>
+            <td class="r"><input class="inp" inputmode="numeric" value="40,905" aria-label="法老也疯狂 今天出"></td>
+            <td class="r"><div class="dif num" data-s="pos">+4,884</div></td>
+            <td><button class="ph" type="button" data-done="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>已拍</button></td>
+            <td><span class="st" data-s="saved"><i></i>已保存</span></td>
+          </tr>
+
+          <tr class="grp"><td colspan="9"><b>弹珠机</b><em>6 台</em></td></tr>
+
+          <tr>
+            <td><div class="mc"><span class="mc__n">塔兰弹珠机-001</span></div></td>
+            <td><span class="comm">818249</span></td>
+            <td class="r"><div class="prev">880,120</div></td>
+            <td class="r"><div class="prev">264,036</div></td>
+            <td class="r"><input class="inp" inputmode="numeric" value="881,400" aria-label="塔兰弹珠机-001 今天投币"></td>
+            <td class="r"><input class="inp" inputmode="numeric" value="264,420" aria-label="塔兰弹珠机-001 今天出珠"></td>
+            <td class="r"><div class="dif num" data-s="pos">+1,280</div></td>
+            <td><button class="ph" type="button" data-done="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>已拍</button></td>
+            <td><span class="st" data-s="saved"><i></i>已保存</span></td>
+          </tr>
+
+          <tr>
+            <td><div class="mc"><span class="mc__n">塔兰弹珠机-002</span></div></td>
+            <td><span class="comm">817877</span></td>
+            <td class="r"><div class="prev">756,300</div></td>
+            <td class="r"><div class="prev">226,890</div></td>
+            <td class="r"><input class="inp" inputmode="numeric" data-todo="true" placeholder="填累计" aria-label="塔兰弹珠机-002 今天投币"></td>
+            <td class="r"><input class="inp" inputmode="numeric" data-todo="true" placeholder="填累计" aria-label="塔兰弹珠机-002 今天出珠"></td>
+            <td class="r"><div class="dif num" data-s="zero"></div></td>
+            <td><button class="ph" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3"/></svg>拍照</button></td>
+            <td><span class="st" data-s="todo"><i></i>待填</span></td>
+          </tr>
+
+          <tr>
+            <td><div class="mc"><span class="mc__n">潮弹社弹珠机-001</span></div></td>
+            <td><span class="comm">840411</span></td>
+            <td class="r"><div class="prev">1,020,880</div></td>
+            <td class="r"><div class="prev">306,264</div></td>
+            <td class="r"><input class="inp" inputmode="numeric" value="1,022,140" aria-label="潮弹社弹珠机-001 今天投币"></td>
+            <td class="r"><input class="inp" inputmode="numeric" value="306,700" aria-label="潮弹社弹珠机-001 今天出珠"></td>
+            <td class="r"><div class="dif num" data-s="pos">+1,260</div></td>
+            <td><button class="ph" type="button" data-done="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>已拍</button></td>
+            <td><span class="st" data-s="saved"><i></i>已保存</span></td>
+          </tr>
+
+          <tr>
+            <td><div class="mc"><span class="mc__n">潮弹社弹珠机-002</span></div></td>
+            <td><span class="comm">840409</span></td>
+            <td class="r"><div class="prev">991,450</div></td>
+            <td class="r"><div class="prev">297,435</div></td>
+            <td class="r"><input class="inp" inputmode="numeric" value="992,610" aria-label="潮弹社弹珠机-002 今天投币"></td>
+            <td class="r"><input class="inp" inputmode="numeric" value="297,810" aria-label="潮弹社弹珠机-002 今天出珠"></td>
+            <td class="r"><div class="dif num" data-s="pos">+1,160</div></td>
+            <td><button class="ph" type="button" data-done="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>已拍</button></td>
+            <td><span class="st" data-s="saved"><i></i>已保存</span></td>
+          </tr>
+
+          <tr>
+            <td><div class="mc"><span class="mc__n">西游弹珠机-001</span></div></td>
+            <td><span class="comm">838715</span></td>
+            <td class="r"><div class="prev">640,000</div></td>
+            <td class="r"><div class="prev">192,000</div></td>
+            <td class="r"><input class="inp" inputmode="numeric" data-todo="true" placeholder="填累计" aria-label="西游弹珠机-001 今天投币"></td>
+            <td class="r"><input class="inp" inputmode="numeric" data-todo="true" placeholder="填累计" aria-label="西游弹珠机-001 今天出珠"></td>
+            <td class="r"><div class="dif num" data-s="zero"></div></td>
+            <td><button class="ph" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3"/></svg>拍照</button></td>
+            <td><span class="st" data-s="todo"><i></i>待填</span></td>
+          </tr>
+
+          <tr>
+            <td><div class="mc"><span class="mc__n">西游弹珠机-002</span></div></td>
+            <td><span class="comm">838725</span></td>
+            <td class="r"><div class="prev">612,480</div></td>
+            <td class="r"><div class="prev">183,744</div></td>
+            <td class="r"><input class="inp" inputmode="numeric" data-todo="true" placeholder="填累计" aria-label="西游弹珠机-002 今天投币"></td>
+            <td class="r"><input class="inp" inputmode="numeric" data-todo="true" placeholder="填累计" aria-label="西游弹珠机-002 今天出珠"></td>
+            <td class="r"><div class="dif num" data-s="zero"></div></td>
+            <td><button class="ph" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3"/></svg>拍照</button></td>
+            <td><span class="st" data-s="todo"><i></i>待填</span></td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+
+      <div class="foot">
+        <span class="foot__n">已填 <b>7</b> / 11 台 · 还差 4 台，可先提交已填的</span>
+        <div class="foot__acts">
+          <button class="btn" type="button">保存</button>
+          <button class="btn btn--p" type="button">提交 7 台</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== 手机 ============================== -->
+  <div class="only-m">
+    <div class="m-bar">
+      <span class="tb__brand">码表核对</span>
+      <span class="m-bar__sel"><span id="pickNameM">纯玩世界鄂州吾悦店</span>
+        <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="#666D78" stroke-width="1.6"><path d="M5 7.5 10 12.5 15 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="m-bar__d">11-30
+        <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="#666D78" stroke-width="1.4"><rect x="3.5" y="4.5" width="13" height="12" rx="2"/><path d="M3.5 8.5h13M7 3v3M13 3v3" stroke-linecap="round"/></svg>
+      </span>
+    </div>
+
+    <div class="m-pg">
+      <div class="m-h"><h1 id="pgTitleM">填写码表</h1><span>7 / 11 台</span></div>
+      <p class="m-sub">推币机 5 台 · 弹珠机 6 台</p>
+      <div class="pbar" role="progressbar" aria-valuenow="7" aria-valuemin="0" aria-valuemax="11"
+           aria-label="本次已填台数"><i style="width:63.6%"></i></div>
+
+      <p class="ro-note only-hq" style="margin-top:12px">
+        <b>总部代填</b>　提交仍记成这家店，改动写进操作记录。
+      </p>
+
+      <div class="m-filt" style="margin-top:12px">
+        <button class="chip" aria-pressed="true" type="button">全部 <span>11</span></button>
+        <button class="chip" aria-pressed="false" type="button">推币机 <span>5</span></button>
+        <button class="chip" aria-pressed="false" type="button">弹珠机 <span>6</span></button>
+        <button class="chip" aria-pressed="false" type="button">没填 <span>4</span></button>
+      </div>
+
+      <div class="m-sheet" id="sheetM">
+        <div class="m-grp"><b>推币机</b>5 台</div>
+
+        <div class="m-row">
+          <div class="m-row__top">
+            <span class="m-row__n">凤凰城</span><span class="pos">P1</span>
+            <span class="m-row__c">733719</span>
+          </div>
+          <div class="m-row__mid">
+            <label class="m-fld"><span class="m-fld__k">入</span>
+              <input class="m-fld__i" inputmode="numeric" value="1,235,890" aria-label="凤凰城 P1 今天入"></label>
+            <label class="m-fld"><span class="m-fld__k">出</span>
+              <input class="m-fld__i" inputmode="numeric" value="12,340" aria-label="凤凰城 P1 今天出"></label>
+          </div>
+          <div class="m-row__bot">
+            <span class="m-base">昨 1,234,567 / 12,004</span>
+            <span class="m-dif num" data-s="pos">+1,323</span>
+            <button class="m-ph" type="button" data-done="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>已拍</button>
+          </div>
+        </div>
+
+        <div class="m-row">
+          <div class="m-row__top">
+            <span class="m-row__n">可乐风暴</span><span class="pos">P1</span>
+            <span class="m-row__c">733586</span>
+          </div>
+          <div class="m-row__mid">
+            <label class="m-fld"><span class="m-fld__k">入</span>
+              <input class="m-fld__i" inputmode="numeric" value="512,980" aria-label="可乐风暴 P1 今天入"></label>
+            <label class="m-fld"><span class="m-fld__k">出</span>
+              <input class="m-fld__i" inputmode="numeric" value="5,210" aria-label="可乐风暴 P1 今天出"></label>
+          </div>
+          <div class="m-row__bot">
+            <span class="m-base">昨 512,345 / 5,002</span>
+            <span class="m-dif num" data-s="pos">+635</span>
+            <button class="m-ph" type="button" data-done="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>已拍</button>
+          </div>
+        </div>
+
+        <div class="m-row">
+          <div class="m-row__top">
+            <span class="m-row__n">可乐风暴</span><span class="pos">P2</span>
+            <span class="m-row__c">733670</span>
+          </div>
+          <div class="m-row__mid">
+            <label class="m-fld"><span class="m-fld__k">入</span>
+              <input class="m-fld__i" inputmode="numeric" data-todo="true" placeholder="填累计" aria-label="可乐风暴 P2 今天入"></label>
+            <label class="m-fld"><span class="m-fld__k">出</span>
+              <input class="m-fld__i" inputmode="numeric" data-todo="true" placeholder="填累计" aria-label="可乐风暴 P2 今天出"></label>
+          </div>
+          <div class="m-row__bot">
+            <span class="m-base">昨 88,120 / 0</span>
+            <span class="m-dif num" data-s="zero"></span>
+            <button class="m-ph" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3"/></svg>拍照</button>
+          </div>
+        </div>
+
+        <div class="m-row">
+          <div class="m-row__top">
+            <span class="m-row__n">碧海传说</span><span class="pos">P4</span>
+            <span class="m-row__c">733622</span>
+          </div>
+          <div class="m-row__mid">
+            <label class="m-fld"><span class="m-fld__k">入</span>
+              <input class="m-fld__i" inputmode="numeric" value="1,998,230" aria-label="碧海传说 P4 今天入"></label>
+            <label class="m-fld"><span class="m-fld__k">出</span>
+              <input class="m-fld__i" inputmode="numeric" value="21,006" aria-label="碧海传说 P4 今天出"></label>
+          </div>
+          <div class="m-row__bot">
+            <span class="m-base">昨 2,020,000 / 21,880</span>
+            <span class="m-dif num" data-s="neg">-21,770 比上次小</span>
+            <span class="ed">总部改</span>
+            <button class="m-ph" type="button" data-done="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>已拍</button>
+          </div>
+        </div>
+
+        <div class="m-grp"><b>弹珠机</b>6 台</div>
+
+        <div class="m-row">
+          <div class="m-row__top">
+            <span class="m-row__n">塔兰弹珠机-001</span>
+            <span class="m-row__c">818249</span>
+          </div>
+          <div class="m-row__mid">
+            <label class="m-fld"><span class="m-fld__k">投币</span>
+              <input class="m-fld__i" inputmode="numeric" value="881,400" aria-label="塔兰弹珠机-001 今天投币"></label>
+            <label class="m-fld"><span class="m-fld__k">出珠</span>
+              <input class="m-fld__i" inputmode="numeric" value="264,420" aria-label="塔兰弹珠机-001 今天出珠"></label>
+          </div>
+          <div class="m-row__bot">
+            <span class="m-base">昨 880,120 / 264,036</span>
+            <span class="m-dif num" data-s="pos">+1,280</span>
+            <button class="m-ph" type="button" data-done="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>已拍</button>
+          </div>
+        </div>
+
+        <div class="m-row">
+          <div class="m-row__top">
+            <span class="m-row__n">塔兰弹珠机-002</span>
+            <span class="m-row__c">817877</span>
+          </div>
+          <div class="m-row__mid">
+            <label class="m-fld"><span class="m-fld__k">投币</span>
+              <input class="m-fld__i" inputmode="numeric" data-todo="true" placeholder="填累计" aria-label="塔兰弹珠机-002 今天投币"></label>
+            <label class="m-fld"><span class="m-fld__k">出珠</span>
+              <input class="m-fld__i" inputmode="numeric" data-todo="true" placeholder="填累计" aria-label="塔兰弹珠机-002 今天出珠"></label>
+          </div>
+          <div class="m-row__bot">
+            <span class="m-base">昨 756,300 / 226,890</span>
+            <span class="m-dif num" data-s="zero"></span>
+            <button class="m-ph" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3"/></svg>拍照</button>
+          </div>
+        </div>
+
+        <div class="m-row">
+          <div class="m-row__top">
+            <span class="m-row__n">潮弹社弹珠机-001</span>
+            <span class="m-row__c">840411</span>
+          </div>
+          <div class="m-row__mid">
+            <label class="m-fld"><span class="m-fld__k">投币</span>
+              <input class="m-fld__i" inputmode="numeric" value="1,022,140" aria-label="潮弹社弹珠机-001 今天投币"></label>
+            <label class="m-fld"><span class="m-fld__k">出珠</span>
+              <input class="m-fld__i" inputmode="numeric" value="306,700" aria-label="潮弹社弹珠机-001 今天出珠"></label>
+          </div>
+          <div class="m-row__bot">
+            <span class="m-base">昨 1,020,880 / 306,264</span>
+            <span class="m-dif num" data-s="pos">+1,260</span>
+            <button class="m-ph" type="button" data-done="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>已拍</button>
+          </div>
+        </div>
+
+        <div class="m-row">
+          <div class="m-row__top">
+            <span class="m-row__n">西游弹珠机-001</span>
+            <span class="m-row__c">838715</span>
+          </div>
+          <div class="m-row__mid">
+            <label class="m-fld"><span class="m-fld__k">投币</span>
+              <input class="m-fld__i" inputmode="numeric" data-todo="true" placeholder="填累计" aria-label="西游弹珠机-001 今天投币"></label>
+            <label class="m-fld"><span class="m-fld__k">出珠</span>
+              <input class="m-fld__i" inputmode="numeric" data-todo="true" placeholder="填累计" aria-label="西游弹珠机-001 今天出珠"></label>
+          </div>
+          <div class="m-row__bot">
+            <span class="m-base">昨 640,000 / 192,000</span>
+            <span class="m-dif num" data-s="zero"></span>
+            <button class="m-ph" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3"/></svg>拍照</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="m-foot">
+        <span class="m-foot__n">已填<b>7 / 11</b></span>
+        <button class="btn" type="button">保存</button>
+        <button class="btn btn--p" type="button">提交</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<!-- 照片查看器：点缩略图打开 -->
+<div class="lb" id="lb" hidden>
+  <div class="lb__scrim" data-close></div>
+  <div class="lb__box" role="dialog" aria-modal="true" aria-label="码表照片">
+    <img class="lb__img" id="lbImg" src="" alt="">
+    <div class="lb__bar">
+      <span class="lb__cap" id="lbCap"></span>
+      <div class="lb__acts">
+        <button class="btn btn--bad" type="button">删除</button>
+        <button class="btn" type="button">重拍</button>
+        <button class="btn btn--p" type="button" data-close>关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const bD = document.getElementById('bD'), bM = document.getElementById('bM');
+const rS = document.getElementById('rS'), rH = document.getElementById('rH');
+
+function setMode(m) {
+  document.body.dataset.mode = m;
+  bD.setAttribute('aria-pressed', String(m === 'desktop'));
+  bM.setAttribute('aria-pressed', String(m === 'phone'));
+}
+
+function setRole(r) {
+  document.body.dataset.id = r;
+  const hq = r === 'hq';
+  rS.setAttribute('aria-pressed', String(!hq));
+  rH.setAttribute('aria-pressed', String(hq));
+
+  document.querySelectorAll('.tb__seg button').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.role === r));
+  });
+
+  // 总部和门店都是同一张可填的表：总部的差别在「能切店 + 多一个概览」
+  document.getElementById('pgTitle').textContent = '填写码表';
+  document.getElementById('pgTitleM').textContent = '填写码表';
+  document.getElementById('pgMeta').innerHTML = '已填 <b>7</b> / 11';
+  document.getElementById('pickName').textContent = '纯玩世界鄂州吾悦店';
+  document.getElementById('pickNameM').textContent = hq ? '纯玩世界鄂州吾悦店' : '纯玩世界鄂州吾悦店';
+
+  document.querySelectorAll('.tb__seg button').forEach((b) => {
+    b.title = hq ? '总部：可以改 20 家店' : '门店：只改自己这家';
+  });
+}
+
+bD.addEventListener('click', () => setMode('desktop'));
+bM.addEventListener('click', () => setMode('phone'));
+rS.addEventListener('click', () => setRole('store'));
+rH.addEventListener('click', () => setRole('hq'));
+document.querySelectorAll('.tb__seg button').forEach((b) => {
+  b.addEventListener('click', () => setRole(b.dataset.role));
+});
+
+/* ---------- 已上传：把「已拍」换成真缩略图 ---------- */
+const SHOTS = ['img/meter-1.jpg', 'img/meter-2.jpg', 'img/meter-3.jpg'];
+
+function upgradePhoto(btn, i) {
+  const src = SHOTS[i % SHOTS.length];
+  const row = btn.closest('tr, .m-row');
+  const nameEl = row && row.querySelector('.mc__n, .m-row__n');
+  const posEl = row && row.querySelector('.pos');
+  const name = (nameEl ? nameEl.textContent : '码表') + (posEl ? ' ' + posEl.textContent : '');
+  const label = name + ' 的码表照片';
+
+  btn.classList.add(btn.classList.contains('m-ph') ? 'm-ph--thumb' : 'ph--thumb');
+  btn.innerHTML = '<img src="' + src + '" alt="' + label + '">';
+  btn.dataset.ph = src;
+  btn.dataset.label = label;
+  btn.setAttribute('aria-label', '看 ' + label);
+}
+
+document.querySelectorAll('.ph[data-done="true"]').forEach(upgradePhoto);
+document.querySelectorAll('.m-ph[data-done="true"]').forEach(upgradePhoto);
+
+/* ---------- 照片查看器 ---------- */
+const lb = document.getElementById('lb');
+const lbImg = document.getElementById('lbImg');
+const lbCap = document.getElementById('lbCap');
+let lastFocus = null;
+
+function openLb(btn) {
+  lastFocus = document.activeElement;
+  lbImg.src = btn.dataset.ph;
+  lbImg.alt = btn.dataset.label;
+  lbCap.innerHTML = '<b>' + btn.dataset.label.replace(' 的码表照片', '') + '</b>　今天拍的，原图 1200 × 900';
+  lb.hidden = false;
+  lb.querySelector('[data-close].btn--p').focus();
+}
+function closeLb() {
+  lb.hidden = true;
+  if (lastFocus) lastFocus.focus();
+}
+
+document.addEventListener('click', (e) => {
+  const thumb = e.target.closest('.ph--thumb, .m-ph--thumb');
+  if (thumb) { openLb(thumb); return; }
+  if (e.target.closest('[data-close]')) closeLb();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !lb.hidden) closeLb();
+});
+</script>
+</body>
+</html>
