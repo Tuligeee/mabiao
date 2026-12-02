@@ -1580,6 +1580,19 @@ def shift_day(day: str, n: int) -> str:
     return (date.fromisoformat(day) + timedelta(days=n)).isoformat()
 
 
+def eff_win_from(stored, prev_day, day):
+    """这一条读数实际从哪天算起。
+
+    存下的 win_from 不能跨过已有的上一条读数：补填中间某天时（萍乡 11-30 是 12-02
+    才补的），12-01 存的起点还停在 11-30，照它算会把 11-30 的卡头连算两遍。
+    以上一条读数的次日为准，每一天只落在它自己那行里。
+    """
+    wf = stored or day
+    if prev_day and prev_day >= wf:
+        wf = shift_day(prev_day, 1)
+    return wf if wf <= day else day
+
+
 def card_fetch_set(shop_id: str, day: str, ok: bool, rows: int = 0, err: str = ""):
     """记一笔「这天取过没有」。ok=0 的日子下次提交会自动重试。"""
     with conn() as c:
@@ -1821,12 +1834,15 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             reads[r["unit_id"]] = r
 
     # 这次要算的区间：读数里存了 win_from 就用它（日填=当天，周填=上次次日至今天）；
-    # 老数据没这列 → 只算当天，历史结果不变
+    # 老数据没这列 → 只算当天，历史结果不变。
+    # 补填过中间那天时，起点不能跨过已有的上一条读数（不然那天会被前后两行各算一遍）
     win_of = {}
     for u in units:
         rd0 = reads.get(u["id"])
-        wf = (rd0.get("win_from") if rd0 else None) or day
-        win_of[u["id"]] = wf if wf <= day else day
+        pv0 = prev_of.get(u["id"])
+        win_of[u["id"]] = eff_win_from(
+            rd0.get("win_from") if rd0 else None,
+            pv0["day"] if pv0 else None, day)
     min_start = min([win_of[u["id"]] for u in units] or [day])
 
     with conn() as c:
@@ -2229,10 +2245,10 @@ def entry_view(shop_id: str, day: str, kind: str | None = None) -> dict:
                                 key=lambda x: (x["console_no"] or "~", x["comm_id"]))
         rd = reads.get(u["id"])
         pv = prev_reading(shop_id, u["id"], day)
-        # 这次要填的是哪一段：上次读数的次日 ~ 这天（周填时这里就是 7 天）
-        wf = (rd.get("win_from") if rd else None) or (shift_day(pv["day"], 1) if pv else day)
-        if wf > day:
-            wf = day
+        # 这次要填的是哪一段：上次读数的次日 ~ 这天（周填时这里就是 7 天）；
+        # 补填过中间那天就缩到自己那天，跟核对页一个口径
+        wf = eff_win_from(rd.get("win_from") if rd else None,
+                          pv["day"] if pv else None, day)
         comms = [str(x["comm_id"]) for x in u["comms"]]
         # 卡头 P 位一律按槽位顺序（units.pos）；改卡头 ID 时 console_no 会丢，
         # 以前照抄 console_no 就会让这台排在最后、变成 P5/P10（2026-11-30 修）

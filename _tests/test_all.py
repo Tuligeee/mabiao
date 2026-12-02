@@ -56,8 +56,8 @@ def put_reading(shop_id, uid, day, **kw):
     S.save_readings(shop_id, day, [dict(unit_id=uid, **kw)])
 
 
-def row_of(shop_id, day, name):
-    d = S.recon(shop_id, day, "pachinko")
+def row_of(shop_id, day, name, kind="pachinko"):
+    d = S.recon(shop_id, day, kind)
     for r in d["rows"]:
         if r["name"] == name:
             return r, d
@@ -963,7 +963,7 @@ def t_fetch_window_days():
 
 
 def t_week_base_snapshot():
-    """窗口里后来补插一条读数：基准仍取窗口起点前一天，两边不错位。"""
+    """窗口中间后补一条读数：后面那行从补的那天次日算起，不再重复算。"""
     sid = mk_shop("测试店-窗口基准")
     uid = mk_unit(sid, "基弹珠机-001", brand="基")
     attach_comm(sid, uid, "C970")
@@ -973,15 +973,50 @@ def t_week_base_snapshot():
         d = "2026-12-%02d" % i
         card(sid, d, "C970", up_native=10)
         S.card_fetch_set(sid, d, 1, 1)
-    # 总部事后往窗口中间补了一条：不该改变这次填数的区间和基准
+    # 总部事后往窗口中间补了一条（12-02~12-04 共 30，所以补 130）
     with S.conn() as c:
-        c.execute("INSERT INTO readings(shop_id,unit_id,day,in_r,updated_at) "
-                  "VALUES(?,?,'2026-12-04',120,?)", (sid, uid, S.now()))
+        c.execute("DELETE FROM readings WHERE shop_id=? AND unit_id=? AND day='2026-12-04'",
+                  (sid, uid))
+    put_reading(sid, uid, "2026-12-04", in_r=130)
     r, _ = row_of(sid, "2026-12-08", "基弹珠机-001")
-    eq(r["win_days"], 7, "窗口不变")
-    eq(r["meter_in"], 70, "基准仍是 12-01 的 100")
-    eq(r["up"], 70, "7 天上币之和")
+    eq(r["win_from"], "2026-12-05", "补了 12-04，这行就从 12-05 算起")
+    eq(r["win_days"], 4, "12-05 ~ 12-08 共 4 天")
+    eq(r["meter_in"], 40, "基准是补进来的 12-04 那条 130")
+    eq(r["up"], 40, "只算 12-05 ~ 12-08 的上币")
     eq(r["diff"], 0, "两边对得上")
+    # 补进来的那天自己也只算 12-02~12-04，两天口径不重叠
+    r4, _ = row_of(sid, "2026-12-04", "基弹珠机-001")
+    eq(r4["meter_in"], 30, "12-04 减 12-01 的 100")
+    eq(r4["up"], 30, "12-02 ~ 12-04 的上币")
+    eq(r4["diff"], 0, "补的那天也对得上")
+
+
+def t_backfill_no_double():
+    """补填中间那天后，后面那天只算自己（萍乡 12-01 的坑：11-30 被算两遍）。"""
+    sid = mk_shop("测试店-补填")
+    uid = mk_unit(sid, "补推币机-001", kind="pusher")
+    attach_comm(sid, uid, "C990")
+    for d, up in (("2026-11-29", 30), ("2026-11-30", 30), ("2026-12-01", 40)):
+        card(sid, d, "C990", up_native=up)
+        S.card_fetch_set(sid, d, 1, 1)
+    # 顺序照萍乡来：11-29 先填（而且抄成了 11-30 的值），12-01 接着填，11-30 第二天才补
+    put_reading(sid, uid, "2026-11-29", in_r=130, out_r=0)
+    put_reading(sid, uid, "2026-12-01", in_r=170, out_r=0)
+    r0, _ = row_of(sid, "2026-12-01", "补推币机-001", kind="pusher")
+    eq(r0["win_days"], 2, "补填前：窗口跨 11-30 ~ 12-01")
+    eq(r0["meter_in"], 40, "补填前：基数还是被抄错的 11-29")
+    eq(r0["diff"], 30, "补填前：11-30 那天被算成误差")
+    put_reading(sid, uid, "2026-11-30", in_r=130, out_r=0)
+    r, _ = row_of(sid, "2026-12-01", "补推币机-001", kind="pusher")
+    eq(r["win_from"], "2026-12-01", "补填后：窗口缩到当天")
+    eq(r["win_days"], 1, "不能再把 11-30 算一遍")
+    eq(r["up"], 40, "只算 12-01 的上币")
+    eq(r["meter_in"], 40, "减的是 11-30 的 130")
+    eq(r["diff"], 0, "两边对得上")
+    # 11-30 自己那行也只算一天，不跨到 11-29
+    r30, _ = row_of(sid, "2026-11-30", "补推币机-001", kind="pusher")
+    eq(r30["win_days"], 1, "11-30 只算自己")
+    eq(r30["up"], 30, "11-30 当天的上币")
 
 
 def t_unfilled_meta():
@@ -1053,7 +1088,8 @@ CASES = [
     ("周填：缺数不给半截数", t_week_missing),
     ("旧数据保持单日口径", t_week_legacy_single_day),
     ("提交只补上次填到今天", t_fetch_window_days),
-    ("窗口里补数不改基准", t_week_base_snapshot),
+    ("窗口里补数缩到补的那天", t_week_base_snapshot),
+    ("补填中间天后不双算", t_backfill_no_double),
     ("未填机台带上次填报", t_unfilled_meta),
 ]
 
