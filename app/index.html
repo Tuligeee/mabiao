@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>码表核对</title>
 <link rel="stylesheet" href="theme.css?v=188">
-<link rel="stylesheet" href="app.css?v=199">
+<link rel="stylesheet" href="app.css?v=202">
 </head>
 <body>
 <a class="skip" href="#main">跳到主内容</a>
@@ -68,13 +68,19 @@
         <ul class="pick__pop" id="shopPop" role="listbox" tabindex="-1" hidden></ul>
       </div>
 
-      <div class="pick pick--sm" id="dayPick" hidden>
-        <button class="pick__btn" type="button" id="dayBtn"
-                aria-haspopup="dialog" aria-expanded="false" aria-label="选择日期">
-          <span class="pick__val mono" id="dayVal">-</span>
-          <svg class="pick__chev" viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3.5 8.5h13M7 3v3M13 3v3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <div class="datebar" id="dayPick" hidden>
+        <button class="dstep" type="button" id="dayPrev" aria-label="前一天">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12.5 5 7.5 10l5 5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
-        <div class="dp__pop" id="dayPop" hidden></div>
+        <button class="tb__date" type="button" id="dayBtn"
+                aria-haspopup="dialog" aria-expanded="false" aria-label="选择日期">
+          <span class="tb__dateTxt mono" id="dayVal"></span>
+          <svg class="tb__dateIco" viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3.5 8.5h13M7 3v3M13 3v3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </button>
+        <button class="dstep" type="button" id="dayNext" aria-label="后一天">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7.5 5l5 5-5 5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="cal" id="dayPop" role="dialog" aria-label="选择日期" hidden></div>
       </div>
 
       <button class="conn conn--btn" type="button" id="conn" data-state="idle">
@@ -115,7 +121,10 @@
         <span class="hd__sub" id="entryLede"></span>
         <span class="hd__meta" id="entryMeta"></span>
       </div>
-      <div class="pbar" id="entryProgress" hidden><i id="progBar"></i></div>
+      <div class="pbar-row" id="entryProgress" hidden>
+        <div class="pbar"><i id="progBar"></i></div>
+        <span class="pbar-row__n" id="entryPbarN"></span>
+      </div>
 
       <div class="filt" id="entryChips" hidden>
         <button class="fchip" type="button" data-f="all" aria-pressed="true">全部 <span id="nkAll">0</span></button>
@@ -135,13 +144,8 @@
         </div>
       </section>
 
-      <div class="lwrap">
-        <div class="lhead" id="entryHead" hidden>
-          <span>机台</span><span>卡头</span><span>上次</span><span>今天</span>
-          <span class="r">差</span><span>照片</span><span>状态</span>
-        </div>
-        <ul class="ledger" id="entryList"></ul>
-      </div>
+      <div class="etables" id="entryTables"></div>
+      <div class="mcards" id="entryCards" hidden></div>
 
       <div class="note" id="entryNote" hidden>
         <svg class="note__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 18 17H2L10 2.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 8v4M10 14.2v.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -174,10 +178,18 @@
       </div>
 
       <div class="card recon-sum">
+        <div class="figure-wrap">
         <div class="figure">
         <span class="figure__k">误差合计 · 可核对行</span>
         <span class="figure__v" id="fDiff">0</span>
           <span class="figure__meta" id="fMeta">-</span>
+        </div>
+        <div class="vbar" id="reconBar" aria-hidden="true"><i data-t="ok"></i><i data-t="bad"></i><i data-t="warn"></i></div>
+        <div class="vlegend" id="reconLegend">
+          <span data-t="ok"><b id="nOk">0</b> 一致</span>
+          <span data-t="bad"><b id="nBad">0</b> 有误差</span>
+          <span data-t="warn"><b id="nWarn">0</b> 没填</span>
+        </div>
         </div>
         <div class="seg recon-filter" id="reconFilter" role="tablist" aria-label="显示范围">
           <button class="seg__b" type="button" role="tab" data-f="filled" aria-selected="true">本次已填 <span id="nFilled">0</span></button>
@@ -283,8 +295,8 @@
 </div>
 
 <script src="vendor/jsQR.js"></script>
-  <script src="ui.js?v=120"></script>
-<script src="app.js?v=213"></script>
+  <script src="ui.js?v=121"></script>
+<script src="app.js?v=216"></script>
 
   <nav class="tabbar" id="tabbar" aria-label="底部导航">
     <button class="tabbar__b" type="button" data-view="entry" aria-current="page">

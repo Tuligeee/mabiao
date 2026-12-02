@@ -219,6 +219,177 @@ const UI = (() => {
     return { set(v) { sel = v; valueEl.textContent = fmtLabel(v); } };
   }
 
+  /* ------------------------------------------------ 顶栏日期条 + 月历 */
+  // 填写/核对共用一个「营业日」：‹ 2026年12月2日 周三 ›，点日期出月历。
+  // 能改哪几天由服务端 can_edit 决定（门店只有今天/昨天，总部不限），这里只管选。
+  const WEEK_SUN = ['日', '一', '二', '三', '四', '五', '六'];
+
+  function dayBar({ btn, pop, valueEl, prevBtn, nextBtn, value, onChange, max, min, hint }) {
+    let sel = value || '';
+    let view = sel ? new Date(sel + 'T00:00:00') : new Date();
+
+    const isoOf = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    const parse = (v) => new Date(v + 'T00:00:00');
+    const shift = (v, n) => { const d = parse(v); d.setDate(d.getDate() + n); return isoOf(d); };
+    const longOf = (v) => {
+      const d = parse(v);
+      return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + WEEK_SUN[d.getDay()];
+    };
+    const shortOf = (v) => v.slice(5) + ' 周' + WEEK_SUN[parse(v).getDay()];
+    const bounds = () => ({
+      lo: typeof min === 'function' ? min() : (min || ''),
+      hi: typeof max === 'function' ? max() : (max || ''),
+    });
+    const hintText = () => (typeof hint === 'function' ? hint() : (hint || ''));
+
+    function paint() {
+      if (!sel) return;
+      // 桌面读完整日期，手机只读 12-02 周三；屏幕阅读器只读长的那份
+      valueEl.innerHTML = '<span class="d-long">' + longOf(sel) + '</span>'
+        + '<span class="d-short" aria-hidden="true">' + shortOf(sel) + '</span>';
+      btn.setAttribute('aria-label', '选择日期，当前 ' + longOf(sel));
+      const b = bounds();
+      if (prevBtn) prevBtn.disabled = !!b.lo && shift(sel, -1) < b.lo;
+      if (nextBtn) nextBtn.disabled = !!b.hi && shift(sel, 1) > b.hi;
+    }
+
+    function close() {
+      pop.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('click', outside, true);
+    }
+    function outside(e) {
+      if (pop.contains(e.target) || btn.contains(e.target)) return;
+      if (prevBtn && prevBtn.contains(e.target)) return;
+      if (nextBtn && nextBtn.contains(e.target)) return;
+      close();
+    }
+    function choose(v) {
+      const same = v === sel;
+      sel = v;
+      paint();
+      close();
+      btn.focus();
+      if (!same) onChange(v);
+    }
+    function step(n) {
+      const b = bounds();
+      let v = shift(sel, n);
+      if (b.lo && v < b.lo) v = b.lo;
+      if (b.hi && v > b.hi) v = b.hi;
+      if (v !== sel) {
+        if (!pop.hidden) close();
+        sel = v;
+        paint();
+        onChange(v);
+      }
+    }
+
+    function render() {
+      const b = bounds();
+      const todayIso = isoOf(new Date());
+      const y = view.getFullYear();
+      const m = view.getMonth();
+      pop.innerHTML = '';
+
+      const head = el('div', 'cal__h');
+      const nav = (k, text, label) => {
+        const nb = el('button', 'cal__nav', text);
+        nb.type = 'button';
+        nb.setAttribute('aria-label', label);
+        nb.addEventListener('click', () => {
+          let y2 = view.getFullYear();
+          let m2 = view.getMonth();
+          if (k === 'm-1') m2 -= 1;
+          if (k === 'm1') m2 += 1;
+          if (k === 'y-1') y2 -= 1;
+          if (k === 'y1') y2 += 1;
+          if (m2 < 0) { m2 = 11; y2 -= 1; }
+          if (m2 > 11) { m2 = 0; y2 += 1; }
+          view = new Date(y2, m2, 1);
+          render();
+        });
+        head.appendChild(nb);
+      };
+      nav('y-1', '«', '上一年');
+      nav('m-1', '‹', '上一月');
+      head.appendChild(el('span', 'cal__t2', y + '年' + (m + 1) + '月'));
+      nav('m1', '›', '下一月');
+      nav('y1', '»', '下一年');
+      pop.appendChild(head);
+
+      const grid = el('div', 'cal__g');
+      WEEK_SUN.forEach((w) => grid.appendChild(el('span', 'cal__w', w)));
+      const lead = new Date(y, m, 1).getDay();
+      for (let i = 0; i < lead; i++) grid.appendChild(el('span', 'cal__blank', ''));
+      const dim = new Date(y, m + 1, 0).getDate();
+      for (let d = 1; d <= dim; d++) {
+        const v = isoOf(new Date(y, m, d));
+        const day = el('button', 'cal__d', String(d));
+        day.type = 'button';
+        day.dataset.iso = v;
+        if (v === sel) { day.dataset.on = '1'; day.setAttribute('aria-current', 'date'); }
+        if (v === todayIso) day.dataset.today = '1';
+        if ((b.hi && v > b.hi) || (b.lo && v < b.lo)) {
+          day.disabled = true;
+          day.dataset.off = '1';
+        } else {
+          day.setAttribute('aria-label', longOf(v));
+          day.addEventListener('click', () => choose(v));
+        }
+        grid.appendChild(day);
+      }
+      pop.appendChild(grid);
+
+      const foot = el('div', 'cal__f');
+      const jump = (b.hi && b.hi < todayIso) ? b.hi : todayIso;
+      const back = el('button', 'cal__t', jump === todayIso ? '回到今天' : '回到最近一天');
+      back.type = 'button';
+      back.addEventListener('click', () => choose(jump));
+      foot.appendChild(back);
+      const h = hintText();
+      if (h) foot.appendChild(el('span', 'cal__n', h));
+      pop.appendChild(foot);
+    }
+
+    function open() {
+      if (sel) {
+        const d = parse(sel);
+        view = new Date(d.getFullYear(), d.getMonth(), 1);
+      }
+      render();
+      pop.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      setTimeout(() => document.addEventListener('click', outside, true), 0);
+      const f = pop.querySelector('[data-on="1"]') || pop.querySelector('.cal__d:not([disabled])');
+      if (f) f.focus();
+    }
+
+    btn.addEventListener('click', () => (pop.hidden ? open() : close()));
+    btn.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (pop.hidden) open(); }
+      if (e.key === 'Escape') close();
+    });
+    pop.addEventListener('keydown', (e) => {
+      const days = [...pop.querySelectorAll('.cal__d[data-iso]:not([disabled])')];
+      const i = days.indexOf(document.activeElement);
+      if (e.key === 'Escape') { close(); btn.focus(); return; }
+      if (i < 0) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); days[Math.min(days.length - 1, i + 1)].focus(); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); days[Math.max(0, i - 1)].focus(); }
+      if (e.key === 'ArrowDown') { e.preventDefault(); days[Math.min(days.length - 1, i + 7)].focus(); }
+      if (e.key === 'ArrowUp') { e.preventDefault(); days[Math.max(0, i - 7)].focus(); }
+    });
+    if (prevBtn) prevBtn.addEventListener('click', () => step(-1));
+    if (nextBtn) nextBtn.addEventListener('click', () => step(1));
+
+    paint();
+    return {
+      set(v) { sel = v; paint(); },
+      close,
+    };
+  }
+
   /* ---------------------------------------------------------- 确认框 */
   function confirm({ title, body, warn = null, okText = '确定', cancelText = '取消',
                     danger = false, extraCheckbox = null }) {
@@ -425,5 +596,5 @@ const UI = (() => {
     return { set(a, b) { start = a; end = b || ''; phase = 'start'; valueEl.textContent = label(); } };
   }
 
-  return { picker, datePicker, dateRangePicker, confirm, toast, el, iso, CHEV };
+  return { picker, datePicker, dayBar, dateRangePicker, confirm, toast, el, iso, CHEV };
 })();

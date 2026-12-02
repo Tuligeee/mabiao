@@ -509,7 +509,7 @@ async function loadEntry() {
   S.entry = S.allRows.filter((r) => r.active !== false);
 
   $('confirmPanel').hidden = true;
-  $('entryList').hidden = false;
+  setEntryHidden(false);
 
   if (!S.allRows.length) {
     renderEntry();
@@ -534,7 +534,7 @@ async function loadEntry() {
   $('entryLede').textContent = bits.join(' · ');
   if (!S.confirmed) {
     $('confirmPanel').hidden = false;
-    $('entryList').hidden = true;
+    setEntryHidden(true);
     renderConfirm();
   } else {
     renderEntry();
@@ -729,7 +729,7 @@ function renderEntry() {
 }
 
 function focusUnit(uid) {
-  const li = document.querySelector('.lrow[data-unit="' + uid + '"]');
+  const li = document.querySelector('#entryTables [data-unit="' + uid + '"], #entryCards [data-unit="' + uid + '"]');
   if (!li) return;
   li.scrollIntoView({ block: 'center', behavior: 'smooth' });
   li.dataset.hit = 'true';
@@ -830,7 +830,7 @@ function makeCell(row, field, label, prevField, onChange, ro) {
   input.addEventListener('keydown', (e) => {
     if (ro || e.key !== 'Enter') return;
     e.preventDefault();
-    const all = [...document.querySelectorAll('#entryList .input--num')];
+    const all = [...document.querySelectorAll('#entryTables .input--num, #entryCards .input--num')];
     const i = all.indexOf(input);
     if (i >= 0 && i < all.length - 1) all[i + 1].focus();
     else $('btnSave').focus();
@@ -1554,6 +1554,29 @@ function renderRecon() {
   if ((d.rows || []).some((r) => (r.win_days || 1) > 1)) {
     $('reconLede').textContent += ' · 每行按各自区间';
   }
+
+  // 结论条：一致 / 有误差 / 没填 三段
+  (function () {
+    var okN = 0, badN = 0, warnN = 0;
+    (d.rows || []).forEach(function (r) {
+      var has = function (v) { return typeof v === 'number' && isFinite(v); };
+      var filled = has(r.in_r) || has(r.out_r) || has(r.p_tokens)
+        || has(r.p_out) || has(r.p_cards);
+      if (!filled) { warnN++; return; }
+      if (r.diff !== null && r.diff !== undefined && Math.abs(r.diff) > diffTol()) badN++;
+      else okN++;
+    });
+    var tot = okN + badN + warnN || 1;
+    var bar = $('reconBar');
+    if (bar) {
+      bar.querySelector('[data-t="ok"]').style.width = (okN / tot * 100) + '%';
+      bar.querySelector('[data-t="bad"]').style.width = (badN / tot * 100) + '%';
+      bar.querySelector('[data-t="warn"]').style.width = (warnN / tot * 100) + '%';
+    }
+    [['nOk', okN], ['nBad', badN], ['nWarn', warnN]].forEach(function (x) {
+      var n = $(x[0]); if (n) n.textContent = String(x[1]);
+    });
+  })();
 
   const pach = S.kind === 'pachinko';
   // 空壳机台（没卡头也没读数）不进核对表——历史拆分留下的残骸
@@ -2592,10 +2615,7 @@ async function renderUnits() {
   const wrap = $('unitList');
   wrap.innerHTML = '';
 
-
-
   if (!d.rows.length) {
-    // 选了新增就给表单（空店铺没有分组标题，表单得单独渲染）
     if (ADD_KIND) {
       wrap.appendChild(addMachineForm(ADD_KIND, null));
       return;
@@ -2619,64 +2639,224 @@ async function renderUnits() {
     return;
   }
 
-  const mkHead = (title, count, kind, brand) => {
-    const head = el('h2', 'machine-group');
-    head.appendChild(el('span', null, title));
-    head.appendChild(el('span', 'machine-group__n', count + ' 台'));
-    const addBtn = el('button', 'btn btn--sm btn--quiet machine-group__add', '+ 新增');
-    addBtn.type = 'button';
-    addBtn.setAttribute('aria-label', '新增一台' + title);
-    addBtn.addEventListener('click', () => {
-      const same = ADD_KIND === kind && ADD_BRAND === brand;
+  // ---------- 一张表：大类头（含新增）+ 列头 + 每台机一行 ----------
+  const makeTable = (title, rows, kind) => {
+    const sec = el('section', 'etbl-wrap mtbl-wrap');
+    const tbl = el('table', 'etbl mtbl');
+    const cg = document.createElement('colgroup');
+    [250, 0, 620].forEach((w) => {
+      const c = document.createElement('col');
+      if (w) c.style.width = w + 'px';
+      cg.appendChild(c);
+    });
+    tbl.appendChild(cg);
+
+    const thead = el('thead');
+    const hr = el('tr', 'mtbl__kind');
+    const th = el('th');
+    th.colSpan = 3;
+    const bar = el('span', 'mtbl__bar');
+    bar.appendChild(el('b', null, title));
+    bar.appendChild(el('span', 'etbl__cnt', rows.length + ' 台'));
+    const add = el('button', 'btn btn--sm btn--quiet mtbl__add', '+ 新增');
+    add.type = 'button';
+    add.setAttribute('aria-label', '新增一台' + title);
+    add.addEventListener('click', () => {
+      const same = ADD_KIND === kind;
       ADD_KIND = same ? null : kind;
-      ADD_BRAND = same ? null : (brand || null);
+      ADD_BRAND = null;
       renderUnits();
     });
-    head.appendChild(addBtn);
-    return head;
+    bar.appendChild(add);
+    th.appendChild(bar);
+    hr.appendChild(th);
+    thead.appendChild(hr);
+
+    const hr2 = el('tr');
+    ['机台', '卡头通讯 ID', '操作'].forEach((h) => {
+      const t = el('th', null, h);
+      t.scope = 'col';
+      hr2.appendChild(t);
+    });
+    thead.appendChild(hr2);
+    tbl.appendChild(thead);
+
+    const tb = el('tbody');
+    if (ADD_KIND === kind) {
+      const tr = el('tr');
+      const td = el('td');
+      td.colSpan = 3;
+      td.appendChild(addMachineForm(kind, kind === 'pachinko' ? ADD_BRAND : null));
+      tr.appendChild(td);
+      tb.appendChild(tr);
+    }
+    rows.forEach((g) => tb.appendChild(machineRow(g)));
+    tbl.appendChild(tb);
+    sec.appendChild(tbl);
+    return sec;
   };
 
-  const mkGrid = (rows) => {
-    const grid = el('div', 'machines');
-    rows.forEach((g) => {
-      const card = el('article', 'machine');
-      if (EDIT_KEY === g.key) renderMachineEdit(card, g);
-      else renderMachineView(card, g);
-      grid.appendChild(card);
+  const machineRow = (g) => {
+    const tr = el('tr', 'mtr');
+    tr.dataset.key = g.key;
+    if (g.active === false) tr.dataset.off = 'true';
+
+    if (EDIT_KEY === g.key) {
+      const td = el('td');
+      td.colSpan = 3;
+      const box = el('div', 'mform');
+      td.appendChild(box);
+      tr.appendChild(td);
+      renderMachineEdit(box, g);
+      return tr;
+    }
+
+    const tdN = el('td', 'mtr__name');
+    tdN.appendChild(el('span', 'etbl__name', g.key));
+    const meta = [];
+    if (g.active === false) meta.push('已停用');
+    meta.push(g.heads + ' 个卡头');
+    if (g.merged) meta.push('共用码表');
+    if (g.brand) meta.push(g.brand);
+    tdN.appendChild(el('span', 'etbl__meta', meta.join(' · ')));
+    tr.appendChild(tdN);
+
+    const tdC = el('td', 'mtr__comms');
+    (g.pcomms || []).forEach((x) => {
+      tdC.appendChild(el('span', 'mchip', (x.p || '未标') + '：' + x.comm));
     });
-    return grid;
+    tr.appendChild(tdC);
+
+    tr.appendChild(machineActs(g));
+    return tr;
+  };
+
+  const machineActs = (g) => {
+    const td = el('td', 'mtr__acts');
+    const box = el('div', 'acts');
+    const isOff = g.active === false;
+
+    const edit = el('button', 'btn btn--sm act-edit', '编辑');
+    edit.type = 'button';
+    edit.setAttribute('aria-label', '编辑机台 ' + g.key);
+    edit.addEventListener('click', () => { EDIT_KEY = g.key; renderUnits(); });
+    box.appendChild(edit);
+
+    const mid = g.machine_id || (g.units && g.units[0] && g.units[0].machine_id);
+    if (!isOff && mid) {
+      const cached = window.__MF && window.__MF[mid];
+      const rawF = cached !== undefined ? cached
+        : (g.meter_factor || (g.units && g.units[0] && g.units[0].meter_factor) || null);
+      const cur = rawF ? Number(rawF) : null;
+      const bf = el('button', 'btn btn--sm btn--quiet act-factor',
+        '码表倍数' + (cur ? (cur >= 1 ? ' ×' + cur : ' ÷' + Math.round(1 / cur)) : ''));
+      bf.type = 'button';
+      bf.title = '码表读数 × 倍数 = 币；按分计的机器填 0.01';
+      bf.addEventListener('click', () => openFactorDialog(mid, cur));
+      box.appendChild(bf);
+    }
+
+    if (!isOff && !g.merged && g.heads > 1) {
+      const b = el('button', 'btn btn--sm btn--quiet act-share', '合并成一台');
+      b.type = 'button';
+      b.setAttribute('aria-label', '把 ' + g.key + ' 的 ' + g.heads + ' 个卡头合并成一台');
+      b.addEventListener('click', () => mergeMachine(g));
+      box.appendChild(b);
+    }
+    if (!isOff && g.merged) {
+      const sp = el('button', 'btn btn--sm btn--quiet act-share', '拆分');
+      sp.type = 'button';
+      sp.setAttribute('aria-label', '把 ' + g.key + ' 拆回每个卡头一个码表');
+      sp.addEventListener('click', async () => {
+        const ok = await UI.confirm({
+          title: '拆分这台机',
+          body: '「' + g.key + '」会拆回 ' + g.comms.length + ' 个卡头，每个卡头各自一个码表。',
+          okText: '拆分',
+        });
+        if (!ok) return;
+        try {
+          await api('/api/units', { shop_id: MSHOP.id, unit_id: g.units[0].id, shared: 0 });
+          toast('已拆开：每个卡头一个码表');
+          renderUnits();
+        } catch (e) { toast(String(e.message || e), 'bad'); }
+      });
+      box.appendChild(sp);
+    }
+
+    const ret = el('button', 'btn btn--sm btn--quiet act-on', isOff ? '启用' : '停用');
+    ret.type = 'button';
+    ret.setAttribute('aria-label', (isOff ? '启用' : '停用') + '机台 ' + g.key);
+    ret.addEventListener('click', async () => {
+      const ok = await UI.confirm({
+        title: (isOff ? '启用' : '停用') + '「' + g.key + '」？',
+        body: isOff
+          ? '启用后核对页会重新要求填写这台机。'
+          : '停用后核对页不再要求填写，历史读数保留；设置页里会灰着显示，随时可启用。',
+        okText: isOff ? '启用' : '停用',
+      });
+      if (!ok) return;
+      try {
+        const mid2 = (g.units && g.units[0] && g.units[0].machine_id) || g.machine_id;
+        if (!mid2) { toast('这台机还没归到机台，先编辑保存一次', 'bad'); return; }
+        await api('/api/manage/machine/retire',
+          { shop_id: MSHOP.id, machine_id: mid2, on: isOff ? 1 : 0 });
+        toast(isOff ? '已启用' : '已停用');
+        renderUnits();
+      } catch (e) { toast(String(e.message || e), 'bad'); }
+    });
+    box.appendChild(ret);
+
+    if (S.role !== 'store') {
+      const del = el('button', 'btn btn--sm btn--danger-ghost act-del', '删除');
+      del.type = 'button';
+      del.setAttribute('aria-label', '删除机台 ' + g.key);
+      del.addEventListener('click', async () => {
+        const hint = await api('/api/manage/delete-hint').catch(() => ({ hint: true }));
+        if (hint.hint) {
+          const r = await UI.confirm({
+            title: '删除「' + g.key + '」？',
+            warn: '这台机的历史数据会全部消失，删了不能恢复。',
+            body: '读数、照片、核对记录会一起删掉。',
+            okText: '删除',
+            danger: true,
+            extraCheckbox: '以后不再提醒',
+          });
+          if (!r) return;
+          if (r && r.checked) await api('/api/manage/delete-hint', { enabled: false }).catch(() => {});
+        }
+        try {
+          const res = await api('/api/manage/machine/delete',
+            { shop_id: MSHOP.id,
+              machine_id: (g.units && g.units[0] && g.units[0].machine_id) || g.machine_id });
+          toast('已删除「' + (res.name || g.key) + '」（读数 ' + (res.readings || 0)
+            + ' 条、照片 ' + (res.photos || 0) + ' 张）');
+          renderUnits();
+        } catch (e) { toast(String(e.message || e), 'bad'); }
+      });
+      box.appendChild(del);
+    }
+
+    td.appendChild(box);
+    return td;
   };
 
   // ---------- 推币机 ----------
   const pushers = d.rows.filter((g) => (g.kind || 'pusher') === 'pusher');
   if (pushers.length) {
-    wrap.appendChild(mkHead('推币机', pushers.length, 'pusher', null));
-    if (ADD_KIND === 'pusher') wrap.appendChild(addMachineForm('pusher', null));
-    wrap.appendChild(mkGrid(pushers));
+    wrap.appendChild(makeTable('推币机', pushers, 'pusher'));
   }
 
-  // ---------- 弹珠机：先品牌管理，再按品牌分块 ----------
+  // ---------- 弹珠机：表前放品牌配置，表按品牌排序 ----------
   const pachs = d.rows.filter((g) => g.kind === 'pachinko');
   if (pachs.length) {
-    // 先加载品牌，新增面板里才有品牌可选
     const cfgNode = await brandCfg();
-    wrap.appendChild(mkHead('弹珠机', pachs.length, 'pachinko', null));
-    if (ADD_KIND === 'pachinko') wrap.appendChild(addMachineForm('pachinko'));
     wrap.appendChild(cfgNode);
-
-    const byBrand = {};
-    pachs.forEach((g) => {
-      const b = g.brand || '未分品牌';
-      (byBrand[b] = byBrand[b] || []).push(g);
-    });
-    const names = Object.keys(byBrand).sort((a, b) => byBrand[b].length - byBrand[a].length);
-    names.forEach((b) => {
-      const bh = el('h3', 'brand-group');
-      bh.appendChild(el('span', 'brand-group__name', b));
-      bh.appendChild(el('span', 'brand-group__n', byBrand[b].length + ' 台'));
-      wrap.appendChild(bh);
-      wrap.appendChild(mkGrid(byBrand[b]));
-    });
+    const order = {};
+    pachs.forEach((g) => { const b = g.brand || '未分品牌'; order[b] = (order[b] || 0) + 1; });
+    pachs.sort((a, b) => (order[b.brand || '未分品牌'] - order[a.brand || '未分品牌'])
+      || String(a.brand || '').localeCompare(String(b.brand || ''), 'zh-Hans')
+      || String(a.key).localeCompare(String(b.key), 'zh-Hans'));
+    wrap.appendChild(makeTable('弹珠机', pachs, 'pachinko'));
   }
 
   if (EDIT_KEY) {
@@ -2684,7 +2864,6 @@ async function renderUnits() {
     if (f) { f.focus(); f.select(); }
   }
 }
-
 let ADD_KIND = null;
 let ADD_BRAND = null;
 
@@ -3798,14 +3977,18 @@ await loadEntry();
   });
   shopPicker.set(shop ? shop.name : '未选门店');
 
-  dayPicker = UI.datePicker({
+  dayPicker = UI.dayBar({
     btn: $('dayBtn'),
     pop: $('dayPop'),
     valueEl: $('dayVal'),
+    prevBtn: $('dayPrev'),
+    nextBtn: $('dayNext'),
     value: S.day,
     // 门店：填写页只能昨天/今天；核对页可以往前翻任意历史
     min: () => '',  // 门店也能往前翻：更早的日期只读，改不了（服务端 can_edit 兜底）
     max: () => (S.role === 'store' ? S.today : (S.maxDay || S.editDay)),
+    // 「能改」的边界和「能看」的边界不是一回事：总部哪一天都能改，不用提示
+    hint: () => (S.role === 'store' ? '只有今天和昨天能改' : ''),
     onChange: async (v) => {
       S.day = v;
       if (S.view === 'entry') await loadEntry();
@@ -4407,7 +4590,7 @@ async function loadEntry() {
   S.entry = S.allRows.filter((r) => r.active !== false);
 
   $('confirmPanel').hidden = true;
-  $('entryList').hidden = false;
+  setEntryHidden(false);
 
   const nP = S.entry.filter((r) => r.kind !== 'pachinko').length;
   const nK = S.entry.length - nP;
@@ -4426,7 +4609,7 @@ async function loadEntry() {
   }
   if (!S.confirmed) {
     $('confirmPanel').hidden = false;
-    $('entryList').hidden = true;
+    setEntryHidden(true);
     renderConfirm();
   } else {
     renderEntry();
@@ -4448,10 +4631,11 @@ function bindEntryChips() {
     });
     renderEntry();
   });
-  $('entryList').addEventListener('keydown', (e) => {
+  document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || !e.target.classList.contains('input--num')) return;
+    if (!e.target.closest('#entryTables, #entryCards')) return;
     e.preventDefault();
-    const all = [...document.querySelectorAll('#entryList .input--num')];
+    const all = [...document.querySelectorAll('#entryTables .input--num, #entryCards .input--num')];
     const i = all.indexOf(e.target);
     if (i >= 0 && i < all.length - 1) { all[i + 1].focus(); all[i + 1].select(); }
     else $('btnSave').focus();
@@ -4580,72 +4764,7 @@ function paintRow(r, li) {
 }
 
 function renderEntry() {
-  const ul = $('entryList');
-  if (!ul) return;
-  ul.innerHTML = '';
-  const rowsAll = (S.entry || []).slice();
-  const filt = S.entryFilter || 'all';
-
-  const isPach = (r) => r.kind === 'pachinko';
-  const baseOf = (r) => baseName(r.name) || r.name;
-  const cnt = {};
-  rowsAll.forEach((r) => {
-    const k = r.kind + '\t' + baseOf(r);
-    cnt[k] = (cnt[k] || 0) + 1;
-  });
-  const headsOf = (r) => ((r.pcomms || []).filter((x) => x && x.comm).length || 1);
-  const isMulti = (r) => isPach(r) && (headsOf(r) > 1 || (cnt[r.kind + '\t' + baseOf(r)] || 1) > 1);
-  const gkey = (r) => (r.kind === 'pachinko' ? '1' : '0') + '\t'
-    + (isMulti(r) ? 'A\t' + baseOf(r)
-      : (isPach(r) ? 'B\t' + (r.brand || '未分品牌') : 'K\t' + baseOf(r)));
-  const pn = (r) => pNum(((r.pcomms || [])[0] || {}).p);
-
-  const rows = rowsAll.sort((a, b) => String(gkey(a)).localeCompare(String(gkey(b)), 'zh-Hans')
-    || pn(a) - pn(b) || String(a.name).localeCompare(String(b.name), 'zh-Hans'));
-
-  // 分组台数按「分组键」数，不按机台名数：弹珠机是品牌分组，按名字数会全变成 1 台
-  const gcount = {};
-  rows.forEach((r) => { const k = gkey(r); gcount[k] = (gcount[k] || 0) + 1; });
-
-  const show = rows.filter((r) => {
-    if (filt === 'pusher') return !isPach(r);
-    if (filt === 'pachinko') return isPach(r);
-    if (filt === 'todo') return !hasReading(r);
-    return true;
-  });
-
-  let lastKind = null;
-  let lastGroup = null;
-  show.forEach((r) => {
-    if (r.kind !== lastKind) {
-      const n = r.kind === 'pachinko'
-        ? rows.filter(isPach).length : rows.filter((x) => !isPach(x)).length;
-      const kli = el('li', 'lg-kind');
-      kli.appendChild(el('b', '', isPach(r) ? '弹珠机' : '推币机'));
-      kli.appendChild(el('em', '', n + ' 台'));
-      ul.appendChild(kli);
-      lastKind = r.kind;
-      lastGroup = null;
-    }
-    const gk = gkey(r);
-    if (gk !== lastGroup) {
-      const n = gcount[gk] || 1;
-      const name = isMulti(r) || !isPach(r) ? baseOf(r) : (r.brand || '未分品牌');
-      if (isMulti(r) || isPach(r) || n > 1) {
-        const gli = el('li', 'lg-name');
-        gli.appendChild(el('b', '', name));
-        gli.appendChild(el('em', '', isMulti(r) ? n + ' 个卡头' : n + ' 台'));
-        ul.appendChild(gli);
-      }
-      lastGroup = gk;
-    }
-    ul.appendChild(entryRowEl(r, isMulti(r)));
-  });
-
-  $('entryHead').hidden = !show.length;
-  $('entryChips').hidden = !rowsAll.length;
-  updateProgress();
-  refreshNote();
+  renderEntryBoard();
 }
 
 function updateProgress() {
@@ -4663,6 +4782,8 @@ function updateProgress() {
     box.setAttribute('aria-label', '本次已填台数');
   }
   if (bar) bar.style.width = (total ? (filled / total) * 100 : 0) + '%';
+  const pn = $('entryPbarN');
+  if (pn) pn.textContent = '已填 ' + filled + ' / ' + total;
 
   const meta = $('entryMeta');
   if (meta) meta.innerHTML = '已填 <b>' + filled + '</b> / ' + total;
@@ -4854,3 +4975,306 @@ async function openFactorDialog(mid, cur) {
   inp.focus();
   inp.select();
 }
+
+
+/* ================= 填写页 v3：桌面两张表 + 手机卡片 ================= */
+
+function setEntryHidden(h) {
+  const a = $('entryTables');
+  const b = $('entryCards');
+  if (a) a.hidden = h;
+  if (b) b.hidden = h;
+}
+
+var PACH_COLS = [
+  { k: 'in_r', label: '投币' },
+  { k: 'p_tokens', label: '投珠' },
+  { k: 'p_out', label: '出珠' },
+  { k: 'p_cards', label: '出卡' },
+];
+
+function entryMachName(r) {
+  return baseName(r.name) || r.name || '未命名';
+}
+
+function entryRowsSorted(list) {
+  return list.slice().sort(function (a, b) {
+    return String(entryMachName(a)).localeCompare(String(entryMachName(b)), 'zh-Hans')
+      || pNum(((a.pcomms || [])[0] || {}).p) - pNum(((b.pcomms || [])[0] || {}).p)
+      || String(a.name).localeCompare(String(b.name), 'zh-Hans');
+  });
+}
+
+function pvText(v) {
+  return (v === null || v === undefined) ? '—' : fmt(v);
+}
+
+function bindNum(r, f, input) {
+  const ro = S.canEdit === false;
+  input.type = 'text';
+  input.inputMode = 'numeric';
+  input.autocomplete = 'off';
+  input.className = 'input input--num';
+  input.setAttribute('aria-label', (r.name || '') + ' 今日' + entryFieldLabel(r, f));
+  if (r[f] !== null && r[f] !== undefined) input.value = String(r[f]);
+  else if (!ro) input.dataset.todo = 'true';
+  input.placeholder = ro ? '' : '累计';
+  if (ro) input.readOnly = true;
+  input.addEventListener('input', function () {
+    const raw = String(input.value || '').replace(/[,\s]/g, '');
+    const v = raw === '' ? null : Number(raw);
+    input.setAttribute('aria-invalid', raw !== '' && !isFinite(v) ? 'true' : 'false');
+    r[f] = raw !== '' && isFinite(v) ? v : null;
+    delete input.dataset.todo;
+    paintEntryRow(r, input.closest('.etbl__row, .mcard'));
+    updateProgress();
+  });
+  input.addEventListener('focus', function () { if (!ro) input.select(); });
+  return input;
+}
+
+function paintEntryRow(r, holder) {
+  if (!holder) return;
+  const d = entryRowDiff(r);
+  const dif = holder.querySelector('.js-dif');
+  if (dif) {
+    if (d === null) { dif.textContent = ''; delete dif.dataset.s; }
+    else {
+      dif.textContent = signed(d);
+      dif.dataset.s = d > 0 ? 'pos' : (d < 0 ? 'neg' : 'zero');
+    }
+  }
+  const stBox = holder.querySelector('.js-st');
+  if (stBox) {
+    stBox.innerHTML = '';
+    const st = entryRowState(r);
+    const sp = el('span', 'st');
+    if (st.k !== 'none') sp.dataset.tone = st.k;
+    sp.appendChild(el('span', 'st__dot'));
+    sp.appendChild(el('span', '', st.t));
+    stBox.appendChild(sp);
+  }
+  const prev = holder.querySelector('.js-prev');
+  if (prev && r.kind !== 'pachinko') {
+    prev.textContent = '昨 ' + pvText(r.prev_in) + ' / ' + pvText(r.prev_out);
+  }
+}
+
+function entryTableRowEl(r, opts) {
+  const tr = el('tr', 'etbl__row');
+  tr.dataset.unit = String(r.unit_id);
+  tr.dataset.kind = r.kind;
+
+  if (opts.rowspan) {
+    const mtl = el('td', 'etbl__mtl');
+    mtl.rowSpan = opts.rowspan;
+    mtl.appendChild(el('span', 'etbl__name', entryMachName(r)));
+    if (opts.meta) mtl.appendChild(el('span', 'etbl__meta', opts.meta));
+    tr.appendChild(mtl);
+  }
+
+  const pc = (r.pcomms || []).filter(function (x) { return x && x.comm; });
+  const comm = el('td', 'etbl__comm');
+  if (pc.length === 1) {
+    if (pc[0].p) comm.appendChild(el('span', 'pchip', String(pc[0].p)));
+    comm.appendChild(el('span', 'pcomm', ': ' + pc[0].comm));
+  } else if (pc.length > 1) {
+    comm.appendChild(el('span', 'pcomm', pc.length + ' 个卡头'));
+  } else {
+    comm.appendChild(el('span', 'pcomm', r.shared ? '共用一块码表' : '没卡头'));
+  }
+  tr.appendChild(comm);
+
+  if (opts.pach) {
+    PACH_COLS.forEach(function (c) {
+      const td = el('td', 'etbl__in');
+      if ((r.fields || []).indexOf(c.k) >= 0) {
+        const input = document.createElement('input');
+        bindNum(r, c.k, input);
+        td.appendChild(input);
+      }
+      tr.appendChild(td);
+    });
+  } else {
+    tr.appendChild(el('td', 'num etbl__prev', pvText(r.prev_in)));
+    tr.appendChild(el('td', 'num etbl__prev', pvText(r.prev_out)));
+    ['in_r', 'out_r'].forEach(function (f) {
+      const td = el('td', 'etbl__in' + (f === 'in_r' ? ' etbl__in--first' : ''));
+      const input = document.createElement('input');
+      bindNum(r, f, input);
+      td.appendChild(input);
+      tr.appendChild(td);
+    });
+  }
+
+  tr.appendChild(el('td', 'num etbl__dif js-dif'));
+  const photo = el('td', 'etbl__photo');
+  photo.appendChild(photoBox(r, S.shopId, S.day, shopName(), S.canEdit === false));
+  tr.appendChild(photo);
+  tr.appendChild(el('td', 'etbl__st js-st'));
+
+  paintEntryRow(r, tr);
+  return tr;
+}
+
+function entryTableEl(kind, list) {
+  const isPach = kind === 'pachinko';
+  const sec = el('section', 'etbl-wrap');
+  const tbl = el('table', 'etbl');
+
+  const cg = document.createElement('colgroup');
+  const ws = isPach ? [150, 150, 110, 110, 110, 110, 104, 110, 100]
+    : [150, 150, 110, 110, 120, 120, 104, 110, 100];
+  ws.forEach(function (w) {
+    const c = document.createElement('col');
+    c.style.width = w + 'px';
+    cg.appendChild(c);
+  });
+  tbl.appendChild(cg);
+
+  const thead = el('thead');
+  const hr = el('tr');
+  const th0 = el('th', 'etbl__kind');
+  th0.rowSpan = 2;
+  th0.scope = 'colgroup';
+  th0.appendChild(el('b', '', isPach ? '弹珠机' : '推币机'));
+  th0.appendChild(el('span', 'etbl__cnt', list.length + ' 台'));
+  hr.appendChild(th0);
+
+  const thComm = el('th', '', '卡头');
+  thComm.rowSpan = 2;
+  thComm.scope = 'col';
+  hr.appendChild(thComm);
+
+  // 上次 | 今天 用合并表头分开：四列读数不再靠猜哪两列是今天的
+  const grp = (label, span, cls) => {
+    const th = el('th', 'etbl__grp' + (cls ? ' ' + cls : ''), label);
+    th.colSpan = span;
+    th.scope = 'colgroup';
+    return th;
+  };
+  if (isPach) {
+    hr.appendChild(grp('今天', 4));
+  } else {
+    hr.appendChild(grp('上次', 2));
+    hr.appendChild(grp('今天', 2, 'etbl__grp--new'));
+  }
+
+  const thDif = el('th', 'num etbl__difh');
+  thDif.rowSpan = 2;
+  thDif.scope = 'col';
+  thDif.title = '差 = 今天填的读数 − 上次读数（这几天的增量）';
+  thDif.appendChild(el('span', '', '差'));
+  thDif.appendChild(el('small', '', '今天−上次'));
+  hr.appendChild(thDif);
+
+  ['照片', '状态'].forEach(function (h) {
+    const th = el('th', '', h);
+    th.rowSpan = 2;
+    th.scope = 'col';
+    hr.appendChild(th);
+  });
+  thead.appendChild(hr);
+
+  const hr2 = el('tr');
+  const subs = isPach ? PACH_COLS.map(function (c) { return c.label; }) : ['入', '出', '入', '出'];
+  subs.forEach(function (h) {
+    const th = el('th', '', h);
+    th.scope = 'col';
+    hr2.appendChild(th);
+  });
+  thead.appendChild(hr2);
+  tbl.appendChild(thead);
+
+  const tbody = el('tbody');
+  let i = 0;
+  while (i < list.length) {
+    const base = entryMachName(list[i]);
+    let j = i + 1;
+    while (j < list.length && entryMachName(list[j]) === base) j++;
+    const n = j - i;
+    for (let k = i; k < j; k++) {
+      tbody.appendChild(entryTableRowEl(list[k], {
+        pach: isPach,
+        rowspan: k === i ? n : 0,
+        meta: n > 1 ? n + ' 个卡头' : '',
+      }));
+    }
+    i = j;
+  }
+  tbl.appendChild(tbody);
+  sec.appendChild(tbl);
+  return sec;
+}
+
+function entryCardEl(r) {
+  const card = el('div', 'mcard');
+  card.dataset.unit = String(r.unit_id);
+  card.dataset.kind = r.kind;
+
+  const top = el('div', 'mcard__top');
+  top.appendChild(el('span', 'mcard__name', entryMachName(r)));
+  const pc = (r.pcomms || []).filter(function (x) { return x && x.comm; });
+  if (pc.length === 1) {
+    if (pc[0].p) top.appendChild(el('span', 'pchip', String(pc[0].p)));
+    top.appendChild(el('span', 'mcard__cid', ': ' + pc[0].comm));
+  } else if (pc.length > 1) {
+    top.appendChild(el('span', 'mcard__cid', pc.length + ' 个卡头'));
+  }
+  card.appendChild(top);
+
+  const grid = el('div', 'mcard__grid');
+  entryFields(r).forEach(function (f) {
+    const lab = el('label', 'mfield');
+    lab.appendChild(el('span', 'mfield__k', entryFieldLabel(r, f)));
+    const input = document.createElement('input');
+    bindNum(r, f, input);
+    lab.appendChild(input);
+    grid.appendChild(lab);
+  });
+  card.appendChild(grid);
+
+  if (r.kind !== 'pachinko') {
+    card.appendChild(el('div', 'mcard__prev js-prev', '昨 ' + pvText(r.prev_in) + ' / ' + pvText(r.prev_out)));
+  }
+
+  const foot = el('div', 'mcard__foot');
+  foot.appendChild(el('span', 'mcard__dif js-dif'));
+  const ph = el('span', 'mcard__ph');
+  ph.appendChild(photoBox(r, S.shopId, S.day, shopName(), S.canEdit === false));
+  foot.appendChild(ph);
+  foot.appendChild(el('span', 'mcard__st js-st'));
+  card.appendChild(foot);
+
+  paintEntryRow(r, card);
+  return card;
+}
+
+function renderEntryBoard() {
+  const box = $('entryTables');
+  const cards = $('entryCards');
+  if (!box || !cards) return;
+  box.innerHTML = '';
+  cards.innerHTML = '';
+  const rowsAll = (S.entry || []).slice();
+  const filt = S.entryFilter || 'all';
+  const isPach = function (r) { return r.kind === 'pachinko'; };
+  const show = rowsAll.filter(function (r) {
+    if (filt === 'pusher') return !isPach(r);
+    if (filt === 'pachinko') return isPach(r);
+    if (filt === 'todo') return !hasReading(r);
+    return true;
+  });
+
+  ['pusher', 'pachinko'].forEach(function (kind) {
+    const list = entryRowsSorted(show.filter(function (r) { return isPach(r) === (kind === 'pachinko'); }));
+    if (!list.length) return;
+    box.appendChild(entryTableEl(kind, list));
+    cards.appendChild(el('div', 'mgroup', (kind === 'pachinko' ? '弹珠机' : '推币机') + ' ' + list.length + ' 台'));
+    list.forEach(function (r) { cards.appendChild(entryCardEl(r)); });
+  });
+
+  updateProgress();
+  refreshNote();
+}
+
