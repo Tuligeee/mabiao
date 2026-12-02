@@ -351,6 +351,23 @@ def t_merge_owner():
     eq(rows[0]["comm_count"], 2, "两个卡头")
 
 
+def t_merge_keeps_history():
+    """合并前那几天的卡头归属也要搬过来，否则历史只算 P1（2026-12-02 潍坊）。"""
+    sid = mk_shop("测试店-合并历史")
+    a = mk_unit(sid, "申弹珠机-001", brand="申")
+    b = mk_unit(sid, "申弹珠机-002", brand="申")
+    attach_comm(sid, a, "4201")
+    attach_comm(sid, b, "4202")
+    put_reading(sid, a, "2026-06-01", in_r=0, out_r=0)
+    put_reading(sid, a, "2026-06-02", in_r=100, out_r=0)
+    card(sid, "2026-06-02", "4201", down=1000)
+    card(sid, "2026-06-02", "4202", down=1000)
+    S.merge_units(sid, [a, b])
+    r, _ = row_of(sid, "2026-06-02", "申弹珠机-001")
+    eq(r["comm_count"], 2, "合并前的日子两个卡头都还算着")
+    eq(round(r["down"]), 200, "下分是两台之和（1000+1000 蓝票 ÷10）")
+
+
 # ================================================================= 五、弹珠机玩法
 def t_four_fields_win():
     sid = mk_shop("测试店-四字段")
@@ -1004,6 +1021,7 @@ CASES = [
     ("停用当天没填数就不占位", t_unit_retired_today_hidden),
     ("拆分后核对按卡头分开", t_split_owner),
     ("合并后核对并成一台", t_merge_owner),
+    ("合并后历史归属跟着搬", t_merge_keeps_history),
     ("四字段玩法算中奖出珠", t_four_fields_win),
     ("三字段玩法不算中奖出珠", t_three_fields_no_win),
     ("改一币几珠不影响历史", t_snapshot_per_coin),

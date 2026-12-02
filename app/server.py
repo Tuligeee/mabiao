@@ -1014,16 +1014,23 @@ def sync_units(shop_id: str, devices: list, posmap: dict | None = None,
             c.execute("DELETE FROM units WHERE id=?", (uid_,))
 
         # 收口一续：共用码表的机台只有「一块表」，多出来的空位（没卡头没读数）删掉
+        # 删之前把它们的卡头归属历史搬到留下来的那一格，否则合并前的日子这些卡头没人认领
         for m in [dict(x) for x in c.execute(
                 "SELECT id FROM machines WHERE shop_id=? AND shared=1", (shop_id,))]:
-            for r in [dict(x) for x in c.execute(
-                    "SELECT id FROM units WHERE machine_id=?", (m["id"],))]:
+            slots = [dict(x) for x in c.execute(
+                "SELECT id,pos FROM units WHERE machine_id=? ORDER BY COALESCE(pos,99), id",
+                (m["id"],))]
+            dead = []
+            for r in slots:
                 uid_ = r["id"]
                 if c.execute("SELECT 1 FROM comms WHERE unit_id=?", (uid_,)).fetchone():
                     continue
                 if c.execute("SELECT 1 FROM readings WHERE unit_id=?", (uid_,)).fetchone():
                     continue
-                c.execute("DELETE FROM units WHERE id=?", (uid_,))
+                dead.append(uid_)
+            home = next((r["id"] for r in slots if r["id"] not in dead), None)
+            for uid_ in dead:
+                drop_unit(c, uid_, home)
 
         # 收口二：没卡头也没读数的码表位停用。
         # 只收拾“这台机已经有卡头”的（纯手工店 / 还没接卡头的机台不动，免得把正常机台藏起来）；
@@ -1109,6 +1116,19 @@ def comm_owner_move(c, comm_id: str, unit_id: int, shop_id: str, day: str):
     if not cur:
         c.execute("INSERT OR REPLACE INTO comm_owner(comm_id,unit_id,shop_id,from_day,to_day) "
                   "VALUES(?,?,?,?,NULL)", (comm_id, unit_id, shop_id, day))
+
+
+def drop_unit(c, uid: int, home_uid) -> None:
+    """删掉一个码表位之前，先把它的卡头归属历史搬到 home_uid。
+
+    只封口不改 unit 的话，删掉 unit 后合并/整理之前那些天的归属就指向一个
+    不存在的 id；核对页对共用码表机台只汇总「现存 unit 的当天归属」，这些
+    卡头会被静默漏掉（2026-12-02 潍坊：6 台机台只算到 P1，12-01 多出 2.4 万假误差）。
+    """
+    if home_uid and int(home_uid) != int(uid):
+        c.execute("UPDATE comm_owner SET unit_id=? WHERE unit_id=?",
+                  (int(home_uid), int(uid)))
+    c.execute("DELETE FROM units WHERE id=?", (int(uid),))
 
 
 def comms_on(unit_id: int, day: str) -> list:
@@ -4494,7 +4514,7 @@ def save_unit(b: dict, pos_map: dict | None = None) -> dict:
             if c.execute("SELECT 1 FROM readings WHERE unit_id=?", (u["id"],)).fetchone():
                 c.execute("UPDATE units SET active=0 WHERE id=?", (u["id"],))
                 continue
-            c.execute("DELETE FROM units WHERE id=?", (u["id"],))
+            drop_unit(c, u["id"], first_id)
     return {"ok": True, "id": first_id, "machine_id": mid,
             "slots": sum(len(cids) for _, cids in plan), "name": base,
             "skipped": skipped}
@@ -4537,7 +4557,7 @@ def merge_units(shop_id: str, ids: list, name: str = "", lock: bool = True) -> d
                               "VALUES(?,?,?,?,?,?,?)",
                               (shop_id, keep["id"], r["day"], r["in_r"], r["out_r"], r["note"], now()))
             c.execute("DELETE FROM readings WHERE unit_id=?", (u["id"],))
-            c.execute("DELETE FROM units WHERE id=?", (u["id"],))
+            drop_unit(c, u["id"], keep["id"])
     return {"ok": True, "id": keep["id"], "name": new_name, "comms": len(comms)}
 
 
@@ -4631,6 +4651,7 @@ def save_machine(b: dict) -> dict:
                 comm_owner_move(c, cid, u["id"], shop_id, date.today().isoformat())
 
         # 多出来的码表位：没卡头没读数就删，有读数的停用
+        home_uid = min(assigned) if assigned else None
         for u in slots:
             if u["id"] in assigned:
                 continue
@@ -4639,7 +4660,7 @@ def save_machine(b: dict) -> dict:
             if c.execute("SELECT 1 FROM readings WHERE unit_id=?", (u["id"],)).fetchone():
                 c.execute("UPDATE units SET active=0 WHERE id=?", (u["id"],))
                 continue
-            c.execute("DELETE FROM units WHERE id=?", (u["id"],))
+            drop_unit(c, u["id"], home_uid)
     return {"ok": True, "machine_id": mid, "merged": bool(shared),
             "slots": sum(len(cids) for _, cids in plan)}
 
