@@ -691,14 +691,36 @@ def t_summary_error_rows():
     uid = mk_unit(sid, "凤凰城", "pusher")
     attach_comm(sid, uid, "C970")
     put_reading(sid, uid, "2026-11-23", in_r=0, out_r=0)
-    put_reading(sid, uid, "2026-11-24", in_r=118, out_r=0)
+    put_reading(sid, uid, "2026-11-24", in_r=218, out_r=0)
     card3(sid, "2026-11-24", "C970", up_native=100)
     d = S.recon(sid, "2026-11-24", "pusher")
     r = d["rows"][0]
-    eq(r["status"], "有误差", "100 − 118 = -18，状态应为有误差")
-    eq(r["diff"], -18, "单行误差")
-    eq(d["summary"]["diff_ok"], -18, "误差合计要包含有误差行")
+    eq(r["status"], "有误差", "100 − 218 = -118，超过容忍线，状态应为有误差")
+    eq(r["diff"], -118, "单行误差")
+    eq(d["summary"]["diff_ok"], -118, "误差合计要包含有误差行")
     eq(d["summary"]["ok"], 1, "可核对台数要包含有误差行")
+
+
+def t_diff_tolerance():
+    """误差 ≤50 不报「有误差」，>50 才报（2026-12-02 用户口径）。"""
+    sid = mk_shop("测试店-误差容忍")
+    uid = mk_unit(sid, "凤凰城", "pusher")
+    attach_comm(sid, uid, "C971")
+    put_reading(sid, uid, "2026-11-23", in_r=0, out_r=0)
+    # 差正好 50：算正常，但仍计入误差合计
+    put_reading(sid, uid, "2026-11-24", in_r=150, out_r=0)
+    card3(sid, "2026-11-24", "C971", up_native=100)
+    d = S.recon(sid, "2026-11-24", "pusher")
+    r = d["rows"][0]
+    eq(r["diff"], -50, "100 − 150")
+    eq(r["status"], "正常", "差 50 在容忍线内，应为正常")
+    eq(d["summary"]["diff_ok"], -50, "容忍线内的差仍计入合计")
+    eq(d["tol"], 50, "核对接口要下发容忍线")
+    # 差 51：报有误差
+    put_reading(sid, uid, "2026-11-24", in_r=151, out_r=0)
+    d2 = S.recon(sid, "2026-11-24", "pusher")
+    eq(d2["rows"][0]["diff"], -51, "100 − 151")
+    eq(d2["rows"][0]["status"], "有误差", "超过 50 要报")
 
 
 def t_inactive_unused_hidden():
@@ -1003,6 +1025,7 @@ CASES = [
     ("宝点门店仍走宝点", t_baodian_routing),
     ("推币机三路下分折币", t_recon_asset_mix),
     ("有误差也进误差合计", t_summary_error_rows),
+    ("误差 50 以内不报", t_diff_tolerance),
     ("停用空壳不再出现", t_inactive_unused_hidden),
     ("停用机台仍在设置里", t_machine_retire_visible),
     ("跨天修正四路重取", t_crossday_fetch),

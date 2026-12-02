@@ -16,6 +16,8 @@ const el = UI.el;
 
 const fmt = (v) => (v === null || v === undefined || v === '' ? '-' : nf.format(Math.round(v)));
 const fmt1 = (v) => (v === null || v === undefined || v === '' ? '-' : nf1.format(v));
+// 误差容忍线由服务端下发（/api/recon 的 tol，默认 50）：线内不报误差、不催填原因
+const diffTol = () => Number(S.recon && S.recon.tol) || 50;
 const md = (v) => String(v || '').slice(5);   // 2026-11-23 → 11-23
 const signed = (v) => {
   if (v === null || v === undefined) return '';
@@ -1867,7 +1869,7 @@ function reconColumns(rows, pach, mode = 'page') {
     }
     cols.push({
       key: 'diff', label: '收币误差', cls: 'num lead', text: (r) => num(r.diff),
-      bad: (r) => r.diff !== null && Math.abs(r.diff) >= 1,
+      bad: (r) => r.diff !== null && Math.abs(r.diff) > diffTol(),
     });
     if (hasF('p_cards') && hasF('p_out')) {
       cols.push({
@@ -1897,7 +1899,7 @@ function reconColumns(rows, pach, mode = 'page') {
     cols.push({ key: 'meter', label: '码表收币', cls: 'num', text: (r) => num(r.meter) });
     cols.push({
       key: 'diff', label: '误差', cls: 'num lead', text: (r) => num(r.diff),
-      bad: (r) => r.diff !== null && Math.abs(r.diff) >= 1000,
+      bad: (r) => r.diff !== null && Math.abs(r.diff) > diffTol(),
     });
   }
   cols.push({ key: 'status', label: '状态', text: (r) => r.status });
@@ -1913,7 +1915,7 @@ const REASONS = ['换码表或归零重计', '机器故障没走系统', '未下
 
 function reasonCell(r) {
   const td = el('td', 'reason');
-  const hasDiff = r.diff !== null && r.diff !== undefined && Math.abs(r.diff) >= 1;
+  const hasDiff = r.diff !== null && r.diff !== undefined && Math.abs(r.diff) > diffTol();
   if (r.reason) {
     const b = el('button', 'reason__chip', r.reason);
     b.type = 'button';
@@ -4155,7 +4157,7 @@ function reconRowDetail(r) {
     }
     add('卡头收币', money(r.head), null);
     add('码表收币', money(r.meter));
-    add('误差', money(r.diff), r.diff !== null && Math.abs(r.diff) >= 1 ? 'bad' : null);
+    add('误差', money(r.diff), r.diff !== null && Math.abs(r.diff) > diffTol() ? 'bad' : null);
   } else {
     const pm = r.p || {};
     add('码表投币', money(r.meter_in));
@@ -4163,7 +4165,7 @@ function reconRowDetail(r) {
     add('码表投珠', money(pm.tokens));
     add('中奖出珠', money(pm.win));
     add('码表出卡', money(pm.cards));
-    add('收币误差', money(r.diff), r.diff !== null && Math.abs(r.diff) >= 1 ? 'bad' : null);
+    add('收币误差', money(r.diff), r.diff !== null && Math.abs(r.diff) > diffTol() ? 'bad' : null);
     add('出卡率', pm.card_rate === null || pm.card_rate === undefined ? null
       : (pm.card_rate * 100).toFixed(1) + '%');
     add('成本率', pm.cost_rate === null || pm.cost_rate === undefined ? null

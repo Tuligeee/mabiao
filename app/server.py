@@ -315,6 +315,8 @@ RATE_BLUE = 10.0                # 蓝彩票 → 币
 RATE_RED = 50.0                 # 红彩票 → 币
 RATE_COIN = 1.0                 # 币 → 币
 RATE = RATE_BLUE                # 兼容旧代码/测试里的单口径引用
+# 误差容忍线：|卡头收币 − 码表收币| ≤ 50 视为正常，不报「有误差」（2026-12-02 用户口径）
+DIFF_TOL = 50.0
 
 
 # ---------------------------------------------------------------- 类型映射
@@ -1748,7 +1750,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             rows = [r for r in rows if (r.get("kind") or "pusher") == kind]
         ok = [r for r in rows if r["status"] in ("正常", "有误差")]
         return {
-            "day": day, "rows": rows, "frozen": frz,
+            "day": day, "rows": rows, "frozen": frz, "tol": DIFF_TOL,
             "summary": {
                 "total": len(rows), "ok": len(ok),
                 "diff_all": round(sum(r["diff"] for r in rows if r["diff"] is not None), 1),
@@ -2057,8 +2059,8 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             diff = round(diff)
             if diff == 0:
                 diff = 0
-        # 有误差就不能叫「正常」：差 1 块也算有差
-        if status == "正常" and diff is not None and abs(diff) >= 1:
+        # 有误差就不能叫「正常」：超过容忍线才算有差（≤50 不报，2026-12-02）
+        if status == "正常" and diff is not None and abs(diff) > DIFF_TOL:
             status = "有误差"
         rate = (diff / meter) if (diff is not None and meter) else None
 
@@ -2092,6 +2094,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
         "day": day,
         "rows": rows,
         "frozen": None,
+        "tol": DIFF_TOL,
         "summary": {
             "total": len(rows),
             "ok": len(ok),
