@@ -65,11 +65,13 @@ def _post(payload: dict, timeout: int = 60) -> dict:
 
 
 def day_summary(day: str, store_id: str, sort_name: str = SORT_PUSHER,
-                limit: int = 2000) -> list:
+                limit: int = 2000, extra_bases=None) -> list:
     """一天一店的机台收币 → [{machine, coins, count}]。
 
     day 用营业日（YYYY-MM-DD）。
+    extra_bases：这家店额外要收的机台（不管分类），比如挂错成「彩票机」的海盗船长。
     """
+    extra = {str(x) for x in (extra_bases or []) if str(x).strip()}
     inner = {
         "Url": DATA_URL,
         "Body": {
@@ -84,7 +86,9 @@ def day_summary(day: str, store_id: str, sort_name: str = SORT_PUSHER,
                 "Mach_No": {"Operator": "contain", "Values": []},
                 "MMachNo": {"Operator": "in", "Values": []},
                 "RevenueSort": {"Operator": "in", "Values": []},
-                "SortName": {"Operator": "in", "Values": [sort_name] if sort_name else []},
+                # 有额外机台时不按分类过滤，取回来自己在下面筛
+                "SortName": {"Operator": "in",
+                             "Values": ([] if extra else ([sort_name] if sort_name else []))},
                 "Leag_No": {"Operator": "eq", "Values": []},
                 "IsUnUseMach": {"Operator": "eq", "Values": ["FALSE"]},
             },
@@ -122,9 +126,15 @@ def day_summary(day: str, store_id: str, sort_name: str = SORT_PUSHER,
             "sort": str(r.get("Sort_Name") or "").strip(),
         })
     out.sort(key=lambda x: x["machine"])
+    if extra:
+        out = [x for x in out
+               if (x.get("sort") or "") == (sort_name or SORT_PUSHER)
+               or (x.get("base") or "") in extra]
     return out
 
 
-def machines(day: str, store_id: str, sort_name: str = SORT_PUSHER) -> list:
+def machines(day: str, store_id: str, sort_name: str = SORT_PUSHER,
+             extra_bases=None) -> list:
     """只取机位号清单（导入机台用）。"""
-    return [x["machine"] for x in day_summary(day, store_id, sort_name)]
+    return [x["machine"] for x in day_summary(day, store_id, sort_name,
+                                             extra_bases=extra_bases)]

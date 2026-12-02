@@ -662,6 +662,8 @@ CREATE TABLE IF NOT EXISTS photos(
   id TEXT PRIMARY KEY, shop_id TEXT, unit_id INTEGER, day TEXT,
   path TEXT, bytes INTEGER, w INTEGER, h INTEGER, at TEXT, by TEXT,
   expired INTEGER DEFAULT 0);
+-- 世软店里分类挂错、但确实要抄码表的机台：按机台基号单独收（base 如 255290822）
+CREATE TABLE IF NOT EXISTS shiruan_extra(shop_id TEXT, base TEXT, PRIMARY KEY(shop_id, base));
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
 """
 
@@ -714,6 +716,10 @@ def init_db():
             c.execute("ALTER TABLE units ADD COLUMN locked INTEGER DEFAULT 0")
         if "kind" not in ucols:
             c.execute("ALTER TABLE units ADD COLUMN kind TEXT DEFAULT 'pusher'")
+        # 码表倍率：有的机台码表按分计（读数 100 = 1 币），核对时用来折成币
+        mcols = [r["name"] for r in c.execute("PRAGMA table_info(machines)")]
+        if "meter_factor" not in mcols:
+            c.execute("ALTER TABLE machines ADD COLUMN meter_factor REAL DEFAULT 1")
         c.execute("UPDATE units SET kind='pachinko' WHERE team LIKE '%弹珠%' AND "
                   "(kind IS NULL OR kind='pusher')")
         rcols = [r["name"] for r in c.execute("PRAGMA table_info(readings)")]
@@ -979,7 +985,7 @@ def sync_units(shop_id: str, devices: list, posmap: dict | None = None,
             by_cid = {str(d.get("commId") or "").strip(): d for d in ds}
             move_day = day or date.today().isoformat()
             for uid_, nm, p in plan:
-                c.execute("UPDATE units SET name=?, pos=?, active=1, machine_id=?, "
+                c.execute("UPDATE units SET name=?, pos=?, machine_id=?, "
                           "team=COALESCE(?, team), kind=COALESCE(?, kind) WHERE id=?",
                           (nm, p, mid, team, kind, uid_))
                 for cid in desired[p]:
@@ -1225,7 +1231,7 @@ def put_comm(c, d, unit_id):
     # console_no 只在这次真有值时覆盖：上币清单里没有 P 位，别把已经记下的 P 位擦掉
     c.execute("INSERT INTO comms(comm_id,unit_id,console_no,team,device,updated_at) "
               "VALUES(?,?,?,?,?,?) ON CONFLICT(comm_id) DO UPDATE SET "
-              "unit_id=excluded.unit_id, console_no=COALESCE(excluded.console_no, comms.console_no), "
+              "console_no=COALESCE(comms.console_no, excluded.console_no), "
               "team=excluded.team, device=excluded.device, updated_at=excluded.updated_at",
               (cid, unit_id, d.get("consoleNo"),
                d.get("projectTeamName"), d.get("deviceName"), now()))
@@ -1335,6 +1341,13 @@ def sync_jingjian_comms(shop_id: str, days: int = 7) -> dict:
             "updated": updated, "missed": missed, "from": day_from, "to": day_to}
 
 
+def shiruan_extra_bases(shop_id: str) -> set:
+    """世软店额外要收的机台基号（分类挂错的，比如海盗船长挂在彩票机）。"""
+    with conn() as c:
+        return {str(r["base"]) for r in c.execute(
+            "SELECT base FROM shiruan_extra WHERE shop_id=?", (shop_id,))}
+
+
 def fetch_shiruan_day(shop_id: str, day: str) -> dict:
     """世软店：按机位拉投币 + 红票，落 card_daily（机位号就是 commId）。
 
@@ -1345,7 +1358,7 @@ def fetch_shiruan_day(shop_id: str, day: str) -> dict:
     store_id = (d.get("jj_shop_id") or "").strip()
     if not store_id:
         raise RuntimeError("这家店没配世软门店编号（jj_shop_id）")
-    rows = shiruan.day_summary(day, store_id)
+    rows = shiruan.day_summary(day, store_id, extra_bases=shiruan_extra_bases(shop_id))
     ts = now()
     with conn() as c:
         c.execute("DELETE FROM machine_daily WHERE shop_id=? AND day=?", (shop_id, day))
@@ -1369,9 +1382,7 @@ def fetch_shiruan_day(shop_id: str, day: str) -> dict:
                       "down_red=excluded.down_red, down_coin=excluded.down_coin, "
                       "down_total=excluded.down_total, fetched_at=excluded.fetched_at",
                       (shop_id, day, cid, float(r.get("coins") or 0), ticks, total, ts))
-            if r.get("pos"):
-                c.execute("UPDATE comms SET console_no=COALESCE(?,console_no), updated_at=? "
-                          "WHERE comm_id=?", ("P%d" % int(r["pos"]), ts, cid))
+            # P 位以设置页为准，取数不覆盖
     card_fetch_set(shop_id, day, 1, len(rows))
     return {"ok": True, "provider": "shiruan", "machines": len(rows)}
 
@@ -1449,11 +1460,98 @@ def fetch_day(shop_id: str, day: str) -> dict:
                 continue
             row = c.execute("SELECT unit_id FROM comms WHERE comm_id=?", (cid,)).fetchone()
             if row:
-                c.execute("UPDATE comms SET console_no=COALESCE(?,console_no), updated_at=? "
-                          "WHERE comm_id=?", (r.get("consoleNo"), ts, cid))
+                pass  # P 位以设置页为准，取数不覆盖
     card_fetch_set(shop_id, day, 1, len(set(U) | set(B) | set(R) | set(C)))
     return {"up_rows": len(U), "down_rows": len(set(B) | set(R) | set(C)),
             "_up": up, "_down": blue + red + coin}
+
+
+_CROSSDAY_LOCK = threading.Lock()
+
+
+def _bd_page(bd, shop: dict, path: str, body: dict, limit: int = 20000) -> list:
+    """按页拉完；明细接口一页可能超过 2 万条。"""
+    out, page = [], 0
+    while page < 40:
+        b = dict(body)
+        b["page"] = page
+        b["limit"] = limit
+        rs = bd.post(path, b, shop).get("listData") or []
+        out += rs
+        if len(rs) < limit:
+            break
+        page += 1
+    return out
+
+
+def fetch_crossday_day(shop_id: str, day: str) -> dict:
+    """按营业日 06:00~次日05:59:59 重取四路卡头数据，只替换这一天的 card_daily。
+
+    上币=消费明细、蓝票=获分汇总、红票=获票明细、币=获币明细；
+    码表读数（readings）完全不动。
+    """
+    d = shop_row(shop_id) or {}
+    if (d.get("provider") or "baodian") != "baodian":
+        raise RuntimeError("只有宝点店支持跨天修正")
+    shop = shop_of(d)
+    bd = baodian(shop_id)
+    win = "%s 06:00:00 ~ %s 05:59:59" % (day, shift_day(day, 1))
+
+    def f(v):
+        return [{"field": "CreateTime", "fieldType": 1, "operator": 0, "relation": 0, "value": v}]
+
+    up_rows = _bd_page(bd, shop, "/datahandlers/backstage/machine/consumption/details",
+                       {"filters": f(win), "sort": "asc", "sortField": "CreateTime"})
+    blue_rows = _bd_page(bd, shop, "/terminals/backend/sport/get/sport_integral_summary/list",
+                         {"filters": f(win), "sort": "desc", "sortField": "CreateTime"},
+                         limit=1000)
+    red_rows = _bd_page(bd, shop, "/terminals/machinereport/payout/tickets/log",
+                        {"filters": f(win), "sort": "desc", "sortField": "CreateTime"})
+    coin_rows = _bd_page(bd, shop, "/terminals/machinereport/payout/coins/log",
+                         {"filters": f(win), "sort": "desc", "sortField": "CreateTime"})
+
+    U, B, R, C = {}, {}, {}, {}
+    for r in up_rows:
+        cid = str(r.get("commId") or "")
+        if cid:
+            n = U.get(cid, (0, 0))
+            U[cid] = (n[0] + (r.get("actualNativeCoinNum") or 0),
+                      n[1] + (r.get("actualGiveCoinNum") or 0))
+    for r in blue_rows:
+        cid = str(r.get("commId") or "")
+        if cid:
+            B[cid] = B.get(cid, 0) + (r.get("integralQuantity") or 0)
+    for r in red_rows:
+        cid = str(r.get("commId") or "")
+        if cid:
+            R[cid] = R.get(cid, 0) + (r.get("amount") or 0)
+    for r in coin_rows:
+        cid = str(r.get("commId") or "")
+        if cid:
+            C[cid] = C.get(cid, 0) + (r.get("amount") or 0)
+
+    ts = now()
+    cids = set(U) | set(B) | set(R) | set(C)
+    if not cids:
+        raise RuntimeError("这一天没有取到卡头数据，未改动")
+    with _CROSSDAY_LOCK, conn() as c:
+        c.execute("DELETE FROM card_daily WHERE shop_id=? AND day=?", (shop_id, day))
+        for cid in cids:
+            u = U.get(cid, (0, 0))
+            bq, rq, cq = B.get(cid, 0.0), R.get(cid, 0.0), C.get(cid, 0.0)
+            total = bq / RATE_BLUE + rq / RATE_RED + cq / RATE_COIN
+            c.execute(
+                "INSERT INTO card_daily(shop_id,day,comm_id,up_native,up_give,up_a,up_b,"
+                "down_qty,down_blue,down_red,down_coin,down_total,fetched_at) "
+                "VALUES(?,?,?,?,?,0,0,?,?,?,?,?,?)",
+                (shop_id, day, cid, u[0], u[1], bq, bq, rq, cq, total, ts))
+        c.execute("INSERT INTO audit(ts,shop_id,day,unit_id,field,old_v,new_v,note) "
+                  "VALUES(?,?,?,?,?,?,?,?)",
+                  (ts, shop_id, day, None, "crossday", None, None,
+                   "跨天修正：%d 个卡头，%s" % (len(cids), win)))
+    card_fetch_set(shop_id, day, 1, len(cids))
+    return {"ok": True, "day": day, "window": win, "rows": len(cids),
+            "up_rows": len(U), "blue_rows": len(B), "red_rows": len(R), "coin_rows": len(C)}
 
 
 def shift_day(day: str, n: int) -> str:
@@ -1648,7 +1746,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
                 (shop_id, day))]
         if kind:
             rows = [r for r in rows if (r.get("kind") or "pusher") == kind]
-        ok = [r for r in rows if r["status"] == "正常"]
+        ok = [r for r in rows if r["status"] in ("正常", "有误差")]
         return {
             "day": day, "rows": rows, "frozen": frz,
             "summary": {
@@ -1656,7 +1754,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
                 "diff_all": round(sum(r["diff"] for r in rows if r["diff"] is not None), 1),
                 "diff_ok": round(sum(r["diff"] for r in ok if r["diff"] is not None), 1),
                 "warn": len([r for r in rows if r["status"] in
-                             ("读数比昨天小", "第一次填", "今天还没填",
+                             ("码表比昨天小", "第一次填", "今天还没填",
                               "卡头今天没有数据", "卡头窗口内没有数据")
                              or r["status"].startswith("窗口内有")]),
                 "unfilled": len([r for r in rows if r["status"] == "今天还没填"]),
@@ -1689,11 +1787,12 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             "SELECT day, ok FROM card_fetch WHERE shop_id=?", (shop_id,))}
 
     # 每块码表：今天这次填之前最后一条读数（不是「昨天」——隔几天才填也对得上）
-    reads, prev_of, read_at = {}, {}, {}
+    reads, prev_of, read_at, ever = {}, {}, {}, set()
     for r in all_reads:
         if not any(r[k] is not None for k in ("in_r", "out_r", "p_tokens", "p_out", "p_cards")):
             continue
         read_at[(r["unit_id"], r["day"])] = r
+        ever.add(r["unit_id"])
         if r["day"] < day:
             prev_of[r["unit_id"]] = r
         elif r["day"] == day:
@@ -1774,8 +1873,10 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             base = read_at.get((uid, shift_day(win_of[uid], -1)))
             if base is not None:
                 pv = base
-        # 已停用的机台：当天没填过数就不再占核对页一格（停用当天填过的留最后一天）
-        if not u["active"] and not rd and day >= today:
+        # 已停用且从未填过数的老空壳（确认清单时停用、没记 to_day）：任何日期都不再占位；
+        # retire_unit 记了停用日的、或停用前填过数的机台，历史那天仍要能查。
+        if not u["active"] and not rd and (day >= today or
+                                           (not u.get("to_day") and uid not in ever)):
             continue
         # 共用一块码表的机台只出一行
         if mu.get("shared"):
@@ -1856,14 +1957,25 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
         reset = (uid in resets)
 
         is_p = (u.get("kind") == "pachinko")
+        # 码表倍率：按分计的机台（读数 1,101,400 其实只有 11,014 币）在这里折成币，
+        # 之后所有 meter_* 都已经是「币」，和卡头同单位。默认 1，不影响别的机台。
+        try:
+            mscale = float((mu or {}).get("meter_factor") or 1)
+        except (TypeError, ValueError):
+            mscale = 1.0
+        if not mscale or mscale <= 0:
+            mscale = 1.0
+
         def delta(field):
             if not rd:
                 return None
             if reset:
-                return rd[field] or 0
-            if not pv or rd[field] is None or pv[field] is None:
+                raw = rd[field] or 0
+            elif not pv or rd[field] is None or pv[field] is None:
                 return None
-            return (rd[field] or 0) - (pv[field] or 0)
+            else:
+                raw = (rd[field] or 0) - (pv[field] or 0)
+            return (raw * mscale) if mscale != 1 else raw
 
         tin = delta("in_r")
         tout = delta("out_r")
@@ -1929,7 +2041,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
         elif pv is None and not reset:
             status = "第一次填"
         elif neg and not reset:
-            status = "读数比昨天小"
+            status = "码表比昨天小"
         elif missing:
             status = "窗口内有 %d 天没取到数" % missing
         elif not got and prov == "manual":
@@ -1940,6 +2052,14 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             status = "正常"
 
         diff = (head - meter) if (head is not None and meter is not None) else None
+        # 倍率折算会带出浮点尾数（-0.02 显示成 -0）；统一取整到币，零不带负号
+        if diff is not None:
+            diff = round(diff)
+            if diff == 0:
+                diff = 0
+        # 有误差就不能叫「正常」：差 1 块也算有差
+        if status == "正常" and diff is not None and abs(diff) >= 1:
+            status = "有误差"
         rate = (diff / meter) if (diff is not None and meter) else None
 
         rows.append({
@@ -1956,6 +2076,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             "up": up, "down": down, "head": head, "meter_in": tin, "meter_out": tout,
             "down_blue": d_blue, "down_red": d_red, "down_coin": d_coin,
             "meter": meter, "diff": diff, "rate": rate, "status": status,
+            "meter_factor": mscale,
             "in_r": rd["in_r"] if rd else None, "out_r": rd["out_r"] if rd else None,
             "prev_in": pv["in_r"] if pv else None, "prev_out": pv["out_r"] if pv else None,
             "note": rd["note"] if rd else None,
@@ -1966,7 +2087,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             "reason_note": (notes.get(u["id"]) or {}).get("note"),
         })
 
-    ok = [r for r in rows if r["status"] == "正常"]
+    ok = [r for r in rows if r["status"] in ("正常", "有误差")]
     return {
         "day": day,
         "rows": rows,
@@ -1977,7 +2098,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             "diff_all": round(sum(r["diff"] for r in rows if r["diff"] is not None), 1),
             "diff_ok": round(sum(r["diff"] for r in ok if r["diff"] is not None), 1),
             "warn": len([r for r in rows if r["status"] in
-                         ("读数比昨天小", "第一次填", "今天还没填", "卡头窗口内没有数据")
+                         ("码表比昨天小", "第一次填", "今天还没填", "卡头窗口内没有数据")
                          or r["status"].startswith("窗口内有")]),
             "unfilled": len([r for r in rows if r["status"] == "今天还没填"]),
             "big": len([r for r in rows if r["diff"] is not None and abs(r["diff"]) >= 1000]),
@@ -2520,8 +2641,14 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/recon":
                 return self._send(200, api_recon(q))
             if p == "/api/units":
-                return self._send(200, {"units": units_of(
-                    (q.get("shop_id") or [meta_get("shop_id")])[0], active_only=False)})
+                us = units_of((q.get("shop_id") or [meta_get("shop_id")])[0],
+                              active_only=False)
+                with conn() as c:
+                    fac = {r["id"]: (r["meter_factor"] or 1)
+                           for r in c.execute("SELECT id, meter_factor FROM machines")}
+                for u in us:
+                    u["meter_factor"] = fac.get(u.get("machine_id"), 1)
+                return self._send(200, {"units": us})
             if p == "/api/backfill/status":
                 return self._send(200, BACKFILL)
             if p == "/api/manage/shops":
@@ -2569,6 +2696,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, save_brand_flags(b))
             if p == "/api/manage/shop/provider":
                 return self._send(200, api_shop_provider(b))
+            if p == "/api/recon/crossday":
+                return self._send(200, api_recon_crossday(b))
             if p == "/api/recon/reset":
                 return self._send(200, api_recon_reset(b))
             if p == "/api/recon/freeze":
@@ -2593,13 +2722,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, {"ok": True, "provider": "manual",
                                             "skipped": "纯手工门店，不用取数"})
                 r = retry_locked(lambda: fetch_window(sid, day))
-                # 宝点店：取完数再按「卡头自己的 P 位」归位（鲸舰/世软是机台维度，不归位）
-                if prov not in ("jingjian", "shiruan"):
-                    up = r.pop("_up", []) or []
-                    down = r.pop("_down", []) or []
-                    posmap = {str(x.get("commId")): x.get("consoleNo")
-                              for x in down if x.get("consoleNo")}
-                    sync_units(sid, up, posmap, day)
+                # 取数只落「上币/下分」，不动机台归属：
+                # 机台在哪一档（P 位）由设置页同步 + 人工维护决定，取一次不能变一次。
                 r.pop("_up", None)
                 r.pop("_down", None)
                 return self._send(200, {"ok": True, **r})
@@ -2626,7 +2750,30 @@ class Handler(BaseHTTPRequestHandler):
                         if u and u["machine_id"]:
                             c.execute("UPDATE machines SET shared=? WHERE id=?",
                                       (1 if b.get("shared") else 0, u["machine_id"]))
+                    if "meter_scale" in b:
+                        # 码表倍率：1 = 按币计；100 = 码表按分计（读数 /100 才是币）
+                        ms = float(b.get("meter_scale") or 1)
+                        if ms <= 0:
+                            raise RuntimeError("码表倍率要大于 0")
+                        c.execute("UPDATE units SET meter_scale=? WHERE id=?", (ms, uid))
+                        c.execute("INSERT INTO audit(ts,shop_id,day,unit_id,field,old_v,new_v,note) "
+                                  "VALUES(?,?,?,?,?,?,?,?)",
+                                  (now(), b["shop_id"], date.today().isoformat(), uid,
+                                   "meter_scale", None, ms, "总部设置码表倍率"))
                 return self._send(200, {"ok": True})
+            if p == "/api/machine/factor":
+                require_hq()
+                mid = int(b["machine_id"])
+                f = float(b.get("factor") or 1)
+                if f <= 0:
+                    raise RuntimeError("倍数要大于 0")
+                with conn() as c:
+                    c.execute("UPDATE machines SET meter_factor=? WHERE id=?", (f, mid))
+                    c.execute("INSERT INTO audit(ts,shop_id,day,unit_id,field,old_v,new_v,note) "
+                              "VALUES(?,?,?,?,?,?,?,?)",
+                              (now(), b.get("shop_id"), date.today().isoformat(), None,
+                               "meter_factor", None, f, "总部设置码表倍数"))
+                return self._send(200, {"ok": True, "factor": f})
             if p == "/api/shop/welcome":
                 guard_shop(b["shop_id"])
                 return self._send(200, api_welcome_done(b))
@@ -2665,6 +2812,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, r)
             if p == "/api/manage/machine/delete":
                 return self._send(200, delete_machine(b["shop_id"], int(b["machine_id"])))
+            if p == "/api/manage/machine/retire":
+                return self._send(200, retire_machine(
+                    b["shop_id"], int(b["machine_id"]), bool(int(b.get("on", 1)))))
             if p == "/api/manage/delete-hint":
                 return self._send(200, delete_hint(b.get("enabled")))
             if p == "/api/manage/unit/retire":
@@ -2766,6 +2916,11 @@ def api_overview(day: str) -> dict:
             continue
         r = recon(sh["id"], day)
         s = r["summary"]
+        # 「填了但算不出误差」有四种原因，概览要能说清是哪一种，
+        # 不能一律写「等卡头」（第一次填、只抄表的店也被这么写，2026-12-01 改）
+        st = {}
+        for x in r["rows"]:
+            st[x["status"]] = st.get(x["status"], 0) + 1
         rows.append({
             "shop_id": sh["id"], "shop": sh["name"], "units": sh["units"],
             "ok": s["ok"], "diff_ok": s["diff_ok"], "diff_all": s["diff_all"],
@@ -2773,6 +2928,10 @@ def api_overview(day: str) -> dict:
             "total": s.get("total", sh["units"]),
             "unfilled": s.get("unfilled", 0),
             "filled": max(0, s.get("total", sh["units"]) - s.get("unfilled", 0)),
+            "first": st.get("第一次填", 0),
+            "nocards": st.get("卡头今天没有数据", 0) + st.get("卡头窗口内没有数据", 0),
+            "back": st.get("码表比昨天小", 0),
+            "manual": st.get("只抄表（无卡头）", 0),
         })
     tot = {
         "shops": len(rows),
@@ -3652,9 +3811,17 @@ def brand_per_coin(brand: str):
         return None
 
 
+def brand_hide_in(brand: str) -> bool:
+    """这个品牌的码表是不是不显示「投币数」（机器屏幕上没有这一项）。"""
+    return bool(_brand_json(brand).get("hide_in"))
+
+
 def brand_flags(brand: str) -> dict:
     m = brand_mode(brand)
-    return {"mode": m, "fields": MODE_FIELDS[m], "unit": DEFAULT_UNIT,
+    hide = brand_hide_in(brand)
+    # 不显示投币数：玩法里本来有 in_r 的，也砍掉，只留剩下那几个框
+    fields = [f for f in MODE_FIELDS[m] if not (hide and f == "in_r")]
+    return {"mode": m, "fields": fields, "unit": DEFAULT_UNIT, "hide_in": hide,
             "out_incl": brand_out_incl(brand), "per_coin": brand_per_coin(brand)}
 
 
@@ -3772,6 +3939,8 @@ def save_brand_flags(b: dict) -> dict:
         raise RuntimeError("没有这种玩法")
     oi = b.get("out_incl")
     out_incl = True if oi in (None, "") else str(oi).lower() not in ("0", "false", "no", "off")
+    hi = b.get("hide_in")
+    hide_in = False if hi in (None, "") else str(hi).lower() not in ("0", "false", "no", "off")
     per = b.get("per_coin")          # 兼容老调用，前端已改到门店参数里填
     try:
         per = float(per) if per not in (None, "", 0, "0") else None
@@ -3780,7 +3949,8 @@ def save_brand_flags(b: dict) -> dict:
     with conn() as c:
         c.execute("INSERT INTO brand_flags(brand, flags) VALUES(?,?) "
                   "ON CONFLICT(brand) DO UPDATE SET flags=excluded.flags",
-                  (brand, json.dumps({"mode": mode, "out_incl": out_incl, "per_coin": per})))
+                  (brand, json.dumps({"mode": mode, "out_incl": out_incl,
+                                      "hide_in": hide_in, "per_coin": per})))
     return {"ok": True, "brand": brand, "flags": brand_flags(brand)}
 
 
@@ -3896,10 +4066,13 @@ def manage_units(shop_id: str) -> list:
 
 
 def manage_machines(shop_id: str) -> list:
-    """按机台名归组：一台机一个框，框里是它的卡头（通讯ID）"""
+    """按机台名归组：一台机一个框，框里是它的卡头（通讯ID）。
+
+    停用的机台也返回（active=False），设置页灰着显示，不能从列表里消失。
+    """
     import re as _re
     shop_id = guard_shop(shop_id)
-    us = [u for u in manage_units(shop_id) if u.get("active")]
+    us = manage_units(shop_id)
     groups: dict = {}
     for u in us:
         if u.get("machine_id"):
@@ -3912,11 +4085,16 @@ def manage_machines(shop_id: str) -> list:
     for (_, _, base), units in groups.items():
         units.sort(key=lambda x: (x.get("pos") or 1, x["name"]))
         comms = [c["comm_id"] for u in units for c in u["comms"]]
-        # 卡头编号按机台里的槽位顺序，不按通讯ID大小：改一次 ID 才能还待在原位
+        # 卡头编号按机台里的槽位（units.pos），不按顺序现编：中间删掉一格时别把后面的号往前挤
         pcomms = []
         for u in units:
-            for cid in sorted(str(c["comm_id"]) for c in u["comms"]):
-                pcomms.append({"p": "P%d" % (len(pcomms) + 1), "comm": cid})
+            cids = sorted(str(c["comm_id"]) for c in u["comms"])
+            if len(cids) == 1:
+                pcomms.append({"p": "P%d" % (u.get("pos") or len(pcomms) + 1),
+                               "comm": cids[0]})
+            else:
+                for cid in cids:
+                    pcomms.append({"p": "P%d" % (u.get("pos") or len(pcomms) + 1), "comm": cid})
         out.append({
             "key": base,
             "kind": (units[0].get("kind") or "pusher"),
@@ -4062,6 +4240,52 @@ def plan_slots(c, slots, comms, pos_map=None) -> list:
     return sorted(((p, [cid]) for cid, p in assign.items()), key=lambda x: x[0])
 
 
+def parse_slot_pairs(b) -> list | None:
+    """前端提交的「槽位:通讯ID」清单；没带的走老逻辑。"""
+    raw = b.get("slots")
+    if not raw:
+        return None
+    items = raw if isinstance(raw, list) else str(raw).split(",")
+    out = []
+    for it in items:
+        if isinstance(it, dict):
+            p, cid = it.get("p"), it.get("comm")
+        else:
+            head, sep, cid = str(it).partition(":")
+            p = head if sep else ""
+        cid = str(cid or "").strip()
+        try:
+            p = int(p or 0)
+        except Exception:
+            p = 0
+        if cid:
+            out.append((p, cid))
+    return out or None
+
+
+def plan_explicit(c, slots, pairs, comms) -> list:
+    """按「这一行填给哪个 P 位」落位：行里写的 P 位优先，新加的填空出来的最小格子。
+
+    这样在两行之间调换通讯ID，保存后还在那两行；删一行也不会让后面的往上顶。
+    """
+    used, assign, loose = set(), {}, []
+    for p, cid in pairs:
+        if cid in assign:
+            continue
+        if p and p not in used:
+            assign[cid] = p
+            used.add(p)
+        else:
+            loose.append(cid)
+    top = max([u["pos"] or 0 for u in slots] + [len(assign) + len(loose)] + [1])
+    free = [p for p in range(1, top + 1) if p not in used]
+    free += list(range(top + 1, top + 1 + max(0, len(loose) - len(free))))
+    for cid, p in zip(loose, free):
+        assign[cid] = p
+        used.add(p)
+    return sorted(((p, [cid]) for cid, p in assign.items()), key=lambda x: x[0])
+
+
 def save_unit(b: dict, pos_map: dict | None = None) -> dict:
     shop_id = guard_shop(b["shop_id"])
     name = (b.get("name") or "").strip()
@@ -4151,8 +4375,10 @@ def save_unit(b: dict, pos_map: dict | None = None) -> dict:
         elif is_shared:
             plan = [(1, comms)]
         else:
-            # 槽位优先：已经在台账里的卡头留在自己那一格，新 ID 只填空出来的格子
-            plan = plan_slots(c, slots, comms, pos_map)
+            # 前端带了「第几行填谁」就按它落位；没带才按老逻辑猜
+            pairs = parse_slot_pairs(b)
+            plan = (plan_explicit(c, slots, pairs, comms) if pairs
+                    else plan_slots(c, slots, comms, pos_map))
         assigned = set()
         first_id = None
         for pos, cids in plan:
@@ -4295,8 +4521,10 @@ def save_machine(b: dict) -> dict:
                     c.execute("UPDATE comm_owner SET to_day=? WHERE comm_id=? AND to_day IS NULL",
                               (_tomorrow(date.today().isoformat()), r["comm_id"]))
 
+        pairs = parse_slot_pairs(b)
         plan = ([(1, comms)] if shared
-                else plan_slots(c, slots, comms))
+                else (plan_explicit(c, slots, pairs, comms) if pairs
+                      else plan_slots(c, slots, comms)))
         assigned = set()
         for pos, cids in plan:
             u = next((x for x in slots if (x["pos"] or 0) == pos), None)
@@ -4385,6 +4613,32 @@ def retire_unit(uid: int, day: str | None = None) -> dict:
         c.execute("UPDATE comm_owner SET to_day=? WHERE unit_id=? AND (to_day IS NULL OR to_day>?)",
                   (stop, uid, stop))
     return {"ok": True, "to_day": d}
+
+
+def retire_machine(shop_id: str, machine_id: int, on: bool = True) -> dict:
+    """整台机停用 / 启用：只改 active 和停用日，不删读数、卡头、照片。
+
+    停用后设置页还看得到（灰着），核对页从次日起不再要求填写；启用即恢复。
+    """
+    shop_id = guard_shop(shop_id)
+    with conn() as c:
+        uids = [r["id"] for r in c.execute(
+            "SELECT id FROM units WHERE machine_id=? AND shop_id=?", (machine_id, shop_id))]
+        if not uids:
+            raise RuntimeError("这台机不属于当前门店")
+        if on:
+            stop = _tomorrow(date.today().isoformat())
+            qm = ",".join("?" * len(uids))
+            c.execute("UPDATE units SET active=0, to_day=? WHERE machine_id=? AND shop_id=?",
+                      (stop, machine_id, shop_id))
+            c.execute("UPDATE machines SET active=0 WHERE id=?", (machine_id,))
+            c.execute("UPDATE comm_owner SET to_day=? WHERE unit_id IN (%s) "
+                      "AND (to_day IS NULL OR to_day>?)" % qm, (stop, *uids, stop))
+        else:
+            c.execute("UPDATE units SET active=1, to_day=NULL WHERE machine_id=? AND shop_id=?",
+                      (machine_id, shop_id))
+            c.execute("UPDATE machines SET active=1 WHERE id=?", (machine_id,))
+    return {"ok": True, "on": bool(on), "units": len(uids)}
 
 
 def remove_unit(uid: int) -> dict:
@@ -4517,6 +4771,24 @@ def api_recon_range(q) -> dict:
             })
         d += timedelta(days=1)
     return {"from": d0.isoformat(), "to": d1.isoformat(), "kind": kind, "rows": rows}
+
+
+def api_recon_crossday(b) -> dict:
+    """按营业日重取这一天的卡头数据，再返回核对结果。"""
+    sid = guard_shop(b["shop_id"])
+    day = (b.get("day") or "").strip()
+    if not day:
+        raise RuntimeError("缺日期")
+    if day > date.today().isoformat():
+        raise RuntimeError("不能修正未来的日期")
+    if is_store() and day not in editable_days():
+        raise RuntimeError("门店只能修正今天和昨天")
+    if frozen_info(sid, day):
+        raise RuntimeError("这天已冻结，先解冻再修正")
+    r = fetch_crossday_day(sid, day)
+    out = recon(sid, day, (b.get("kind") or "pusher"))
+    out["fetch"] = r
+    return out
 
 
 def api_recon(q):

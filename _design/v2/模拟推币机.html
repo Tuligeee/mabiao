@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模拟推币机 · 码表对照</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:Inter,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  background:#EEF0F3;color:#1F2329;-webkit-font-smoothing:antialiased;
+  padding:24px 20px 48px;
+}
+.wrap{max-width:1120px;margin:0 auto}
+h1{font-size:20px;font-weight:600;margin:0 0 4px;letter-spacing:-.01em}
+.lede{font-size:13px;color:#646A73;margin:0 0 20px}
+.grid{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+
+/* ---------------- 机器 ---------------- */
+.machine{
+  --ink:#1F2329;--ink2:#646A73;--ink3:#666D78;--line:#E5E6EB;
+  position:relative;border-radius:16px;padding:20px;
+  background:
+    radial-gradient(120% 90% at 50% -10%, #34373D 0%, #232528 45%, #17181A 100%);
+  box-shadow:0 24px 60px -30px rgba(0,0,0,.75), inset 0 0 0 1px rgba(255,255,255,.06);
+  color:#E8EAED;
+}
+.machine__top{display:flex;align-items:center;gap:8px;margin-bottom:16px}
+.machine__t{font-size:15px;font-weight:600;letter-spacing:.02em}
+.tag{
+  font-size:11px;line-height:20px;padding:0 8px;border-radius:5px;
+  background:rgba(255,255,255,.10);color:#C9CDD4;font-variant-numeric:tabular-nums;
+}
+.tag--live{background:rgba(60,200,120,.16);color:#57D98A}
+.machine__pt{margin-left:auto;font-size:11px;color:#8D939C;font-variant-numeric:tabular-nums}
+
+/* 两块表 */
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.meter{
+  background:#0A0B0C;border-radius:10px;padding:12px 14px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07), inset 0 2px 10px rgba(0,0,0,.9);
+}
+.meter__k{font-size:11px;color:#7E848D;letter-spacing:.02em;display:flex;align-items:center;gap:6px}
+.meter__k i{width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}
+.meter__v{
+  font-family:"JetBrains Mono","Consolas",monospace;
+  font-size:30px;font-weight:700;line-height:1.2;letter-spacing:.02em;
+  font-variant-numeric:tabular-nums;margin-top:4px;
+  transition:color .15s ease;
+}
+.meter--meter .meter__k{color:#FF6B57}
+.meter--meter .meter__v{color:#FF4B32;text-shadow:0 0 14px rgba(255,75,50,.55)}
+.meter--head .meter__k{color:#57D98A}
+.meter--head .meter__v{color:#4BD37B;text-shadow:0 0 14px rgba(75,211,123,.45)}
+.meter__d{font-size:11px;color:#7E848D;margin-top:6px;font-variant-numeric:tabular-nums}
+.meter__v[data-flash="true"]{color:#FFF}
+.meter__v[data-flash="true"]{text-shadow:0 0 22px rgba(255,255,255,.9)}
+
+/* 差 */
+.diffbox{
+  margin-top:12px;display:flex;align-items:center;gap:10px;
+  background:rgba(255,255,255,.05);border-radius:10px;padding:10px 14px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);
+}
+.diffbox__k{font-size:11px;color:#8D939C}
+.diffbox__v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;
+  font-family:"JetBrains Mono","Consolas",monospace}
+.diffbox__v[data-s="ok"]{color:#57D98A}
+.diffbox__v[data-s="bad"]{color:#FF6B57}
+.diffbox__v[data-s="zero"]{color:#C9CDD4}
+.diffbox__n{margin-left:auto;font-size:11px;color:#8D939C}
+
+/* 按钮 */
+.pad{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.mbtn{
+  height:38px;padding:0 16px;border-radius:9px;border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.07);color:#E8EAED;font:inherit;font-size:13px;font-weight:500;
+  cursor:pointer;transition:background .12s ease,border-color .12s ease,transform .06s ease;
+}
+.mbtn:hover{background:rgba(255,255,255,.13)}
+.mbtn:active{transform:translateY(1px)}
+.mbtn--coin{background:#C0362A;border-color:#D84435;color:#fff}
+.mbtn--coin:hover{background:#D84435}
+.mbtn--win{background:#1F6B43;border-color:#2A8153;color:#fff}
+.mbtn--win:hover{background:#2A8153}
+.mbtn--auto[aria-pressed="true"]{background:#2563EB;border-color:#3B7BF5;color:#fff}
+.pad__sep{width:1px;background:rgba(255,255,255,.12);margin:0 4px}
+
+.hint{margin-top:12px;font-size:11px;color:#7E848D;line-height:1.7}
+.hint b{color:#C9CDD4;font-weight:600}
+
+/* ---------------- 右侧记录 ---------------- */
+.panel{background:#fff;border:1px solid #E5E6EB;border-radius:12px;overflow:hidden;
+  box-shadow:0 1px 2px rgba(31,35,41,.04)}
+.panel__h{display:flex;align-items:baseline;gap:10px;padding:14px 16px;border-bottom:1px solid #F0F1F2}
+.panel__h b{font-size:14px;font-weight:600}
+.panel__h span{font-size:12px;color:#666D78;margin-left:auto;font-variant-numeric:tabular-nums}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
+.tbl th{height:32px;padding:0 12px;text-align:left;font-size:11px;font-weight:400;
+  color:#666D78;background:#FAFBFC;border-bottom:1px solid #E5E6EB;white-space:nowrap}
+.tbl th.r,.tbl td.r{text-align:right}
+.tbl td{height:40px;padding:0 12px;border-bottom:1px solid #F0F1F2;font-size:13px;
+  font-variant-numeric:tabular-nums}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr:hover td{background:#F7F8F9}
+.tbl .t{color:#666D78;font-size:12px}
+.dif{font-weight:600}
+.dif[data-s="ok"]{color:#0F7B3F}
+.dif[data-s="bad"]{color:#C0261A}
+.dif[data-s="zero"]{color:#B2B6BD;font-weight:400}
+.st{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#646A73}
+.st i{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.st[data-t="ok"]{color:#0F7B3F}
+.st[data-t="bad"]{color:#C0261A}
+.st[data-t="warn"]{color:#9A5B06}
+.empty{padding:26px 16px;text-align:center;font-size:13px;color:#666D78}
+.empty b{display:block;color:#1F2329;font-weight:600;margin-bottom:4px}
+.legend{padding:12px 16px;border-top:1px solid #F0F1F2;font-size:12px;color:#646A73;line-height:1.8}
+.legend b{color:#1F2329;font-weight:600}
+code{font-family:"JetBrains Mono","Consolas",monospace;background:#F2F3F5;border-radius:4px;
+  padding:1px 5px;font-size:12px;color:#1F2329}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>模拟推币机</h1>
+  <p class="lede">投币、出币、抄表、归零、抄错一位，看「差」怎么变。所有数字都是这台机器自己算的。</p>
+
+  <div class="grid">
+    <!-- 机器 -->
+    <div class="machine">
+      <div class="machine__top">
+        <span class="machine__t">推币机 · 凤凰城</span>
+        <span class="tag">P1</span>
+        <span class="tag" id="liveTag">待机</span>
+        <span class="machine__pt">卡头 733719</span>
+      </div>
+
+      <div class="meters">
+        <div class="meter meter--meter">
+          <div class="meter__k"><i></i>码表累计 · 投币</div>
+          <div class="meter__v" id="mIn">0</div>
+          <div class="meter__d">机器上贴着的那块表，抄表抄它</div>
+        </div>
+        <div class="meter meter--head">
+          <div class="meter__k"><i></i>卡头累计 · 投币</div>
+          <div class="meter__v" id="hIn">0</div>
+          <div class="meter__d">系统里记的数，核对用它</div>
+        </div>
+        <div class="meter meter--meter">
+          <div class="meter__k"><i></i>码表累计 · 出币</div>
+          <div class="meter__v" id="mOut">0</div>
+          <div class="meter__d"></div>
+        </div>
+        <div class="meter meter--head">
+          <div class="meter__k"><i></i>卡头累计 · 出币</div>
+          <div class="meter__v" id="hOut">0</div>
+          <div class="meter__d"></div>
+        </div>
+      </div>
+
+      <div class="diffbox">
+        <span class="diffbox__k">差 = 卡头 − 码表</span>
+        <span class="diffbox__v" id="diff">0</span>
+        <span class="diffbox__n" id="diffNote">对得上</span>
+      </div>
+
+      <div class="pad">
+        <button class="mbtn mbtn--coin" type="button" id="bCoin">投 1 币</button>
+        <button class="mbtn mbtn--coin" type="button" id="bCoin10">投 10 币</button>
+        <button class="mbtn mbtn--auto" type="button" id="bAuto" aria-pressed="false">自动投</button>
+        <span class="pad__sep"></span>
+        <button class="mbtn mbtn--win" type="button" id="bWin">出一次奖</button>
+        <span class="pad__sep"></span>
+        <button class="mbtn" type="button" id="bSnap">抄表</button>
+        <button class="mbtn" type="button" id="bZero">归零换表</button>
+        <button class="mbtn" type="button" id="bSlip">抄错一位</button>
+      </div>
+
+      <div class="hint">
+        <b>投币</b>：码表 +1，卡头有 8% 概率漏记（模拟卡头读不到）。<br>
+        <b>出奖</b>：出币表涨，投币表不动。<br>
+        <b>抄错一位</b>：下一次抄表时最后一位抄偏，用来做「差」的例子。<br>
+        <b>归零换表</b>：两块表都清零，核对页会判「码表比昨天小」。
+      </div>
+    </div>
+
+    <!-- 抄表记录 -->
+    <div class="panel">
+      <div class="panel__h"><b>抄表记录</b><span id="snapCount">0 次</span></div>
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th style="width:64px">第几次</th>
+            <th style="width:86px">时间</th>
+            <th class="r" style="width:92px">码表</th>
+            <th class="r" style="width:92px">卡头</th>
+            <th class="r" style="width:78px">差</th>
+            <th style="width:96px">状态</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty" id="empty">
+        <b>还没抄过表</b>
+        先投几币，再点「抄表」
+      </div>
+      <div class="legend">
+        核对页看到的，就是这里的<b>最后一列</b>：<code>差 = 卡头累计 − 码表读数</code>。
+        差 0 算对得上；差得越多越要问一句。
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const S = { mIn: 0, mOut: 0, hIn: 0, hOut: 0, snaps: [], slip: false, auto: 0 };
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => (n === null || n === undefined) ? '—' : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+function flash(el) {
+  el.dataset.flash = 'true';
+  setTimeout(() => { delete el.dataset.flash; }, 90);
+}
+
+function paint() {
+  $('mIn').textContent = fmt(S.mIn);
+  $('hIn').textContent = fmt(S.hIn);
+  $('mOut').textContent = fmt(S.mOut);
+  $('hOut').textContent = fmt(S.hOut);
+
+  const d = S.hIn - S.mIn;
+  const box = $('diff');
+  box.textContent = (d > 0 ? '+' : '') + fmt(d);
+  box.dataset.s = d === 0 ? 'zero' : (Math.abs(d) >= 10 ? 'bad' : 'warn');
+  $('diffNote').textContent = d === 0 ? '对得上'
+    : (Math.abs(d) >= 10 ? '差得有点多，要问一句' : '有点小差，先记着');
+
+  $('snapCount').textContent = S.snaps.length + ' 次';
+  $('empty').hidden = S.snaps.length > 0;
+  $('liveTag').textContent = S.auto ? '投币中' : '待机';
+  $('liveTag').className = 'tag' + (S.auto ? ' tag--live' : '');
+}
+
+function coin(n) {
+  for (let i = 0; i < n; i++) {
+    S.mIn += 1;
+    // 8% 卡头漏记：码表涨了，卡头没记上 → 差变负
+    if (Math.random() > 0.08) S.hIn += 1;
+  }
+  flash($('mIn'));
+  flash($('hIn'));
+  paint();
+}
+
+function win() {
+  const n = 1 + Math.floor(Math.random() * 5);
+  S.mOut += n;
+  if (Math.random() > 0.1) S.hOut += n;
+  flash($('mOut'));
+  flash($('hOut'));
+  paint();
+}
+
+function snap() {
+  const shown = S.slip ? S.mIn + 7 : S.mIn;   // 抄错：最后一位偏了
+  const d = S.hIn - shown;
+  S.snaps.push({
+    i: S.snaps.length + 1,
+    t: new Date().toLocaleTimeString('zh-CN', { hour12: false }).slice(0, 5),
+    meter: shown,
+    head: S.hIn,
+    d,
+    slip: S.slip,
+  });
+  S.slip = false;
+  paint();
+  const tr = document.createElement('tr');
+  const tone = d === 0 ? 'ok' : (Math.abs(d) >= 10 ? 'bad' : 'warn');
+  const text = d === 0 ? '对得上' : (Math.abs(d) >= 10 ? '要问一下' : '小差');
+  tr.innerHTML = '<td class="t">第 ' + S.snaps[S.snaps.length - 1].i + ' 次</td>'
+    + '<td class="t">' + S.snaps[S.snaps.length - 1].t + '</td>'
+    + '<td class="r">' + fmt(shown) + (S.snaps[S.snaps.length - 1].slip ? ' <span style="color:#C0261A">*</span>' : '') + '</td>'
+    + '<td class="r">' + fmt(S.hIn) + '</td>'
+    + '<td class="r"><span class="dif" data-s="' + (d === 0 ? 'ok' : 'bad') + '">'
+    + (d > 0 ? '+' : '') + fmt(d) + '</span></td>'
+    + '<td><span class="st" data-t="' + tone + '"><i></i>' + text + '</span></td>';
+  $('rows').prepend(tr);
+}
+
+$('bCoin').addEventListener('click', () => coin(1));
+$('bCoin10').addEventListener('click', () => coin(10));
+$('bWin').addEventListener('click', win);
+$('bSnap').addEventListener('click', snap);
+$('bZero').addEventListener('click', () => {
+  S.mIn = 0; S.mOut = 0; S.hIn = 0; S.hOut = 0;
+  paint();
+});
+$('bSlip').addEventListener('click', () => {
+  S.slip = true;
+  $('bSlip').textContent = '下次抄表会抄错';
+  setTimeout(() => { $('bSlip').textContent = '抄错一位'; }, 1600);
+});
+$('bAuto').addEventListener('click', (e) => {
+  if (S.auto) {
+    clearInterval(S.auto);
+    S.auto = 0;
+    e.currentTarget.setAttribute('aria-pressed', 'false');
+    e.currentTarget.textContent = '自动投';
+  } else {
+    S.auto = setInterval(() => coin(1), 520);
+    e.currentTarget.setAttribute('aria-pressed', 'true');
+    e.currentTarget.textContent = '停';
+  }
+  paint();
+});
+
+paint();
+</script>
+</body>
+</html>

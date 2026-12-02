@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>推币机模拟</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font-family:Inter,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  background:radial-gradient(120% 80% at 50% 0%, #2A2D33 0%, #191A1D 55%, #101113 100%);
+  color:#E8EAED;display:flex;flex-direction:column;align-items:center;
+  padding:20px 16px 28px;min-height:100%;
+}
+h1{font-size:15px;font-weight:600;letter-spacing:.04em;margin:0 0 2px;color:#C9CDD4}
+.sub{font-size:11px;color:#6E747E;margin:0 0 14px}
+
+.cabinet{
+  width:min(560px, 100%);
+  background:linear-gradient(180deg,#3A3E45 0%, #2A2D32 22%, #202226 100%);
+  border-radius:20px;padding:14px 14px 12px;
+  box-shadow:
+    0 40px 80px -40px rgba(0,0,0,.9),
+    inset 0 1px 0 rgba(255,255,255,.14),
+    inset 0 -2px 0 rgba(0,0,0,.6);
+  position:relative;
+}
+/* 顶部灯箱 */
+.marquee{
+  display:flex;align-items:center;gap:10px;padding:8px 12px;margin-bottom:12px;
+  border-radius:10px;
+  background:linear-gradient(180deg,#4A2A26,#2E1A18);
+  box-shadow:inset 0 0 0 1px rgba(255,120,90,.18), 0 0 24px -8px rgba(255,90,60,.5);
+}
+.marquee b{font-size:13px;letter-spacing:.18em;color:#FF8A72;text-shadow:0 0 10px rgba(255,90,60,.7)}
+.marquee .p{font-size:10px;color:#B9715F;letter-spacing:.1em}
+.marquee .live{margin-left:auto;font-size:10px;color:#7E848D;letter-spacing:.08em}
+.marquee .live[data-on="true"]{color:#57D98A}
+
+/* LED 计数 */
+.leds{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.led{
+  background:#07080A;border-radius:9px;padding:9px 12px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06), inset 0 3px 12px rgba(0,0,0,.95);
+}
+.led__k{font-size:10px;letter-spacing:.1em;color:#6E747E;display:flex;align-items:center;gap:5px}
+.led__k i{width:4px;height:4px;border-radius:50%;background:currentColor}
+.led__v{
+  font-family:"JetBrains Mono",Consolas,monospace;font-size:26px;font-weight:700;
+  line-height:1.15;font-variant-numeric:tabular-nums;transition:filter .12s ease;
+}
+.led--in .led__k{color:#FF6B57}
+.led--in .led__v{color:#FF4B32;text-shadow:0 0 16px rgba(255,75,50,.6)}
+.led--out .led__k{color:#57D98A}
+.led--out .led__v{color:#4BD37B;text-shadow:0 0 16px rgba(75,211,123,.5)}
+.led__v[data-fire="true"]{filter:brightness(1.8)}
+
+/* 台面 */
+.field-wrap{
+  position:relative;border-radius:14px;overflow:hidden;
+  background:linear-gradient(180deg,#15171A,#0C0D0F);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07), inset 0 10px 30px rgba(0,0,0,.9);
+}
+canvas{display:block;width:100%;height:auto}
+/* 玻璃反光 */
+.glass{
+  position:absolute;inset:0;pointer-events:none;border-radius:14px;
+  background:
+    linear-gradient(115deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,.02) 18%, transparent 34%),
+    linear-gradient(180deg, rgba(255,255,255,.06), transparent 22%);
+}
+
+/* 底部：投币口 + 托盘 */
+.deck{display:flex;align-items:center;gap:12px;margin-top:12px}
+.slot{
+  flex:1;display:flex;align-items:center;gap:10px;
+  background:linear-gradient(180deg,#26292E,#1B1D21);border-radius:10px;padding:9px 12px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);
+}
+.slot__hole{
+  width:44px;height:7px;border-radius:4px;background:#050607;
+  box-shadow:inset 0 2px 6px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.05);
+}
+.slot__t{font-size:11px;color:#7E848D;letter-spacing:.06em}
+
+.btns{display:flex;gap:8px}
+.btn{
+  height:40px;padding:0 18px;border-radius:10px;border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.08);color:#E8EAED;font:inherit;font-size:13px;font-weight:600;
+  letter-spacing:.02em;cursor:pointer;transition:background .12s,transform .06s;
+}
+.btn:hover{background:rgba(255,255,255,.15)}
+.btn:active{transform:translateY(1px)}
+.btn--coin{background:linear-gradient(180deg,#D84535,#A82C1F);border-color:#E05645;color:#fff}
+.btn--coin:hover{background:linear-gradient(180deg,#E8594A,#B93022)}
+.btn[aria-pressed="true"]{background:linear-gradient(180deg,#2F6BE0,#1F4FB0);border-color:#4C82F0;color:#fff}
+
+.tray{
+  margin-top:10px;height:44px;border-radius:10px;position:relative;overflow:hidden;
+  background:linear-gradient(180deg,#101113,#1B1D21);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06), inset 0 8px 16px rgba(0,0,0,.7);
+  display:flex;align-items:center;padding:0 12px;gap:6px;
+}
+.tray__t{font-size:10px;color:#6E747E;letter-spacing:.1em;margin-right:4px}
+.tray__coins{display:flex;gap:3px;flex-wrap:nowrap;overflow:hidden}
+.tray__coins i{
+  width:12px;height:12px;border-radius:50%;flex:none;
+  background:radial-gradient(circle at 35% 30%, #FFE9A8, #E0A93C 60%, #9A6B18);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);
+  animation:pop .22s ease-out;
+}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+
+.hint{margin-top:12px;font-size:11px;color:#6E747E;line-height:1.7;text-align:center;max-width:520px}
+.hint b{color:#C9CDD4;font-weight:600}
+</style>
+</head>
+<body>
+
+<h1>推币机 · 模拟台</h1>
+<p class="sub">真实 2D 物理：币会互相挤，推板来回推，掉下去的算收币</p>
+
+<div class="cabinet">
+  <div class="marquee">
+    <b>COIN PUSHER</b>
+    <span class="p">凤凰城 · P1</span>
+    <span class="live" id="live">待机</span>
+  </div>
+
+  <div class="leds">
+    <div class="led led--in">
+      <div class="led__k"><i></i>投币累计 · 码表</div>
+      <div class="led__v" id="inN">0</div>
+    </div>
+    <div class="led led--out">
+      <div class="led__k"><i></i>收币累计 · 掉下去</div>
+      <div class="led__v" id="outN">0</div>
+    </div>
+  </div>
+
+  <div class="field-wrap">
+    <canvas id="cv" width="1040" height="1240"></canvas>
+    <div class="glass"></div>
+  </div>
+
+  <div class="deck">
+    <div class="slot">
+      <span class="slot__hole"></span>
+      <span class="slot__t">投币口</span>
+    </div>
+    <div class="btns">
+      <button class="btn btn--coin" type="button" id="b1">投 1 枚</button>
+      <button class="btn" type="button" id="b10">×10</button>
+      <button class="btn" type="button" id="bAuto" aria-pressed="false">自动</button>
+    </div>
+  </div>
+
+  <div class="tray">
+    <span class="tray__t">出币托盘</span>
+    <div class="tray__coins" id="tray"></div>
+  </div>
+</div>
+
+<p class="hint">
+  <b>投币</b>：币从顶上掉到台面。　<b>推板</b>：一直在前后推，把币往前挤。<br>
+  掉出台面边缘的币进托盘，算一次收币。
+</p>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = cv.width, H = cv.height;
+
+const R = 26;                    // 币半径（canvas 像素，2x）
+const X0 = 70, X1 = W - 70;      // 左右墙
+const TOP = 90;                  // 币从这里掉下来
+const FRONT = H - 120;           // 前缘：过了这条线就掉下去
+const PUSH_TOP = 250, PUSH_H = 54;// 推板初始位置与厚度
+const PUSH_TRAVEL = 150;         // 推板行程
+
+const coins = [];
+let inN = 0, outN = 0, auto = 0;
+let t = 0;
+
+const $ = (id) => document.getElementById(id);
+
+function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+function pusherY() {
+  // 0 → 1 → 0 往复
+  const p = (Math.sin(t * 0.9) + 1) / 2;
+  return PUSH_TOP + p * PUSH_TRAVEL;
+}
+
+function addCoin() {
+  if (coins.length > 150) coins.shift();
+  inN += 1;
+  const x = X0 + R + Math.random() * (X1 - X0 - 2 * R);
+  coins.push({
+    x, y: TOP,
+    vx: (Math.random() - 0.5) * 0.8,
+    vy: 2.2 + Math.random() * 0.8,
+    rot: Math.random() * Math.PI * 2,
+    spin: (Math.random() - 0.5) * 0.12,
+  });
+  fire($('inN'));
+}
+
+function dropCoinToTray() {
+  outN += 1;
+  fire($('outN'));
+  const box = $('tray');
+  const i = document.createElement('i');
+  box.appendChild(i);
+  if (box.childElementCount > 26) box.firstElementChild.remove();
+}
+
+function fire(el) {
+  el.textContent = fmt(Number(el.textContent.replace(/,/g, '')) + 1);
+  el.dataset.fire = 'true';
+  setTimeout(() => { delete el.dataset.fire; }, 90);
+}
+
+/* ---------- 物理 ---------- */
+function step() {
+  t += 1 / 60;
+  const py = pusherY();
+  const pusherBottom = py + PUSH_H;
+  const pusherSpeed = (pusherY() - (PUSH_TOP + (Math.sin((t - 1 / 60) * 0.9) + 1) / 2 * PUSH_TRAVEL));
+
+  for (const c of coins) {
+    c.vy += 0.16;              // 重力
+    c.vx *= 0.985;
+    c.vy *= 0.985;
+    c.x += c.vx;
+    c.y += c.vy;
+    c.rot += c.spin;
+
+    // 左右墙
+    if (c.x < X0 + R) { c.x = X0 + R; c.vx = Math.abs(c.vx) * 0.4; }
+    if (c.x > X1 - R) { c.x = X1 - R; c.vx = -Math.abs(c.vx) * 0.4; }
+
+    // 推板：挡在上面，往前推时把币往下带
+    if (c.y < pusherBottom + R && c.y > py - R * 2) {
+      c.y = pusherBottom + R;
+      if (pusherSpeed > 0) c.vy = Math.max(c.vy, pusherSpeed * 0.9);
+      else c.vy = Math.max(c.vy, 0.2);
+    }
+
+    // 掉出台面
+    if (c.y > FRONT) c.dead = true;
+  }
+
+  // 币与币：硬分离 + 沿法线交换一点速度（跑 3 轮，堆起来才稳）
+  for (let k = 0; k < 3; k++) {
+    for (let i = 0; i < coins.length; i++) {
+      const a = coins[i];
+      if (a.dead) continue;
+      for (let j = i + 1; j < coins.length; j++) {
+        const b = coins[j];
+        if (b.dead) continue;
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let d2 = dx * dx + dy * dy;
+        const min = R * 2;
+        if (d2 >= min * min || d2 === 0) continue;
+        const d = Math.sqrt(d2);
+        const nx = dx / d, ny = dy / d;
+        const overlap = (min - d) / 2;
+        a.x -= nx * overlap; a.y -= ny * overlap;
+        b.x += nx * overlap; b.y += ny * overlap;
+        const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+        if (rel < 0) {
+          const imp = rel * 0.45;
+          a.vx += nx * imp; a.vy += ny * imp;
+          b.vx -= nx * imp; b.vy -= ny * imp;
+        }
+      }
+    }
+  }
+
+  for (let i = coins.length - 1; i >= 0; i--) {
+    if (coins[i].dead) { coins.splice(i, 1); dropCoinToTray(); }
+  }
+}
+
+/* ---------- 画 ---------- */
+function drawCoin(c) {
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.rotate(c.rot);
+
+  // 阴影
+  ctx.beginPath();
+  ctx.ellipse(2, 4, R * 0.96, R * 0.9, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,.45)';
+  ctx.fill();
+
+  // 币身
+  const g = ctx.createRadialGradient(-R * 0.35, -R * 0.4, R * 0.15, 0, 0, R);
+  g.addColorStop(0, '#FFEDB4');
+  g.addColorStop(0.45, '#EDBC55');
+  g.addColorStop(0.85, '#C08A24');
+  g.addColorStop(1, '#8A5E12');
+  ctx.beginPath();
+  ctx.arc(0, 0, R, 0, Math.PI * 2);
+  ctx.fillStyle = g;
+  ctx.fill();
+
+  // 边圈
+  ctx.beginPath();
+  ctx.arc(0, 0, R - 1.5, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,236,170,.55)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // 内圈刻字位置
+  ctx.beginPath();
+  ctx.arc(0, 0, R * 0.62, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(120,80,10,.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // 台面底
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#171A1E');
+  bg.addColorStop(1, '#0A0B0D');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // 台面网格（金属拉丝感）
+  ctx.strokeStyle = 'rgba(255,255,255,.035)';
+  ctx.lineWidth = 1;
+  for (let y = TOP; y < FRONT; y += 40) {
+    ctx.beginPath(); ctx.moveTo(X0, y); ctx.lineTo(X1, y); ctx.stroke();
+  }
+
+  // 侧墙
+  ctx.fillStyle = 'rgba(255,255,255,.05)';
+  ctx.fillRect(X0 - 16, TOP - 20, 16, FRONT - TOP + 20);
+  ctx.fillRect(X1, TOP - 20, 16, FRONT - TOP + 20);
+
+  // 推板
+  const py = pusherY();
+  const pg = ctx.createLinearGradient(0, py, 0, py + PUSH_H);
+  pg.addColorStop(0, '#5A6068');
+  pg.addColorStop(0.45, '#3E444B');
+  pg.addColorStop(1, '#24282D');
+  ctx.fillStyle = pg;
+  ctx.fillRect(X0 - 6, py, X1 - X0 + 12, PUSH_H);
+  ctx.fillStyle = 'rgba(255,255,255,.16)';
+  ctx.fillRect(X0 - 6, py, X1 - X0 + 12, 3);
+  ctx.fillStyle = 'rgba(0,0,0,.45)';
+  ctx.fillRect(X0 - 6, py + PUSH_H - 3, X1 - X0 + 12, 3);
+
+  // 前缘（悬崖）
+  const eg = ctx.createLinearGradient(0, FRONT - 10, 0, FRONT + 26);
+  eg.addColorStop(0, 'rgba(255,80,60,.10)');
+  eg.addColorStop(1, 'rgba(255,80,60,0)');
+  ctx.fillStyle = eg;
+  ctx.fillRect(X0 - 16, FRONT - 10, X1 - X0 + 32, 36);
+  ctx.strokeStyle = 'rgba(255,110,90,.35)';
+  ctx.setLineDash([12, 10]);
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(X0 - 16, FRONT); ctx.lineTo(X1 + 16, FRONT); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 币
+  for (const c of coins) drawCoin(c);
+
+  // 顶部投币口
+  ctx.fillStyle = '#05060A';
+  ctx.fillRect(W / 2 - 70, TOP - 46, 140, 16);
+  ctx.fillStyle = 'rgba(255,255,255,.10)';
+  ctx.fillRect(W / 2 - 70, TOP - 46, 140, 2);
+}
+
+function loop() {
+  step();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+/* ---------- 交互 ---------- */
+$('b1').addEventListener('click', addCoin);
+$('b10').addEventListener('click', () => { for (let i = 0; i < 10; i++) setTimeout(addCoin, i * 90); });
+$('bAuto').addEventListener('click', (e) => {
+  if (auto) {
+    clearInterval(auto); auto = 0;
+    e.currentTarget.setAttribute('aria-pressed', 'false');
+    e.currentTarget.textContent = '自动';
+    $('live').dataset.on = 'false';
+    $('live').textContent = '待机';
+  } else {
+    auto = setInterval(addCoin, 420);
+    e.currentTarget.setAttribute('aria-pressed', 'true');
+    e.currentTarget.textContent = '停止';
+    $('live').dataset.on = 'true';
+    $('live').textContent = '投币中';
+  }
+});
+
+// 开局先铺一层币，看着像用过一阵
+for (let i = 0; i < 26; i++) {
+  coins.push({
+    x: X0 + R + Math.random() * (X1 - X0 - 2 * R),
+    y: FRONT - 90 - Math.random() * 260,
+    vx: 0, vy: 0,
+    rot: Math.random() * Math.PI * 2,
+    spin: 0,
+  });
+}
+loop();
+</script>
+</body>
+</html>

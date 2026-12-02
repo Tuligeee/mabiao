@@ -2642,3 +2642,45 @@ body[data-scanning="1"] { overflow: hidden; }
 /* 手机：差值跟在「上次」后面，负数标红 */
 #entryList .lrow__prev[data-dif^="-"]::after { color: var(--bad); font-weight: var(--weight-semibold); }
 #entryList .lrow__prev[data-dif="0"]::after { color: var(--ink-4); }
+
+/* 码表倍数小标：×2 / ÷100 */
+.mfTag{display:inline-block;margin-left:6px;font-size:11px;line-height:16px;padding:0 5px;
+  border-radius:4px;background:#F2F3F5;color:#646A73;vertical-align:1px;font-variant-numeric:tabular-nums}
+
+
+
+/* 码表倍数弹窗 */
+.dlg--factor { inline-size: min(460px, 92vw); }
+.dlg--factor .dlg__d { margin: 0 0 var(--space-3); line-height: 1.7; }
+.dlg--factor .dlg__d b { color: var(--ink); }
+.mfInput { inline-size: 100%; font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
+.mfPresets { display: flex; gap: var(--space-2); margin-block-start: var(--space-2); flex-wrap: wrap; }
+.mfPreset {
+  font: inherit; font-size: var(--text-xs); padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line); border-radius: 999px; background: var(--card);
+  color: var(--ink-2); cursor: pointer;
+}
+.mfPreset:hover { border-color: var(--line-3); color: var(--ink); }
+.mfPreset[data-on="true"] { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: var(--weight-medium); }
+.mfPreview {
+  margin-block-start: var(--space-3); padding: var(--space-3);
+  background: var(--hover); border-radius: var(--radius-md);
+}
+.mfPreview__t { font-size: var(--text-xs); color: var(--ink-3); margin-block-end: var(--space-1); }
+.mfPreview__row { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap;
+  font-size: var(--text-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.mfPreview__row b { color: var(--ink); }
+.mfPreview__ok { margin-inline-start: auto; font-size: var(--text-xs); font-weight: var(--weight-medium); }
+.mfPreview__ok[data-on="1"] { color: var(--ok); }
+.mfPreview__ok[data-on="0"] { color: var(--bad); }
+.dlg__err { margin: var(--space-2) 0 0; font-size: var(--text-xs); color: var(--bad); }
+
+/* 机台卡片右侧按钮：统一宽度，右边缘对齐 */
+.machine__foot { justify-content: flex-end; }
+.machine__foot .btn { min-inline-size: 84px; justify-content: center; }
+
+.mfPreview__line { display: flex; align-items: baseline; gap: var(--space-3);
+  padding: var(--space-1) 0; font-size: var(--text-sm); color: var(--ink-2); }
+.mfPreview__line span { inline-size: 9em; flex: none; }
+.mfPreview__line b { color: var(--ink); font-variant-numeric: tabular-nums; font-size: var(--text-base); }
+.mfPreview__line--hi b { color: var(--accent); font-size: var(--text-lg); }

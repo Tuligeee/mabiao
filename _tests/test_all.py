@@ -242,7 +242,7 @@ def t_backwards():
     put_reading(sid, uid, "2026-04-01", in_r=1000, out_r=10, p_tokens=500, p_out=480, p_cards=20)
     put_reading(sid, uid, "2026-04-02", in_r=800, out_r=9, p_tokens=400, p_out=380, p_cards=10)
     r, _ = row_of(sid, "2026-04-02", "壬弹珠机-001")
-    eq(r["status"], "读数比昨天小", "倒退要报出来")
+    eq(r["status"], "码表比昨天小", "倒退要报出来")
     eq(r["meter_in"], -200, "倒退增量照样算")
 
 
@@ -685,11 +685,110 @@ def t_recon_asset_mix():
     eq(r["diff"], -13, "误差 = 87 − 100")
 
 
+def t_summary_error_rows():
+    """有误差的行也要算进误差合计；否则汇总恒为 0（2026-12-01 修）。"""
+    sid = mk_shop("测试店-误差汇总")
+    uid = mk_unit(sid, "凤凰城", "pusher")
+    attach_comm(sid, uid, "C970")
+    put_reading(sid, uid, "2026-11-23", in_r=0, out_r=0)
+    put_reading(sid, uid, "2026-11-24", in_r=118, out_r=0)
+    card3(sid, "2026-11-24", "C970", up_native=100)
+    d = S.recon(sid, "2026-11-24", "pusher")
+    r = d["rows"][0]
+    eq(r["status"], "有误差", "100 − 118 = -18，状态应为有误差")
+    eq(r["diff"], -18, "单行误差")
+    eq(d["summary"]["diff_ok"], -18, "误差合计要包含有误差行")
+    eq(d["summary"]["ok"], 1, "可核对台数要包含有误差行")
+
+
+def t_inactive_unused_hidden():
+    """停用且从未填过数的空壳，历史日期也不该再出现在核对页。"""
+    sid = mk_shop("测试店-停用空壳")
+    uid = mk_unit(sid, "停用弹珠机-001", "pachinko", brand="停", active=0)
+    attach_comm(sid, uid, "C980")
+    d = S.recon(sid, "2026-11-20", "pachinko")
+    eq([r for r in d["rows"] if r["unit_id"] == uid], [], "停用且从未填过的不出现")
+    uid2 = mk_unit(sid, "停用弹珠机-002", "pachinko", brand="停", active=0)
+    attach_comm(sid, uid2, "C981")
+    put_reading(sid, uid2, "2026-11-20", in_r=10, p_tokens=100)
+    d2 = S.recon(sid, "2026-11-20", "pachinko")
+    assert [r for r in d2["rows"] if r["unit_id"] == uid2], "停用前填过的历史行要保留"
+
+
+def t_machine_retire_visible():
+    """停用整台机：设置列表里还在（active=False），启用后恢复。"""
+    sid = mk_shop("测试店-停用机台")
+    uid = mk_unit(sid, "凤凰城", "pusher")
+    attach_comm(sid, uid, "C990")
+    with S.conn() as c:
+        cur = c.execute("INSERT INTO machines(shop_id,name,kind,active) VALUES(?,?,?,1)",
+                        (sid, "凤凰城", "pusher"))
+        mid = cur.lastrowid
+        c.execute("UPDATE units SET machine_id=? WHERE id=?", (mid, uid))
+    S.retire_machine(sid, mid, True)
+    g = [x for x in S.manage_machines(sid) if x["key"] == "凤凰城"][0]
+    eq(g["active"], False, "停用后设置列表里还在，只是 active=False")
+    with S.conn() as c:
+        row = c.execute("SELECT active,to_day FROM units WHERE id=?", (uid,)).fetchone()
+    eq(row["active"], 0, "码表位停用")
+    assert row["to_day"], "停用要记停用日"
+    S.retire_machine(sid, mid, False)
+    g2 = [x for x in S.manage_machines(sid) if x["key"] == "凤凰城"][0]
+    eq(g2["active"], True, "启用后恢复")
+    with S.conn() as c:
+        row2 = c.execute("SELECT active,to_day FROM units WHERE id=?", (uid,)).fetchone()
+    eq(row2["active"], 1, "码表位启用")
+    eq(row2["to_day"], None, "启用要清停用日")
+
+
+def t_crossday_fetch():
+    """跨天修正：四路按窗口重取，只替换当天 card_daily。"""
+    sid = mk_shop("测试店-跨天")
+    uid = mk_unit(sid, "凤凰城", "pusher")
+    attach_comm(sid, uid, "C995")
+    put_reading(sid, uid, "2026-11-30", in_r=100, out_r=0)
+    with S.conn() as c:
+        c.execute("INSERT INTO card_daily(shop_id,day,comm_id,up_native,up_give,up_a,up_b,"
+                  "down_qty,down_blue,down_red,down_coin,down_total,fetched_at) "
+                  "VALUES(?,?,?,0,0,0,0,0,0,0,0,999,'old')", (sid, "2026-11-30", "C995"))
+
+    class FakeBD:
+        def post(self, path, body, shop):
+            if "consumption/details" in path:
+                return {"listData": [{"commId": "C995", "actualNativeCoinNum": 100,
+                                      "actualGiveCoinNum": 20}]}
+            if "sport_integral_summary" in path:
+                return {"listData": [{"commId": "C995", "integralQuantity": 300}]}
+            if "payout/tickets/log" in path:
+                return {"listData": [{"commId": "C995", "amount": 50}]}
+            if "payout/coins/log" in path:
+                return {"listData": [{"commId": "C995", "amount": 5}]}
+            return {"listData": []}
+
+    old_bd, old_shop = S.baodian, S.shop_of
+    S.baodian = lambda sid: FakeBD()
+    S.shop_of = lambda d: {"id": "x", "name": "测试"}
+    try:
+        r = S.fetch_crossday_day(sid, "2026-11-30")
+    finally:
+        S.baodian, S.shop_of = old_bd, old_shop
+    with S.conn() as c:
+        row = c.execute("SELECT * FROM card_daily WHERE shop_id=? AND day=? AND comm_id=?",
+                        (sid, "2026-11-30", "C995")).fetchone()
+    eq(r["rows"], 1, "一个卡头")
+    eq(row["up_native"], 100, "上币原生")
+    eq(row["up_give"], 20, "上币赠送")
+    eq(row["down_blue"], 300, "蓝票")
+    eq(row["down_red"], 50, "红票")
+    eq(row["down_coin"], 5, "币")
+    eq(row["down_total"], 36, "下分 = 30 + 1 + 5")
+
+
 def t_shiruan_ticks():
     """世软（南昌二）：红票 Tick_Num ÷50 落 card_daily，按机位对 P 位。"""
     import shiruan
     orig = shiruan.day_summary
-    shiruan.day_summary = lambda day, sid: [{
+    shiruan.day_summary = lambda day, sid, **kw: [{
         "machine": "M-SR-1", "coins": 100, "ticks": 500, "count": 3,
         "name": "凤凰城", "base": "", "pos": 1, "sort": "娱乐机"}]
     try:
@@ -903,6 +1002,10 @@ CASES = [
     ("门店可填今天和昨天", t_store_can_edit),
     ("宝点门店仍走宝点", t_baodian_routing),
     ("推币机三路下分折币", t_recon_asset_mix),
+    ("有误差也进误差合计", t_summary_error_rows),
+    ("停用空壳不再出现", t_inactive_unused_hidden),
+    ("停用机台仍在设置里", t_machine_retire_visible),
+    ("跨天修正四路重取", t_crossday_fetch),
     ("世软红票 ÷50 落库", t_shiruan_ticks),
     ("区间核对覆盖每一天", t_recon_range),
     ("周填：整段上币累加", t_week_fill),

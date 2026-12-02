@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>核对页 v2 · 四格对照稿</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:Inter,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  background:#e9ebee;color:#1F2329;-webkit-font-smoothing:antialiased;
+}
+/* ---------- 设计稿外壳 ---------- */
+.switchbar{
+  position:fixed;inset:0 0 auto 0;z-index:100;height:48px;
+  display:flex;align-items:center;gap:6px;padding:0 16px;
+  background:#1F2329;color:#fff;font-size:13px;
+}
+.switchbar b{font-weight:600;margin-right:10px;white-space:nowrap}
+.sb-grp{display:flex;gap:6px}
+.sb-sep{width:1px;height:18px;background:rgba(255,255,255,.18);margin:0 4px}
+.sb-btn{
+  height:28px;padding:0 12px;border:1px solid rgba(255,255,255,.18);
+  background:transparent;color:rgba(255,255,255,.72);border-radius:6px;
+  font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;
+}
+.sb-btn[aria-pressed="true"]{background:#fff;color:#1F2329;border-color:#fff;font-weight:600}
+.sb-note{margin-left:auto;color:rgba(255,255,255,.55);font-size:12px;white-space:nowrap}
+@media (max-width:640px){.switchbar{gap:6px;padding:0 10px}.switchbar b,.sb-note{display:none}.sb-btn{padding:0 10px}}
+.stage{padding:72px 24px 48px;display:flex;justify-content:center}
+.frame{
+  width:100%;max-width:1440px;background:#F0F1F2;border-radius:12px;overflow:hidden;
+  box-shadow:0 12px 40px -18px rgba(31,35,41,.35);
+}
+body[data-mode="phone"] .frame{max-width:390px;border-radius:0;box-shadow:none}
+body[data-mode="phone"] .stage{padding:48px 0 0}
+
+/* ---------- token ---------- */
+.frame{
+  --bg:#F5F6F7;--card:#fff;--ink:#1F2329;--ink2:#646A73;--ink3:#666D78;--ink4:#B2B6BD;
+  --line:#E5E6EB;--line2:#F0F1F2;--accent:#2563EB;--accent-bg:#EEF4FF;
+  --ok:#0F7B3F;--ok-bg:#F3FBF6;--bad:#C0261A;--bad-bg:#FEF3F2;
+  --warn:#9A5B06;--warn-bg:#FFF7E8;
+  font-size:14px;line-height:1.5714;
+  font-family:Inter,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  color:var(--ink);-webkit-font-smoothing:antialiased;
+}
+.frame .num{font-variant-numeric:tabular-nums}
+body[data-id="store"] .only-hq{display:none!important}
+body[data-id="hq"] .only-store{display:none!important}
+body[data-mode="phone"] .only-d{display:none!important}
+body[data-mode="desktop"] .only-m{display:none!important}
+
+/* ---------- 顶栏 ---------- */
+.tb{display:flex;align-items:center;gap:20px;height:52px;padding:0 20px;
+  background:var(--card);border-bottom:1px solid var(--line)}
+.tb__brand{font-size:14px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.tb__nav{display:flex;gap:2px}
+.tb__nav a{display:flex;align-items:center;height:28px;padding:0 10px;border-radius:6px;
+  color:var(--ink2);text-decoration:none;font-size:13px}
+.tb__nav a[aria-current="page"]{background:var(--accent-bg);color:var(--accent);font-weight:500}
+.tb__right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.tb__pick{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;
+  border:1px solid var(--line);border-radius:6px;background:var(--card);font-size:13px}
+.tb__pick svg{width:12px;height:12px;color:var(--ink3)}
+.pick__n{font-size:11px;color:var(--ink2);background:#F2F3F5;border-radius:4px;padding:0 5px;line-height:16px}
+.tb__ghost{height:30px;padding:0 10px;border:0;background:transparent;border-radius:6px;
+  font:inherit;font-size:13px;color:var(--ink2);cursor:pointer}
+
+/* ---------- 页头 ---------- */
+.pg{background:var(--bg);padding:20px 20px 0}
+.hd{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.hd__t{font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0}
+.hd__sub{font-size:13px;color:var(--ink2)}
+.hd__meta{margin-left:auto;font-size:13px;color:var(--ink2);white-space:nowrap}
+.hd__meta b{color:var(--ink);font-weight:600}
+
+.seg{display:flex;gap:2px;padding:2px;background:#F2F3F5;border-radius:7px}
+.seg button{height:28px;padding:0 12px;border:0;border-radius:5px;background:transparent;
+  font:inherit;font-size:13px;color:var(--ink2);cursor:pointer}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);font-weight:600;
+  box-shadow:0 1px 2px rgba(31,35,41,.10)}
+.toolrow{display:flex;align-items:center;gap:10px;padding:14px 0 12px;flex-wrap:wrap}
+.toolrow .sp{margin-left:auto}
+.btn{height:32px;padding:0 14px;border:1px solid var(--line);border-radius:6px;
+  background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.btn:hover{background:#F7F8F9}
+.btn--p{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn--quiet{background:transparent;border-color:transparent;color:var(--ink2)}
+.btn--quiet:hover{background:#F0F1F2;color:var(--ink)}
+
+/* ---------- 结论条：一屏第一眼 ---------- */
+.verdict{
+  display:flex;align-items:center;gap:20px;padding:16px 18px;margin-bottom:12px;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+}
+.verdict__num{display:flex;align-items:baseline;gap:8px}
+.verdict__v{font-size:34px;font-weight:650;line-height:1;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums}
+.verdict__u{font-size:13px;color:var(--ink2)}
+.verdict__k{font-size:12px;color:var(--ink3);margin-top:4px}
+.verdict__div{width:1px;align-self:stretch;background:var(--line2)}
+.verdict__side{display:flex;gap:24px;margin-left:auto}
+.vitem{text-align:right}
+.vitem b{display:block;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.vitem span{font-size:12px;color:var(--ink3)}
+.verdict[data-tone="bad"] .verdict__v{color:var(--bad)}
+.verdict[data-tone="ok"] .verdict__v{color:var(--ok)}
+
+/* ---------- 表格 ---------- */
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
+.tbl th{height:36px;padding:0 12px;text-align:left;font-size:12px;font-weight:400;
+  color:var(--ink2);background:var(--card);border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl th.r,.tbl td.r{text-align:right}
+.tbl td{height:50px;padding:0 12px;border-bottom:1px solid var(--line2);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr:hover td{background:var(--bg)}
+
+.grp td{height:34px;background:var(--bg);border-bottom:1px solid var(--line2);
+  font-size:12px;color:var(--ink2);padding:0 12px}
+.grp b{color:var(--ink);font-weight:600;font-size:12px}
+.grp em{font-style:normal;margin-left:8px;color:var(--ink3)}
+
+.mc{display:flex;align-items:center;gap:8px;min-width:0}
+.mc__n{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pos{flex:none;font-size:11px;line-height:18px;padding:0 6px;border-radius:4px;
+  background:#F2F3F5;color:var(--ink2);font-weight:500;font-variant-numeric:tabular-nums}
+.comm{font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.n{font-size:13px;font-variant-numeric:tabular-nums;text-align:right;color:var(--ink2)}
+.n--0{color:var(--ink4)}
+.dif{font-size:14px;font-variant-numeric:tabular-nums;text-align:right;font-weight:600;white-space:nowrap}
+.dif[data-s="pos"]{color:var(--ok)}
+.dif[data-s="neg"]{color:var(--bad)}
+.dif[data-s="zero"]{color:var(--ink4);font-weight:400}
+.dif small{display:block;font-size:11px;font-weight:400;color:var(--ink3)}
+
+.st{display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;color:var(--ink2)}
+.st i{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.st[data-t="bad"]{color:var(--bad)}
+.st[data-t="warn"]{color:var(--warn)}
+.st[data-t="ok"]{color:var(--ok)}
+.st[data-t="none"],.st[data-t="mute"]{color:var(--ink3)}
+
+.rowbtn{height:26px;padding:0 10px;border:1px solid var(--line);border-radius:5px;
+  background:var(--card);font:inherit;font-size:12px;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.rowbtn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* 折叠行：对得上的不占屏 */
+.fold{display:flex;align-items:center;gap:8px;padding:12px 16px;background:var(--card);
+  border-top:1px solid var(--line2);font-size:13px;color:var(--ink2);cursor:pointer}
+.fold b{color:var(--ok);font-weight:600}
+.fold svg{width:14px;height:14px;color:var(--ink3)}
+
+/* 挂起来的操作条 */
+.foot{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;
+  padding:12px 20px;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);
+  border-top:1px solid var(--line);margin:16px -20px 0}
+.foot__n{font-size:13px;color:var(--ink2)}
+.foot__n b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.foot__acts{margin-left:auto;display:flex;gap:8px}
+
+/* ---------- 总部：店列表 ---------- */
+.hqbar{display:flex;gap:10px;margin-bottom:12px}
+.kpi{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kpi b{display:block;font-size:26px;font-weight:650;line-height:1.1;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:var(--ink3)}
+.kpi[data-tone="bad"] b{color:var(--bad)}
+.kpi[data-tone="warn"] b{color:var(--warn)}
+
+.rank{display:flex;align-items:center;gap:8px}
+.rank__i{width:18px;font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums;flex:none}
+.spark{display:flex;gap:2px;align-items:flex-end;height:18px}
+.spark i{width:4px;border-radius:1px;background:var(--line)}
+
+/* ==================== 手机 ==================== */
+.m-bar{display:flex;align-items:center;gap:8px;height:48px;padding:0 12px;
+  background:var(--card);border-bottom:1px solid var(--line)}
+.m-bar .tb__brand{font-size:15px}
+.m-bar__sel{display:flex;align-items:center;gap:4px;height:30px;padding:0 8px;
+  border:1px solid var(--line);border-radius:6px;font-size:12px;max-width:154px}
+.m-bar__sel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-bar__d{margin-left:auto;font-size:12px;color:var(--ink2);display:flex;align-items:center;gap:4px}
+
+.m-pg{background:var(--bg);padding:14px 12px 0}
+.m-h{display:flex;align-items:baseline;gap:8px}
+.m-h h1{font-size:19px;font-weight:600;margin:0;letter-spacing:-.01em}
+.m-h span{font-size:12px;color:var(--ink2)}
+.m-sub{font-size:12px;color:var(--ink3);margin:2px 0 12px}
+
+/* 手机结论：数字最大 */
+.m-verdict{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:10px}
+.m-verdict__row{display:flex;align-items:baseline;gap:8px}
+.m-verdict__v{font-size:32px;font-weight:650;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.m-verdict__u{font-size:12px;color:var(--ink2)}
+.m-verdict__k{font-size:12px;color:var(--ink3);margin-top:6px}
+.m-verdict[data-tone="bad"] .m-verdict__v{color:var(--bad)}
+.m-verdict[data-tone="ok"] .m-verdict__v{color:var(--ok)}
+
+.m-card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:10px}
+.m-row{padding:12px;border-bottom:1px solid var(--line2)}
+.m-row:last-child{border-bottom:0}
+.m-row__top{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.m-row__n{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-row__c{margin-left:auto;font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.m-row__grid{display:flex;gap:8px}
+.m-cell{flex:1;background:var(--bg);border-radius:7px;padding:7px 9px}
+.m-cell span{display:block;font-size:11px;color:var(--ink3)}
+.m-cell b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.m-row__bot{display:flex;align-items:center;gap:8px;margin-top:8px}
+.m-tag{font-size:11px;padding:0 6px;line-height:18px;border-radius:4px;background:var(--bg);color:var(--ink2)}
+.m-tag[data-t="bad"]{background:var(--bad-bg);color:var(--bad)}
+.m-tag[data-t="warn"]{background:var(--warn-bg);color:var(--warn)}
+.m-tag[data-t="ok"]{background:var(--ok-bg);color:var(--ok)}
+.m-go{margin-left:auto;border:0;background:transparent;font:inherit;font-size:12px;
+  color:var(--accent);padding:4px 0;cursor:pointer}
+
+/* 展开的明细 */
+.det td{background:#FAFBFC;border-bottom:1px solid var(--line2);padding:14px 16px}
+.det__grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 24px}
+.det__i span{display:block;font-size:11px;color:var(--ink3)}
+.det__i b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.det__note{margin:10px 0 0;font-size:12px;color:var(--ink2);line-height:1.6}
+.m-det{padding:0 12px 12px}
+.m-det__grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;
+  background:var(--bg);border-radius:8px;padding:10px}
+.m-det__i span{display:block;font-size:11px;color:var(--ink3)}
+.m-det__i b{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.m-det__note{margin:8px 0 0;font-size:11px;color:var(--ink2);line-height:1.6}
+
+.m-fold{display:flex;align-items:center;gap:8px;padding:12px;font-size:12px;color:var(--ink2);
+  background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+.m-fold b{color:var(--ok);font-weight:600}
+.m-fold svg{width:13px;height:13px;color:var(--ink3);margin-left:auto}
+
+.m-foot{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);
+  backdrop-filter:blur(8px);border-top:1px solid var(--line);margin:12px -12px 0}
+.m-foot__n{font-size:11px;color:var(--ink2);line-height:1.3}
+.m-foot__n b{display:block;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.m-foot .btn{height:40px;padding:0 16px;font-size:14px}
+.m-foot .btn:first-of-type{margin-left:auto}
+
+/* 下拉浮层 + 底部提示条 */
+.tb__pick[data-pick]{position:relative;cursor:pointer}
+.tb__pick[data-pick]:hover{border-color:#D5D8DD}
+.pickpop{position:absolute;top:calc(100% + 6px);left:0;z-index:220;min-width:210px;
+  background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px;
+  box-shadow:0 12px 32px -16px rgba(31,35,41,.32);display:flex;flex-direction:column}
+.pickpop button{border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:6px;
+  font:inherit;font-size:13px;color:var(--ink);cursor:pointer;white-space:nowrap}
+.pickpop button:hover{background:#F2F3F5}
+.toast{position:fixed;left:50%;bottom:32px;transform:translate(-50%,12px);z-index:300;
+  background:#1F2329;color:#fff;font-size:13px;padding:9px 14px;border-radius:8px;
+  opacity:0;pointer-events:none;transition:opacity .16s ease,transform .16s ease}
+.toast[data-on="true"]{opacity:1;transform:translate(-50%,0)}
+.fold-more .fm-row{display:flex;align-items:center;gap:10px;padding:9px 16px;
+  font-size:13px;color:var(--ink2);border-top:1px solid var(--line2)}
+.fold-more .fm-row span:first-child{flex:none;min-width:200px;color:var(--ink)}
+.fold-more .fm-row em{font-style:normal;color:var(--ink3);font-size:12px;margin-left:4px}
+.fold-more .fm-row span:nth-child(2){flex:1;font-variant-numeric:tabular-nums}
+.fold-more .fm-row b{font-variant-numeric:tabular-nums;color:var(--ok)}
+.fold-more .fm-note{margin:0;padding:10px 16px 14px;font-size:12px;color:var(--ink3)}
+.fold[data-fold]{cursor:pointer}
+.fold[data-fold] svg{transition:transform .16s ease}
+.fold[data-fold][data-open="true"] svg{transform:rotate(180deg)}
+.m-fold[data-fold]{cursor:pointer}
+
+.tbl--dense td{height:46px;font-size:13px}
+.tbl--dense th{font-size:11px}
+.cmt{font-size:12px;color:var(--ink3)}
+.m-row__grid--3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.m-row__grid--3 .m-cell{padding:6px 8px}
+.m-row__grid--3 .m-cell b{font-size:13px}
+.m-seg{display:flex;gap:2px;padding:2px;background:#E9EBEE;border-radius:8px;margin-bottom:10px}
+.m-seg button{flex:1;height:32px;border:0;border-radius:6px;background:transparent;
+  font:inherit;font-size:13px;color:var(--ink2);cursor:pointer}
+.m-seg button[aria-pressed="true"]{background:#fff;color:var(--ink);font-weight:600;
+  box-shadow:0 1px 2px rgba(31,35,41,.10)}
+</style>
+</head>
+<body data-mode="desktop" data-id="store">
+
+<div class="switchbar">
+  <b>核对页 v2</b>
+  <span class="sb-grp">
+    <button class="sb-btn" type="button" id="rS" aria-pressed="true">门店</button>
+    <button class="sb-btn" type="button" id="rH" aria-pressed="false">总部</button>
+  </span>
+  <span class="sb-sep"></span>
+  <span class="sb-grp">
+    <button class="sb-btn" type="button" id="bD" aria-pressed="true">电脑 1440</button>
+    <button class="sb-btn" type="button" id="bM" aria-pressed="false">手机 390</button>
+  </span>
+  <span class="sb-note">四格：身份 × 设备，都能切</span>
+</div>
+
+<div class="stage">
+<div class="frame">
+
+  <!-- ==================== 门店 · 电脑 ==================== -->
+  <div class="only-store only-d">
+    <div class="tb">
+      <span class="tb__brand">码表核对</span>
+      <nav class="tb__nav"><a href="填写页.html">填写</a><a href="#" aria-current="page">核对</a>
+        <a href="#" data-toast="门店维护在「门店」页做，这份稿只画了核对页">门店</a></nav>
+      <div class="tb__right">
+        <span class="tb__pick" data-pick="shop" role="button" tabindex="0">纯玩世界鄂州吾悦店
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 7.5 10 12.5 15 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="tb__pick" data-pick="day" role="button" tabindex="0">2026-11-30 周一
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3.5" y="4.5" width="13" height="12" rx="2"/><path d="M3.5 8.5h13M7 3v3M13 3v3" stroke-linecap="round"/></svg></span>
+        <button class="tb__ghost" type="button" data-out>退出</button>
+      </div>
+    </div>
+
+    <div class="pg">
+      <div class="hd">
+        <h1 class="hd__t">收币误差</h1>
+        <span class="hd__sub">卡头收币 减 码表收币 · 2026-11-30</span>
+        <span class="hd__meta">已核对 <b>46</b> / 46 台</span>
+      </div>
+
+      <div class="verdict" data-tone="bad">
+        <div>
+          <div class="verdict__num"><span class="verdict__v">+13,175</span><span class="verdict__u">币</span></div>
+          <div class="verdict__k">3 台对不上，其中凤凰城码表归零过</div>
+        </div>
+        <div class="verdict__div"></div>
+        <div class="verdict__side">
+          <div class="vitem"><b>3</b><span>对不上</span></div>
+          <div class="vitem"><b>4</b><span>没填</span></div>
+          <div class="vitem"><b>39</b><span>对得上</span></div>
+        </div>
+      </div>
+
+      <div class="toolrow">
+        <div class="seg">
+          <button type="button" data-kindtab="pach" aria-pressed="true">弹珠机 36</button>
+          <button type="button" data-kindtab="pusher" aria-pressed="false">推币机 10</button>
+        </div>
+        <span class="sp"></span>
+        <button class="btn" type="button" data-export="store">导出表格</button>
+      </div>
+
+      <!-- ------- 弹珠机：11 列（正式版表头） ------- -->
+      <div class="sheet" data-kind="pach">
+        <table class="tbl tbl--dense">
+          <thead>
+            <tr>
+              <th style="width:212px">机台</th>
+              <th class="r" style="width:96px">码表投币</th>
+              <th class="r" style="width:96px">卡头投币</th>
+              <th class="r" style="width:96px">码表投珠</th>
+              <th class="r" style="width:92px">中奖出珠</th>
+              <th class="r" style="width:92px">码表出卡</th>
+              <th class="r" style="width:96px">收币误差</th>
+              <th class="r" style="width:76px">出卡率</th>
+              <th class="r" style="width:76px">成本率</th>
+              <th style="width:104px">状态</th>
+              <th style="width:110px">原因</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="grp" data-grp="bad"><td colspan="11"><b>对不上</b><em>1 台</em></td></tr>
+            <tr data-tone="bad">
+              <td><div class="mc"><span class="mc__n">潮弹社弹珠机-014</span><span class="pos">838771</span></div></td>
+              <td class="r"><span class="n">27,228</span></td>
+              <td class="r"><span class="n">27,900</span></td>
+              <td class="r"><span class="n">136,140</span></td>
+              <td class="r"><span class="n">12,250</span></td>
+              <td class="r"><span class="n">31,200</span></td>
+              <td class="r"><div class="dif" data-s="neg">+672<small>卡头比码表多</small></div></td>
+              <td class="r"><span class="n">6.4%</span></td>
+              <td class="r"><span class="n">38.5%</span></td>
+              <td><span class="st" data-t="warn"><i></i>有误差</span></td>
+              <td><span class="cmt">复点中</span></td>
+            </tr>
+
+            <tr class="grp" data-grp="todo"><td colspan="11"><b>没填</b><em>2 台</em></td></tr>
+            <tr data-tone="todo">
+              <td><div class="mc"><span class="mc__n">塔兰弹珠机-002</span><span class="pos">817877</span></div></td>
+              <td class="r"><span class="n n--0">—</span></td>
+              <td class="r"><span class="n">39,480</span></td>
+              <td class="r"><span class="n n--0">—</span></td>
+              <td class="r"><span class="n n--0">—</span></td>
+              <td class="r"><span class="n n--0">—</span></td>
+              <td class="r"><div class="dif" data-s="zero">—</div></td>
+              <td class="r"><span class="n n--0">—</span></td>
+              <td class="r"><span class="n n--0">—</span></td>
+              <td><span class="st" data-t="warn"><i></i>今天还没填</span></td>
+              <td><span class="cmt">—</span></td>
+            </tr>
+            <tr data-tone="todo">
+              <td><div class="mc"><span class="mc__n">西游弹珠机-001</span><span class="pos">838715</span></div></td>
+              <td class="r"><span class="n n--0">—</span></td>
+              <td class="r"><span class="n">7,390</span></td>
+              <td class="r"><span class="n n--0">—</span></td>
+              <td class="r"><span class="n n--0">—</span></td>
+              <td class="r"><span class="n n--0">—</span></td>
+              <td class="r"><div class="dif" data-s="zero">—</div></td>
+              <td class="r"><span class="n n--0">—</span></td>
+              <td class="r"><span class="n n--0">—</span></td>
+              <td><span class="st" data-t="warn"><i></i>今天还没填</span></td>
+              <td><span class="cmt">—</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="fold" data-fold>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 7.5 10 12.5 15 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <b>33 台对得上</b>，点开看全部
+        </div>
+        <div class="fold-more" hidden>
+          <div class="fm-row"><span>潮弹社弹珠机-001</span><span>码表 37,383 · 卡头 37,383</span><b>0</b></div>
+          <div class="fm-row"><span>潮弹社弹珠机-002</span><span>码表 60,713 · 卡头 60,713</span><b>0</b></div>
+          <div class="fm-row"><span>塔兰弹珠机-001</span><span>码表 49,466 · 卡头 49,466</span><b>0</b></div>
+          <p class="fm-note">其余 30 台同样对得上，这里只列前三台。</p>
+        </div>
+      </div>
+
+      <!-- ------- 推币机：6 列（正式版表头） ------- -->
+      <div class="sheet" data-kind="pusher" hidden>
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th style="width:300px">机台</th>
+              <th class="r" style="width:130px">卡头收币</th>
+              <th class="r" style="width:130px">码表收币</th>
+              <th class="r" style="width:120px">误差</th>
+              <th style="width:124px">状态</th>
+              <th style="width:260px">原因</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="grp" data-grp="bad"><td colspan="6"><b>对不上</b><em>2 台</em></td></tr>
+            <tr data-tone="bad">
+              <td><div class="mc"><span class="mc__n">碧海传说</span><span class="pos">P4</span></div></td>
+              <td class="r"><span class="n">34,181</span></td>
+              <td class="r"><span class="n">21,006</span></td>
+              <td class="r"><div class="dif" data-s="neg">+13,175<small>卡头比码表多</small></div></td>
+              <td><span class="st" data-t="warn"><i></i>有误差</span></td>
+              <td><span class="cmt">—</span></td>
+            </tr>
+            <tr data-tone="bad">
+              <td><div class="mc"><span class="mc__n">凤凰城</span><span class="pos">P1</span></div></td>
+              <td class="r"><span class="n">507,770</span></td>
+              <td class="r"><span class="n">5,210</span></td>
+              <td class="r"><div class="dif" data-s="neg">+502,560<small>码表归零过</small></div></td>
+              <td><span class="st" data-t="bad"><i></i>码表比昨天小</span></td>
+              <td><span class="cmt">换表没登记</span></td>
+            </tr>
+
+            <tr class="grp" data-grp="todo"><td colspan="6"><b>没填</b><em>2 台</em></td></tr>
+            <tr data-tone="todo">
+              <td><div class="mc"><span class="mc__n">可乐风暴</span><span class="pos">P2</span></div></td>
+              <td class="r"><span class="n">88,120</span></td>
+              <td class="r"><span class="n n--0">—</span></td>
+              <td class="r"><div class="dif" data-s="zero">—</div></td>
+              <td><span class="st" data-t="warn"><i></i>今天还没填</span></td>
+              <td><span class="cmt">—</span></td>
+            </tr>
+            <tr data-tone="todo">
+              <td><div class="mc"><span class="mc__n">法老也疯狂</span><span class="pos">合并</span></div></td>
+              <td class="r"><span class="n">146,480</span></td>
+              <td class="r"><span class="n n--0">—</span></td>
+              <td class="r"><div class="dif" data-s="zero">—</div></td>
+              <td><span class="st" data-t="warn"><i></i>今天还没填</span></td>
+              <td><span class="cmt">—</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="fold" data-fold>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 7.5 10 12.5 15 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <b>6 台对得上</b>，点开看全部
+        </div>
+        <div class="fold-more" hidden>
+          <div class="fm-row"><span>凤凰城 <em>P1</em></span><span>卡头 202,701,000 · 码表 202,701,000</span><b>0</b></div>
+          <div class="fm-row"><span>可乐风暴 <em>P1</em></span><span>卡头 117,262 · 码表 117,262</span><b>0</b></div>
+          <p class="fm-note">其余 4 台同样对得上，这里只列前两台。</p>
+        </div>
+      </div>
+
+      <div class="foot">
+        <span class="foot__n">今天 <b>46</b> 台已核对，<b>3</b> 台对不上</span>
+        <div class="foot__acts">
+          <a class="btn btn--quiet" href="填写页.html">去补填 4 台</a>
+          <button class="btn" type="button" data-export="store">导出表格</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 门店 · 手机 ==================== -->
+  <div class="only-store only-m">
+    <div class="m-bar">
+      <span class="tb__brand">码表核对</span>
+      <span class="m-bar__sel"><span>纯玩世界鄂州吾悦店</span>
+        <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="#666D78" stroke-width="1.6"><path d="M5 7.5 10 12.5 15 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="m-bar__d">11-30
+        <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="#666D78" stroke-width="1.4"><rect x="3.5" y="4.5" width="13" height="12" rx="2"/><path d="M3.5 8.5h13M7 3v3M13 3v3" stroke-linecap="round"/></svg></span>
+    </div>
+
+    <div class="m-pg">
+      <div class="m-h"><h1>收币误差</h1><span>46 台</span></div>
+      <p class="m-sub">卡头收币 减 码表收币</p>
+
+      <div class="m-verdict" data-tone="bad">
+        <div class="m-verdict__row"><span class="m-verdict__v">+13,175</span><span class="m-verdict__u">币</span></div>
+        <div class="m-verdict__k">3 台对不上 · 4 台没填 · 39 台对得上</div>
+      </div>
+
+      <div class="m-seg">
+        <button type="button" data-kindtab="pach" aria-pressed="true">弹珠机 36</button>
+        <button type="button" data-kindtab="pusher" aria-pressed="false">推币机 10</button>
+      </div>
+
+      <!-- 弹珠机 -->
+      <div data-kind="pach">
+        <div class="m-card">
+          <div class="m-row">
+            <div class="m-row__top">
+              <span class="m-row__n">潮弹社弹珠机-014</span>
+              <span class="m-row__c">838771</span>
+            </div>
+            <div class="m-row__grid m-row__grid--3">
+              <div class="m-cell"><span>码表投币</span><b>27,228</b></div>
+              <div class="m-cell"><span>卡头投币</span><b>27,900</b></div>
+              <div class="m-cell"><span>码表投珠</span><b>136,140</b></div>
+              <div class="m-cell"><span>中奖出珠</span><b>12,250</b></div>
+              <div class="m-cell"><span>码表出卡</span><b>31,200</b></div>
+              <div class="m-cell"><span>收币误差</span><b style="color:var(--bad)">+672</b></div>
+            </div>
+            <div class="m-row__bot">
+              <span class="m-tag">出卡率 6.4%</span>
+              <span class="m-tag">成本率 38.5%</span>
+              <span class="m-tag" data-t="warn">有误差</span>
+              <button class="m-go" type="button" data-det>看明细</button>
+            </div>
+            <div class="m-det" hidden>
+              <div class="m-det__grid">
+                <div class="m-det__i"><span>码表投币</span><b>27,228</b></div>
+                <div class="m-det__i"><span>卡头投币</span><b>27,900</b></div>
+                <div class="m-det__i"><span>码表投珠</span><b>136,140</b></div>
+                <div class="m-det__i"><span>中奖出珠</span><b>12,250</b></div>
+                <div class="m-det__i"><span>码表出卡</span><b>31,200</b></div>
+                <div class="m-det__i"><span>收币误差</span><b style="color:var(--bad)">+672</b></div>
+              </div>
+              <p class="m-det__note">核对区间 11-30（1 天）。卡头比码表多，常见原因是换过码表或码表归零没登记。</p>
+            </div>
+          </div>
+
+          <div class="m-row">
+            <div class="m-row__top">
+              <span class="m-row__n">塔兰弹珠机-002</span>
+              <span class="m-row__c">817877</span>
+            </div>
+            <div class="m-row__grid m-row__grid--3">
+              <div class="m-cell"><span>码表投币</span><b>—</b></div>
+              <div class="m-cell"><span>卡头投币</span><b>39,480</b></div>
+              <div class="m-cell"><span>码表投珠</span><b>—</b></div>
+              <div class="m-cell"><span>中奖出珠</span><b>—</b></div>
+              <div class="m-cell"><span>码表出卡</span><b>—</b></div>
+              <div class="m-cell"><span>收币误差</span><b>—</b></div>
+            </div>
+            <div class="m-row__bot">
+              <span class="m-tag" data-t="warn">今天还没填</span>
+              <a class="m-go" href="填写页.html">去填写</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="m-fold" data-fold>
+          <b>34 台对得上</b>，点开看全部
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 7.5 10 12.5 15 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="fold-more" hidden>
+          <div class="fm-row"><span>潮弹社弹珠机-001</span><span>27,228 · 27,228</span><b>0</b></div>
+          <p class="fm-note">其余 33 台同样对得上。</p>
+        </div>
+      </div>
+
+      <!-- 推币机 -->
+      <div data-kind="pusher" hidden>
+        <div class="m-card">
+          <div class="m-row">
+            <div class="m-row__top">
+              <span class="m-row__n">碧海传说</span><span class="pos">P4</span>
+              <span class="m-row__c">733622</span>
+            </div>
+            <div class="m-row__grid">
+              <div class="m-cell"><span>卡头收币</span><b>34,181</b></div>
+              <div class="m-cell"><span>码表收币</span><b>21,006</b></div>
+            </div>
+            <div class="m-row__bot">
+              <span class="m-tag" data-t="warn">有误差 +13,175</span>
+              <button class="m-go" type="button" data-det>看明细</button>
+            </div>
+            <div class="m-det" hidden>
+              <div class="m-det__grid">
+                <div class="m-det__i"><span>卡头收币</span><b>34,181</b></div>
+                <div class="m-det__i"><span>码表收币</span><b>21,006</b></div>
+                <div class="m-det__i"><span>核对区间</span><b>11-30（1 天）</b></div>
+                <div class="m-det__i"><span>上次填报</span><b>11-28</b></div>
+              </div>
+              <p class="m-det__note">卡头比码表多 13,175。常见原因：中途换过码表、码表归零没登记、或上一次抄的数偏小。</p>
+            </div>
+          </div>
+
+          <div class="m-row">
+            <div class="m-row__top">
+              <span class="m-row__n">可乐风暴</span><span class="pos">P2</span>
+              <span class="m-row__c">733670</span>
+            </div>
+            <div class="m-row__grid">
+              <div class="m-cell"><span>卡头收币</span><b>88,120</b></div>
+              <div class="m-cell"><span>码表收币</span><b>—</b></div>
+            </div>
+            <div class="m-row__bot">
+              <span class="m-tag" data-t="warn">今天还没填</span>
+              <a class="m-go" href="填写页.html">去填写</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="m-fold" data-fold>
+          <b>7 台对得上</b>，点开看全部
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 7.5 10 12.5 15 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="fold-more" hidden>
+          <div class="fm-row"><span>凤凰城 P1</span><span>202,701,000 · 202,701,000</span><b>0</b></div>
+          <p class="fm-note">其余 6 台同样对得上。</p>
+        </div>
+      </div>
+
+      <div class="m-foot">
+        <span class="m-foot__n">要对一下<b>3 台</b></span>
+        <button class="btn" type="button" data-export="store">导出</button>
+        <a class="btn btn--p" href="填写页.html">去补填</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 总部 · 电脑 ==================== -->
+  <div class="only-hq only-d">
+    <div class="tb">
+      <span class="tb__brand">码表核对</span>
+      <nav class="tb__nav"><a href="填写页.html">填写</a><a href="#" data-toast="概览页还没出稿">概览</a><a href="#" aria-current="page">核对</a><a href="#" data-toast="门店维护在「门店」页做">门店</a></nav>
+      <div class="tb__right">
+        <span class="tb__pick" data-pick="shop" role="button" tabindex="0">宝点总部 · 全部 <span class="pick__n">20 家</span>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 7.5 10 12.5 15 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="tb__pick">2026-11-30 周一
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3.5" y="4.5" width="13" height="12" rx="2"/><path d="M3.5 8.5h13M7 3v3M13 3v3" stroke-linecap="round"/></svg></span>
+        <button class="tb__ghost" type="button">退出</button>
+      </div>
+    </div>
+
+    <div class="pg">
+      <div class="hd">
+        <h1 class="hd__t">各店核对</h1>
+        <span class="hd__sub">2026-11-30 · 20 家店</span>
+        <span class="hd__meta">已核对 <b>16</b> / 20 家</span>
+      </div>
+
+      <div class="hqbar" style="margin-top:14px">
+        <div class="kpi" data-tone="bad"><b>-6,480</b><span>差异合计（币）</span></div>
+        <div class="kpi" data-tone="bad"><b>3</b><span>有差异的店</span></div>
+        <div class="kpi" data-tone="warn"><b>4</b><span>还没填完</span></div>
+        <div class="kpi"><b>16 / 20</b><span>今天已核对</span></div>
+      </div>
+
+      <div class="toolrow">
+        <div class="seg">
+          <button type="button" data-seg="bad" aria-pressed="true">有问题 3</button>
+          <button type="button" data-seg="todo" aria-pressed="false">没填完 4</button>
+          <button type="button" data-seg="all" aria-pressed="false">全部 20</button>
+        </div>
+        <span class="sp"></span>
+        <button class="btn" type="button" data-export="hq">导出全部</button>
+      </div>
+
+      <div class="sheet">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th style="width:40px"></th>
+              <th style="width:280px">门店</th>
+              <th class="r" style="width:96px">机台</th>
+              <th class="r" style="width:96px">已填</th>
+              <th class="r" style="width:120px">差异合计</th>
+              <th class="r" style="width:110px">最大一台</th>
+              <th style="width:130px">状态</th>
+              <th style="width:88px"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-tone="bad">
+              <td><div class="rank"><span class="rank__i">1</span></div></td>
+              <td><div class="mc"><span class="mc__n">慢车道-余干天虹店</span></div></td>
+              <td class="r"><span class="n">84</span></td>
+              <td class="r"><span class="n">84</span></td>
+              <td class="r"><div class="dif" data-s="neg">-5,260</div></td>
+              <td class="r"><div class="dif" data-s="neg">-3,980</div></td>
+              <td><span class="st" data-t="bad"><i></i>3 台对不上</span></td>
+              <td><button class="rowbtn" type="button" data-go-store>进店</button></td>
+            </tr>
+            <tr data-tone="bad">
+              <td><div class="rank"><span class="rank__i">2</span></div></td>
+              <td><div class="mc"><span class="mc__n">纯玩世界鄂州吾悦店</span></div></td>
+              <td class="r"><span class="n">46</span></td>
+              <td class="r"><span class="n">42</span></td>
+              <td class="r"><div class="dif" data-s="neg">-1,860</div></td>
+              <td class="r"><div class="dif" data-s="neg">-1,240</div></td>
+              <td><span class="st" data-t="bad"><i></i>1 台对不上</span></td>
+              <td><button class="rowbtn" type="button" data-go-store>进店</button></td>
+            </tr>
+            <tr data-tone="warn">
+              <td><div class="rank"><span class="rank__i">3</span></div></td>
+              <td><div class="mc"><span class="mc__n">夹机同学-浏阳天虹店</span></div></td>
+              <td class="r"><span class="n">28</span></td>
+              <td class="r"><span class="n">28</span></td>
+              <td class="r"><div class="dif" data-s="pos">+640</div></td>
+              <td class="r"><div class="dif" data-s="pos">+640</div></td>
+              <td><span class="st" data-t="warn"><i></i>1 台差得多</span></td>
+              <td><button class="rowbtn" type="button" data-go-store>进店</button></td>
+            </tr>
+            <tr data-tone="todo">
+              <td><div class="rank"><span class="rank__i">4</span></div></td>
+              <td><div class="mc"><span class="mc__n">嘻哈卡卡-佰港城店</span></div></td>
+              <td class="r"><span class="n">36</span></td>
+              <td class="r"><span class="n">0</span></td>
+              <td class="r"><div class="dif" data-s="zero">—</div></td>
+              <td class="r"><div class="dif" data-s="zero">—</div></td>
+              <td><span class="st" data-t="warn"><i></i>今天没填</span></td>
+              <td><button class="rowbtn" type="button" data-nudge>催一下</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="fold" data-fold>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 7.5 10 12.5 15 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <b>13 家没问题</b>，点开看全部 20 家
+        </div>
+        <div class="fold-more" hidden>
+          <div class="fm-row"><span>乐掌门-威海万达店</span><span>43 台 · 全部对上</span><b>0</b></div>
+          <div class="fm-row"><span>慢车道-南昌T16店</span><span>26 台 · 全部对上</span><b>0</b></div>
+          <div class="fm-row"><span>夹机同学-武汉新荣天街店</span><span>— 台 · 等卡头</span><b>—</b></div>
+          <p class="fm-note">其余 10 家同样没问题，这里只列前三家。</p>
+        </div>
+      </div>
+
+      <div class="foot">
+        <span class="foot__n">今天 <b>3</b> 家要对，差异合计 <b>-6,480</b></span>
+        <div class="foot__acts">
+          <button class="btn" type="button" data-export="hq-bad">导出有问题的 3 家</button>
+          <button class="btn btn--p" type="button" data-step>逐家过</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 总部 · 手机 ==================== -->
+  <div class="only-hq only-m">
+    <div class="m-bar">
+      <span class="tb__brand">码表核对</span>
+      <span class="m-bar__sel"><span>宝点总部</span>
+        <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="#666D78" stroke-width="1.6"><path d="M5 7.5 10 12.5 15 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="m-bar__d">11-30
+        <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="#666D78" stroke-width="1.4"><rect x="3.5" y="4.5" width="13" height="12" rx="2"/><path d="M3.5 8.5h13M7 3v3M13 3v3" stroke-linecap="round"/></svg></span>
+    </div>
+
+    <div class="m-pg">
+      <div class="m-h"><h1>各店核对</h1><span>16 / 20</span></div>
+      <p class="m-sub">有问题的排前面</p>
+
+      <div class="m-verdict" data-tone="bad">
+        <div class="m-verdict__row"><span class="m-verdict__v">3</span><span class="m-verdict__u">家要对</span></div>
+        <div class="m-verdict__k">差异合计 -6,480 币 · 4 家还没填完</div>
+      </div>
+
+      <div class="m-card">
+        <div class="m-row">
+          <div class="m-row__top">
+            <span class="m-row__n">慢车道-余干天虹店</span>
+            <span class="m-row__c">84 台</span>
+          </div>
+          <div class="m-row__grid">
+            <div class="m-cell"><span>差异合计</span><b>-5,260</b></div>
+            <div class="m-cell"><span>最大一台</span><b>-3,980</b></div>
+          </div>
+          <div class="m-row__bot">
+            <span class="m-tag" data-t="bad">3 台对不上</span>
+            <button class="m-go" type="button" data-go-store>进店</button>
+          </div>
+        </div>
+
+        <div class="m-row">
+          <div class="m-row__top">
+            <span class="m-row__n">纯玩世界鄂州吾悦店</span>
+            <span class="m-row__c">46 台</span>
+          </div>
+          <div class="m-row__grid">
+            <div class="m-cell"><span>差异合计</span><b>-1,860</b></div>
+            <div class="m-cell"><span>最大一台</span><b>-1,240</b></div>
+          </div>
+          <div class="m-row__bot">
+            <span class="m-tag" data-t="bad">1 台对不上</span>
+            <button class="m-go" type="button" data-go-store>进店</button>
+          </div>
+        </div>
+
+        <div class="m-row">
+          <div class="m-row__top">
+            <span class="m-row__n">夹机同学-浏阳天虹店</span>
+            <span class="m-row__c">28 台</span>
+          </div>
+          <div class="m-row__grid">
+            <div class="m-cell"><span>差异合计</span><b>+640</b></div>
+            <div class="m-cell"><span>最大一台</span><b>+640</b></div>
+          </div>
+          <div class="m-row__bot">
+            <span class="m-tag" data-t="warn">1 台差得多</span>
+            <button class="m-go" type="button" data-go-store>进店</button>
+          </div>
+        </div>
+
+        <div class="m-row">
+          <div class="m-row__top">
+            <span class="m-row__n">嘻哈卡卡-佰港城店</span>
+            <span class="m-row__c">36 台</span>
+          </div>
+          <div class="m-row__grid">
+            <div class="m-cell"><span>差异合计</span><b>—</b></div>
+            <div class="m-cell"><span>已填</span><b>0 台</b></div>
+          </div>
+          <div class="m-row__bot">
+            <span class="m-tag" data-t="warn">今天没填</span>
+            <button class="m-go" type="button" data-nudge>催一下</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="m-fold" data-fold>
+        <b>13 家没问题</b>，点开看全部
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 7.5 10 12.5 15 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="fold-more" hidden>
+        <div class="fm-row"><span>乐掌门-威海万达店</span><span>43 台 · 全部对上</span><b>0</b></div>
+        <div class="fm-row"><span>慢车道-南昌T16店</span><span>26 台 · 全部对上</span><b>0</b></div>
+        <p class="fm-note">其余 11 家同样没问题，这里只列两家。</p>
+      </div>
+
+      <div class="m-foot">
+        <span class="m-foot__n">要对<b>3 家</b></span>
+        <button class="btn" type="button" data-export="hq">导出</button>
+        <button class="btn btn--p" type="button" data-step>逐家过</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<script>
+const rS = document.getElementById('rS'), rH = document.getElementById('rH');
+const bD = document.getElementById('bD'), bM = document.getElementById('bM');
+function setRole(r) {
+  document.body.dataset.id = r;
+  rS.setAttribute('aria-pressed', String(r === 'store'));
+  rH.setAttribute('aria-pressed', String(r === 'hq'));
+}
+function setMode(m) {
+  document.body.dataset.mode = m;
+  bD.setAttribute('aria-pressed', String(m === 'desktop'));
+  bM.setAttribute('aria-pressed', String(m === 'phone'));
+}
+rS.addEventListener('click', () => setRole('store'));
+rH.addEventListener('click', () => setRole('hq'));
+bD.addEventListener('click', () => setMode('desktop'));
+bM.addEventListener('click', () => setMode('phone'));
+
+/* 展开明细：桌面展开成一行，手机展开在卡片里 */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-det]');
+  if (b) {
+    const host = b.closest('tr') || b.closest('.m-row');
+    if (!host) return;
+    const next = host.nextElementSibling;
+    const det = (next && next.classList.contains('det')) ? next : host.querySelector('.m-det');
+    if (!det) return;
+    det.hidden = !det.hidden;
+    b.textContent = det.hidden ? '看明细' : '收起';
+    return;
+  }
+  if (e.target.closest('[data-go-store]') || e.target.closest('[data-step]')) {
+    setRole('store');
+    return;
+  }
+  const nudge = e.target.closest('[data-nudge]');
+  if (nudge) {
+    nudge.textContent = '已提醒';
+    nudge.disabled = true;
+    nudge.style.color = 'var(--ok)';
+    nudge.style.background = 'transparent';
+    nudge.style.borderColor = 'transparent';
+  }
+});
+
+/* ==================== 交互：所有按钮都要有反应 ==================== */
+let toastEl = null;
+let toastTimer = 0;
+function toast(msg) {
+  if (!toastEl) {
+    toastEl = document.createElement('div');
+    toastEl.className = 'toast';
+    document.body.appendChild(toastEl);
+  }
+  toastEl.textContent = msg;
+  toastEl.dataset.on = 'true';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastEl.dataset.on = 'false'; }, 1900);
+}
+
+/* --- 门店 / 日期下拉 --- */
+const SHOPS = ['纯玩世界鄂州吾悦店', '慢车道-余干天虹店', '夹机同学-浏阳天虹店'];
+const DAYS = ['2026-11-30 周一', '2026-11-29 周日', '2026-11-28 周六'];
+
+function closePop() {
+  const p = document.querySelector('.pickpop');
+  if (p) p.remove();
+}
+
+function openPick(host) {
+  const isShop = host.dataset.pick === 'shop';
+  const items = isShop ? SHOPS : DAYS;
+  const open = document.querySelector('.pickpop');
+  closePop();
+  if (open && open.dataset.for === host.dataset.pick) return;
+  const pop = document.createElement('div');
+  pop.className = 'pickpop';
+  pop.dataset.for = host.dataset.pick;
+  items.forEach((t) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = t;
+    b.addEventListener('click', () => {
+      for (const n of host.childNodes) {
+        if (n.nodeType === 3 && n.textContent.trim()) { n.textContent = ' ' + t + ' '; break; }
+      }
+      closePop();
+      toast(isShop ? '已切到 ' + t : '日期切到 ' + t);
+    });
+    pop.appendChild(b);
+  });
+  host.appendChild(pop);
+}
+
+/* --- 分段筛选 --- */
+function applySeg(root, val) {
+  root.querySelectorAll('[data-seg]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.seg === val));
+  });
+  const rows = [...root.querySelectorAll('tbody tr[data-tone]')];
+  rows.forEach((tr) => {
+    const kind = tr.dataset.kind;
+    const tone = tr.dataset.tone;
+    let ok = true;
+    if (val === 'pusher' || val === 'pach') ok = kind === val;
+    else if (val === 'bad') ok = tone === 'bad';
+    else if (val === 'todo') ok = tone === 'todo';
+    tr.hidden = !ok;
+  });
+  root.querySelectorAll('tbody tr.grp').forEach((g) => {
+    const k = g.dataset.grp;
+    g.hidden = !rows.some((tr) => !tr.hidden && tr.dataset.tone === k);
+  });
+  root.querySelectorAll('tr.det').forEach((d) => { d.hidden = true; });
+  root.querySelectorAll('[data-det]').forEach((b) => { b.textContent = '看明细'; });
+}
+
+/* --- 导出 CSV（真的会下载） --- */
+const CSV = {
+  store: [
+    ['机台', '卡头', '码表收币', '卡头收币', '差', '状态'],
+    ['碧海传说 P4', '733622', '21006', '34181', '-13175', '要问一下'],
+    ['可乐风暴 P2', '733670', '', '88120', '', '今天还没填'],
+    ['塔兰弹珠机-002', '817877', '', '756300', '', '今天还没填'],
+  ],
+  hq: [
+    ['门店', '机台', '已填', '差异合计', '最大一台', '状态'],
+    ['慢车道-余干天虹店', '84', '84', '-5260', '-3980', '3 台对不上'],
+    ['纯玩世界鄂州吾悦店', '46', '42', '-1860', '-1240', '1 台对不上'],
+    ['夹机同学-浏阳天虹店', '28', '28', '640', '640', '1 台差得多'],
+    ['嘻哈卡卡-佰港城店', '36', '0', '', '', '今天没填'],
+  ],
+};
+CSV['hq-bad'] = [CSV.hq[0]].concat(CSV.hq.slice(1, 4));
+
+function exportCsv(kind) {
+  const rows = CSV[kind] || CSV.store;
+  const body = rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const blob = new Blob(['\ufeff' + body], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '核对-' + kind + '-2026-11-30.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('已导出 ' + (rows.length - 1) + ' 行');
+}
+
+document.addEventListener('click', (e) => {
+  const pick = e.target.closest('[data-pick]');
+  if (pick) { openPick(pick); return; }
+
+  const seg = e.target.closest('[data-seg]');
+  if (seg) {
+    const root = seg.closest('.only-store, .only-hq');
+    applySeg(root, seg.dataset.seg);
+    return;
+  }
+
+  const exp = e.target.closest('[data-export]');
+  if (exp) { exportCsv(exp.dataset.export); return; }
+
+  const fold = e.target.closest('[data-fold]');
+  if (fold) {
+    const more = fold.nextElementSibling;
+    if (more && more.classList.contains('fold-more')) {
+      more.hidden = !more.hidden;
+      fold.dataset.open = String(!more.hidden);
+    }
+    return;
+  }
+
+  const t = e.target.closest('[data-toast]');
+  if (t) { toast(t.dataset.toast); return; }
+
+  if (e.target.closest('[data-out]')) {
+    toast('会回到任务平台登录页（这份稿不真跳）');
+    return;
+  }
+
+  if (!e.target.closest('.pickpop') && !e.target.closest('[data-pick]')) closePop();
+});
+
+
+/* 机型 tab：切换推币机 / 弹珠机两张表（表头各自不同） */
+document.addEventListener('click', (e) => {
+  const kt = e.target.closest('[data-kindtab]');
+  if (!kt) return;
+  const root = kt.closest('.only-store');
+  root.querySelectorAll('[data-kindtab]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b === kt));
+  });
+  root.querySelectorAll('[data-kind]').forEach((box) => {
+    box.hidden = box.dataset.kind !== kt.dataset.kindtab;
+  });
+});
+
+</script>
+</body>
+</html>

@@ -1493,10 +1493,40 @@ async function loadRecon() {
   }
 }
 
+async function crossdayFix() {
+  const btn = $('btnCrossday');
+  const ok = await UI.confirm({
+    title: '按跨天营业日重取？',
+    body: '按 ' + S.day + ' 06:00 ~ 次日 05:59:59 重取这一天的卡头数据；'
+      + '码表读数不动，只重算卡头收币。',
+    okText: '修正',
+  });
+  if (!ok) return;
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '修正中…';
+  try {
+    const d = await api('/api/recon/crossday',
+      { shop_id: S.shopId, day: S.day, kind: S.kind });
+    toast('已按跨天修正：' + ((d.fetch && d.fetch.rows) || 0) + ' 个卡头');
+    await loadRecon();
+  } catch (e) {
+    toast(String(e.message || e), 'bad');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+
 function renderRecon() {
   const d = S.recon;
   // 手机只填数据，不给导出入口
   if ($('btnExport')) $('btnExport').hidden = isPhone();
+  if ($('btnCrossday')) {
+    $('btnCrossday').hidden = isPhone()
+      || (S.provider || 'baodian') !== 'baodian'
+      || !!(d && d.frozen);
+  }
   if (!d) return;
   const s = d.summary || {};
   const manual = S.provider === 'manual';
@@ -1704,6 +1734,14 @@ function renderRecon() {
       if (c.key === 'status') {
         const st = el('td');
         st.appendChild(statusTag(r.status));
+        // 码表倍数不是 1 的机台，行尾标一下，免得下次又有人问为什么对得上
+        const mf = Number(r.meter_factor || 1);
+        if (mf && mf !== 1) {
+          const tag = el('span', 'mfTag');
+          tag.textContent = mf >= 1 ? '×' + mf : '÷' + Math.round(1 / mf);
+          tag.title = '码表读数 × ' + mf + ' = 币';
+          st.appendChild(tag);
+        }
         tr.appendChild(st);
         return;
       }
@@ -2538,6 +2576,15 @@ async function openBdSync(btn) {
 }
 
 async function renderUnits() {
+  // 先把这家店每台机的码表倍数装进缓存：列表一渲染就能显示，不用点开弹窗才加载
+  try {
+    const uu = await api('/api/units?shop_id=' + encodeURIComponent(MSHOP.id));
+    window.__MF = {};
+    (uu.units || []).forEach((x) => {
+      if (x.machine_id) window.__MF[x.machine_id] = Number(x.meter_factor || 1);
+    });
+  } catch (e) { /* 取不到就退回旧缓存 */ }
+
   const d = await api('/api/manage/machines?shop_id=' + encodeURIComponent(MSHOP.id));
   const wrap = $('unitList');
   wrap.innerHTML = '';
@@ -3249,6 +3296,22 @@ function renderMachineView(card, g) {
   edit.setAttribute('aria-label', '编辑机台 ' + g.key);
   edit.addEventListener('click', () => { EDIT_KEY = g.key; renderUnits(); });
   foot.appendChild(edit);
+
+  // 码表倍数：币 = 码表读数 × 倍数。按币计填 1，按分计填 0.01，翻倍填 2
+  const mid = g.machine_id || (g.units && g.units[0] && g.units[0].machine_id);
+  if (!isOff && mid) {
+    const cached = window.__MF && window.__MF[mid];
+    const rawF = cached !== undefined ? cached
+      : (g.meter_factor
+        || (g.units && g.units[0] && g.units[0].meter_factor) || null);
+    const cur = rawF ? Number(rawF) : null;
+    const bf = el('button', 'btn btn--sm btn--quiet',
+      '码表倍数' + (cur ? (cur >= 1 ? ' ×' + cur : ' ÷' + Math.round(1 / cur)) : ''));
+    bf.type = 'button';
+    bf.title = '码表读数 × 倍数 = 币；按分计的机器填 0.01';
+    bf.addEventListener('click', () => openFactorDialog(mid, cur));
+    foot.appendChild(bf);
+  }
 
   if (!isOff && !g.merged && g.heads > 1) {
     const b = el('button', 'btn btn--sm btn--quiet', '合并成一台');
@@ -3967,6 +4030,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btnToRecon').addEventListener('click', () => setView('recon'));
 
   $('btnExport').addEventListener('click', exportDialog);
+  if ($('btnCrossday')) $('btnCrossday').addEventListener('click', crossdayFix);
   $('conn').addEventListener('click', bdLoginClick);
   document.querySelectorAll('#reconKind .seg__b').forEach((b) => {
     b.addEventListener('click', async () => {
@@ -4633,3 +4697,157 @@ function updateProgress() {
 
 
 
+
+
+/* 码表倍数弹窗：讲清「币 = 码表读数 × 倍数」，并用这台机的真实数字预览 */
+async function openFactorDialog(mid, cur) {
+  // 顶栏选的门店和设置页里进的门店可能不是同一家，所以按机台号全局找
+  window.__MF = window.__MF || {};
+  async function askOne(sid) {
+    try {
+      const u = await api('/api/units?shop_id=' + encodeURIComponent(sid));
+      const list = (u && u.units) || [];
+      list.forEach((x) => {
+        if (x.machine_id) window.__MF[x.machine_id] = Number(x.meter_factor || 1);
+      });
+      const hit = list.find((x) => String(x.machine_id) === String(mid));
+      return hit ? Number(hit.meter_factor || 1) : undefined;
+    } catch (e) {
+      return undefined;
+    }
+  }
+  let got = window.__MF[mid];
+  if (got === undefined) got = await askOne(S.shopId);
+  if (got === undefined && Array.isArray(S.shops)) {
+    for (const sh of S.shops) {
+      if (!sh || !sh.id || sh.id === S.shopId) continue;
+      got = await askOne(sh.id);
+      if (got !== undefined) break;
+    }
+  }
+  if (got !== undefined) cur = got;
+  // 取这台机今天的码表 / 卡头，做实时预览；取不到就不显示预览块
+  let sample = null;
+  try {
+    const d = await api('/api/recon?shop_id=' + encodeURIComponent(S.shopId)
+      + '&day=' + encodeURIComponent(S.day || S.editDay || '') + '&kind=pusher');
+    const row = (d.rows || []).find((r) => String(r.machine_id) === String(mid));
+    if (row && row.meter_in !== null && row.meter_in !== undefined) {
+      sample = { meter: Number(row.meter_in), head: Number(row.head), name: row.name };
+    }
+  } catch (e) { /* 取不到真实数据就用示例 */ }
+  if (!sample) {
+    // 示例：码表 10,000 按分计 ÷100 = 100，正好等于卡头 100
+    sample = { meter: 10000, head: 100, demo: true };
+  }
+
+  const scrim = el('div', 'scrim');
+  const dlg = el('div', 'dlg dlg--factor');
+  dlg.setAttribute('role', 'dialog');
+  dlg.setAttribute('aria-modal', 'true');
+  dlg.setAttribute('aria-label', '码表倍数');
+
+  dlg.appendChild(el('h2', 'dlg__t', '码表倍数'));
+
+  const d = el('p', 'dlg__d');
+  d.innerHTML = '码表读数和卡头收币对不上时，用这个倍数把码表读数换算成币：<br><b>币 = 码表读数 × 倍数</b>';
+  dlg.appendChild(d);
+
+  const inp = el('input', 'input mfInput');
+  inp.type = 'text';
+  inp.inputMode = 'decimal';
+  inp.value = cur ? String(cur) : '';
+  inp.placeholder = '按币计填 1，按分计填 0.01';
+  inp.setAttribute('aria-label', '码表倍数');
+  dlg.appendChild(inp);
+
+  const presets = el('div', 'mfPresets');
+  [['1', '×1 按币计'], ['2', '×2 读数翻倍'], ['0.01', '÷100 按分计']].forEach(([v, t]) => {
+    const b = el('button', 'mfPreset', t);
+    b.type = 'button';
+    b.dataset.v = v;
+    b.addEventListener('click', () => { inp.value = v; paint(); });
+    presets.appendChild(b);
+  });
+  dlg.appendChild(presets);
+
+  const pv = el('div', 'mfPreview');
+  dlg.appendChild(pv);
+
+  const err = el('p', 'dlg__err');
+  err.hidden = true;
+  dlg.appendChild(err);
+
+  const acts = el('div', 'dlg__acts');
+  const cancel = el('button', 'btn', '取消');
+  cancel.type = 'button';
+  const ok = el('button', 'btn btn--primary', '保存');
+  ok.type = 'button';
+  acts.appendChild(cancel);
+  acts.appendChild(ok);
+  dlg.appendChild(acts);
+
+  scrim.appendChild(dlg);
+  document.body.appendChild(scrim);
+
+  function factor() {
+    const raw = String(inp.value || '').replace(/[×÷\s]/g, '');
+    const f = Number(raw);
+    return (raw !== '' && isFinite(f) && f > 0) ? f : null;
+  }
+
+  function paint() {
+    const f = factor();
+    presets.querySelectorAll('.mfPreset').forEach((b) => {
+      b.dataset.on = String(f !== null && Number(b.dataset.v) === f);
+    });
+    err.hidden = true;
+    ok.disabled = f === null;
+    pv.innerHTML = '';
+    if (f === null) { pv.hidden = true; return; }
+    pv.hidden = false;
+    const got = Math.round(sample.meter * f * 100) / 100;
+    const same = Math.abs(got - sample.head) < 0.5;
+    pv.appendChild(el('div', 'mfPreview__t',
+      sample.demo ? '示例（这台机今天还没抄表）' : '这台机今天的实际数字'));
+    const r1 = el('div', 'mfPreview__line');
+    r1.innerHTML = '<span>现在的码表读数</span><b>' + fmt(sample.meter) + '</b>';
+    const r2 = el('div', 'mfPreview__line mfPreview__line--hi');
+    r2.innerHTML = '<span>换算成币（× ' + f + '）</span><b>' + fmt(got) + '</b>';
+    const r3 = el('div', 'mfPreview__line');
+    r3.innerHTML = '<span>卡头收币</span><b>' + fmt(sample.head) + '</b>'
+      + '<em class="mfPreview__ok" data-on="' + (same ? '1' : '0') + '">'
+      + (same ? '对得上' : '还对不上') + '</em>';
+    pv.appendChild(r1);
+    pv.appendChild(r2);
+    pv.appendChild(r3);
+  }
+
+  inp.addEventListener('input', paint);
+  cancel.addEventListener('click', () => scrim.remove());
+  scrim.addEventListener('click', (e) => { if (e.target === scrim) scrim.remove(); });
+  document.addEventListener('keydown', function esc(e) {
+    if (e.key === 'Escape') { scrim.remove(); document.removeEventListener('keydown', esc); }
+  });
+
+  ok.addEventListener('click', async () => {
+    const f = factor();
+    if (f === null) { err.hidden = false; err.textContent = '倍数要大于 0'; return; }
+    ok.disabled = true;
+    ok.textContent = '保存中…';
+    try {
+      await api('/api/machine/factor', { shop_id: S.shopId, machine_id: mid, factor: f });
+      scrim.remove();
+      renderUnits();
+    } catch (e) {
+      ok.disabled = false;
+      ok.textContent = '保存';
+      err.hidden = false;
+      err.textContent = '没存上：' + (e.message || e);
+    }
+  });
+
+  paint();
+  inp.focus();
+  inp.select();
+}

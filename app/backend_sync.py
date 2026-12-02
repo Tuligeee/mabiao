@@ -38,13 +38,15 @@ def shiruan_machines(d: dict, days: int = 7) -> list:
     字母 A→P1、B→P2，就是它的 P 位（平台里运营另起的字母名是历史包袱，不再用）。
     """
     import shiruan
+    import server as S
     store = (d.get("jj_shop_id") or "").strip()
     if not store:
         raise RuntimeError("这家店没配世软门店号（jj_shop_id）")
+    extra = S.shiruan_extra_bases(d.get("id") or "")   # 分类挂错、单独收的机台
     best: dict = {}
     for day in _days(days):
         try:
-            rows = shiruan.day_summary(day, store)
+            rows = shiruan.day_summary(day, store, extra_bases=extra)
         except Exception:
             continue
         for r in rows:
