@@ -2255,6 +2255,7 @@ def entry_view(shop_id: str, day: str, kind: str | None = None) -> dict:
 
 # ---------------------------------------------------------------- 码表照片
 PHOTO_DIR = DATA / "photos"
+THUMB_DIR = DATA / "thumbs" / "240"
 PHOTO_KEEP_DAYS = 30          # 按上传时间留 30 天
 PHOTO_MAX_BYTES = 3 * 1024 * 1024
 
@@ -2323,6 +2324,10 @@ def save_photo(shop_id: str, unit_id: int, day: str, data_b64: str,
     p = PHOTO_DIR / rel
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_bytes(raw)
+    try:
+        make_thumb_file(rel)
+    except Exception:
+        pass
 
     ts = now()
     with conn() as c:
@@ -2361,6 +2366,41 @@ def photo_bytes(photo_id: str) -> bytes:
     guard_shop(r["shop_id"])
     if r["expired"] or not r["path"]:
         raise RuntimeError("照片已过期")
+    p = PHOTO_DIR / r["path"]
+    if not p.is_file():
+        raise RuntimeError("照片已过期")
+    return p.read_bytes()
+
+
+def make_thumb_file(rel: str) -> None:
+    """上传后顺手出一张 240px WebP；失败只跳过，不影响这次上传。"""
+    from PIL import Image
+    src = PHOTO_DIR / rel
+    dst = (THUMB_DIR / rel).with_suffix(".webp")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    im = Image.open(src)
+    im.load()
+    if im.mode not in ("RGB", "L"):
+        im = im.convert("RGB")
+    w, h = im.size
+    s = min(1.0, 240.0 / max(w, h))
+    if s < 1.0:
+        im = im.resize((max(1, int(round(w * s))), max(1, int(round(h * s)))), Image.LANCZOS)
+    im.save(dst, "WEBP", quality=72, method=4)
+
+
+def photo_thumb(photo_id: str) -> bytes:
+    """缩略图（240px WebP）。没有缩略图的旧照片回退原图，不会裂。"""
+    with conn() as c:
+        r = c.execute("SELECT * FROM photos WHERE id=?", (photo_id,)).fetchone()
+    if not r:
+        raise RuntimeError("照片不存在")
+    guard_shop(r["shop_id"])
+    if r["expired"] or not r["path"]:
+        raise RuntimeError("照片已过期")
+    t = (THUMB_DIR / r["path"]).with_suffix(".webp")
+    if t.is_file():
+        return t.read_bytes()
     p = PHOTO_DIR / r["path"]
     if not p.is_file():
         raise RuntimeError("照片已过期")
@@ -2508,6 +2548,26 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     # --- 工具 ---
+    def _send_image(self, body, ctype):
+        """照片专用：带 ETag + 30 天私有缓存，二次查看走 304，不再整张重下。"""
+        import hashlib
+        etag = '"%s"' % hashlib.md5(body).hexdigest()
+        cache = "private, max-age=2592000"
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", cache)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("ETag", etag)
+        self.send_header("Cache-Control", cache)
+        self.end_headers()
+        self.wfile.write(body)
+
     def _send(self, code, body, ctype="application/json; charset=utf-8"):
         if isinstance(body, (dict, list)):
             body = json.dumps(body, ensure_ascii=False)
@@ -2615,7 +2675,15 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/entry":
                 return self._send(200, api_entry(q))
             if p == "/api/photo":
-                return self._send(200, photo_bytes((q.get("id") or [""])[0]), "image/jpeg")
+                return self._send_image(photo_bytes((q.get("id") or [""])[0]), "image/jpeg")
+            if p == "/api/photo/thumb":
+                try:
+                    return self._send_image(photo_thumb((q.get("id") or [""])[0]), "image/webp")
+                except Exception:
+                    self.send_response(404)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
             if p == "/api/photos":
                 return self._send(200, api_photos(q))
             if p == "/api/bd/status":
