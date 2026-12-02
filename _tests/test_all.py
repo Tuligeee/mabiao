@@ -369,6 +369,37 @@ def t_merge_keeps_history():
 
 
 # ================================================================= 五、弹珠机玩法
+def t_shared_reading_family():
+    """共用码表：旧读数散在别的码表位上时，基准取整台机最近那条，别拿占位的 0。
+
+    余干天虹凤凰城就是这样：11-30 的真读数填在 P2 那块，P1 留了 0；12-01 改填 P1，
+    系统拿 P1 的 0 当基准，误差一下变成 -58,493。
+    """
+    sid = mk_shop("测试店-共用读数")
+    p1 = mk_unit(sid, "凤凰城", "pusher")
+    p2 = mk_unit(sid, "凤凰城 P2", "pusher")
+    p3 = mk_unit(sid, "凤凰城 P3", "pusher")
+    for i, uid in enumerate((p1, p2, p3), 1):
+        attach_comm(sid, uid, "51%02d" % i)
+    with S.conn() as c:
+        cur = c.execute("INSERT INTO machines(shop_id,name,kind,shared) VALUES(?,?,?,1)",
+                        (sid, "凤凰城", "pusher"))
+        mid = cur.lastrowid
+        c.execute("UPDATE units SET machine_id=? WHERE id IN (?,?,?)", (mid, p1, p2, p3))
+    # 11-29 / 11-30 的真读数在 P2，P1/P3 是占位的 0；12-01 才填到 P1
+    put_reading(sid, p2, "2026-11-29", in_r=407200, out_r=500000)
+    put_reading(sid, p1, "2026-11-30", in_r=0, out_r=0)
+    put_reading(sid, p2, "2026-11-30", in_r=622060, out_r=500000)
+    put_reading(sid, p3, "2026-11-30", in_r=0, out_r=0)
+    put_reading(sid, p1, "2026-12-01", in_r=783640, out_r=500000)
+    card(sid, "2026-12-01", "5101", up_native=161580)
+    r, _ = row_of(sid, "2026-12-01", "凤凰城", kind="pusher")
+    eq(r["win_days"], 1, "只算 12-01 一天")
+    eq(r["meter_in"], 161580, "基准取 11-30 的真读数 622,060，不是占位的 0")
+    eq(r["up"], 161580, "卡头当天上币")
+    eq(r["diff"], 0, "两边对得上")
+
+
 def t_four_fields_win():
     sid = mk_shop("测试店-四字段")
     S.save_brand_flags({"brand": "辰", "mode": "swipe_bead_card", "unit": "coin", "per_coin": 5})
@@ -1057,6 +1088,7 @@ CASES = [
     ("拆分后核对按卡头分开", t_split_owner),
     ("合并后核对并成一台", t_merge_owner),
     ("合并后历史归属跟着搬", t_merge_keeps_history),
+    ("共用码表基准取整台机", t_shared_reading_family),
     ("四字段玩法算中奖出珠", t_four_fields_win),
     ("三字段玩法不算中奖出珠", t_three_fields_no_win),
     ("改一币几珠不影响历史", t_snapshot_per_coin),

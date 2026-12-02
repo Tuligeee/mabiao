@@ -1593,6 +1593,14 @@ def eff_win_from(stored, prev_day, day):
     return wf if wf <= day else day
 
 
+def _pick_reading(cands):
+    """共用一块码表的几块表里挑真读数：占位的 0 行不当数，都 0 时取最后改的那条。"""
+    live = [r for r in cands
+            if any((r.get(k) or 0) for k in ("in_r", "out_r", "p_tokens", "p_out", "p_cards"))]
+    return max(live or cands,
+               key=lambda r: (r.get("updated_at") or "", r.get("day") or ""))
+
+
 def card_fetch_set(shop_id: str, day: str, ok: bool, rows: int = 0, err: str = ""):
     """记一笔「这天取过没有」。ok=0 的日子下次提交会自动重试。"""
     with conn() as c:
@@ -1897,18 +1905,39 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
     today = date.today().isoformat()
     rows = []
     seen_shared = set()
+    fam_units = {}
+    for x in all_units:
+        if x.get("machine_id"):
+            fam_units.setdefault(x["machine_id"], []).append(x["id"])
     for u in units:
         uid = u["id"]
         mu = mach.get(u.get("machine_id")) or {}
         rd = reads.get(uid)
         pv = prev_of.get(uid)
+        fam = fam_units.get(mu["id"]) if mu.get("shared") else None
+        if fam:
+            # 共用一块码表：当初可能按 4 块表各填过，真读数散在其中一块上。
+            # 今天取整台机里那条真读数，上一次也取整台机最近的，别拿占位的 0 当基准。
+            same = [reads[x] for x in fam if x in reads]
+            if same:
+                rd = _pick_reading(same)
+            prevs = [prev_of[x] for x in fam if x in prev_of]
+            if prevs:
+                pv = max(prevs, key=lambda r: (r["day"], r.get("updated_at") or ""))
+            win_of[uid] = eff_win_from((rd or {}).get("win_from"),
+                                       pv["day"] if pv else None, day)
         # 空行也要知道它上次是哪天填的：混着周期填时，「今天还没填」不等于漏填
         last_fill = pv["day"] if pv else None
         last_days = ((date.fromisoformat(day) - date.fromisoformat(last_fill)).days
                      if last_fill else None)
         # 窗口起点那天有读数就用它当基准：后来在窗口里补填/删数也不会让两边错位
         if rd:
-            base = read_at.get((uid, shift_day(win_of[uid], -1)))
+            want = shift_day(win_of[uid], -1)
+            if fam:
+                cands = [read_at[(x, want)] for x in fam if (x, want) in read_at]
+                base = _pick_reading(cands) if cands else None
+            else:
+                base = read_at.get((uid, want))
             if base is not None:
                 pv = base
         # 已停用且从未填过数的老空壳（确认清单时停用、没记 to_day）：任何日期都不再占位；
