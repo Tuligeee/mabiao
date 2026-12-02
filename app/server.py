@@ -3117,6 +3117,26 @@ def _machine_groups(shop_id: str) -> list:
 _BD_POS_CACHE: dict = {}          # shop_id -> (取的时刻, {comm: P位})，缓存 6 小时
 
 
+def _bd_pos_day(bd, shop: dict, day: str) -> list:
+    """某天的 卡头 -> P 位：获分汇总（蓝票/彩票）+ 获币记录。
+
+    下「币」的机台（动力火车这类）在获分汇总里一行都没有，只扫那一路会显示未标，
+    同步时只能按设备清单顺序摆，P 位就错位了（2026-12-02 泰安二）。
+    """
+    out = []
+    for fn in (bd.fetch_down, bd.fetch_coins):
+        try:
+            rows = fn(shop, day)
+        except Exception:
+            continue
+        for r in rows:
+            cid = str(r.get("commId") or "")
+            cn = (r.get("consoleNo") or "").strip()
+            if cid and cn:
+                out.append((cid, cn))
+    return out
+
+
 def bd_pos_matrix(shop_id: str, days: int = 30) -> dict:
     """从宝点「下币记录」按天扫，凑 卡头 -> P 位（consoleNo）。
 
@@ -3133,18 +3153,12 @@ def bd_pos_matrix(shop_id: str, days: int = 30) -> dict:
     pos: dict = {}
 
     def one(day: str):
-        try:
-            return bd.fetch_down(shop, day)
-        except Exception:
-            return []
+        return _bd_pos_day(bd, shop, day)
 
     with ThreadPoolExecutor(max_workers=6) as ex:
-        for rows in ex.map(one, day_list):
-            for r in rows:
-                cid = str(r.get("commId") or "")
-                cn = (r.get("consoleNo") or "").strip()
-                if cid and cn:
-                    pos.setdefault(cid, cn)
+        for pairs in ex.map(one, day_list):
+            for cid, cn in pairs:
+                pos.setdefault(cid, cn)
     _BD_POS_CACHE[shop_id] = (time.time(), dict(pos))
     return pos
 
@@ -3163,15 +3177,8 @@ def bd_pos_deep(shop_id: str, need: set, days: int = 180) -> dict:
     bd = baodian(shop_id)
     for i in range(31, max(31, days) + 1):
         day = (date.today() - timedelta(days=i)).isoformat()
-        try:
-            rows = bd.fetch_down(shop, day)
-        except Exception:
-            continue
-        for r in rows:
-            cid = str(r.get("commId") or "")
-            cn = (r.get("consoleNo") or "").strip()
-            if cid and cn:
-                pos.setdefault(cid, cn)
+        for cid, cn in _bd_pos_day(bd, shop, day):
+            pos.setdefault(cid, cn)
         if missing <= set(pos):
             break
         time.sleep(0.2)
@@ -3361,15 +3368,8 @@ def bd_sync_start(shop_id: str, days: int = 14) -> dict:
             need = {c for d in devices for c in d["comms"]}
             for i in range(1, max(1, days) + 1):
                 day = (date.today() - timedelta(days=i)).isoformat()
-                try:
-                    rows = bd.fetch_down(store, day)
-                except Exception:
-                    rows = []
-                for r in rows:
-                    cid = str(r.get("commId") or "")
-                    cn = (r.get("consoleNo") or "").strip()
-                    if cid and cn:
-                        pos.setdefault(cid, cn)
+                for cid, cn in _bd_pos_day(bd, store, day):
+                    pos.setdefault(cid, cn)
                 job["pos"] = len(pos)
                 job["done"] = sum(1 for d in devices if any(c in pos for c in d["comms"]))
             miss = need - set(pos)

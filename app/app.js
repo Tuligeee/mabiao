@@ -2449,7 +2449,7 @@ async function openBdSync(btn) {
   root.addEventListener('click', (e) => { if (e.target === root) close(); });
 
   const box = el('div');
-  box.style.cssText = 'width:min(980px,96vw);max-height:86vh;overflow:auto;padding:20px;'
+  box.style.cssText = 'width:min(1080px,96vw);max-height:86vh;overflow:auto;padding:20px;'
     + 'background:#fff;color:#1a1a1a;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.35)';
   const head = el('div');
   head.style.cssText = 'display:flex;align-items:flex-start;justify-content:space-between;gap:12px';
@@ -2486,7 +2486,15 @@ async function openBdSync(btn) {
   function renderTable(rows, orphan) {
     wrapTbl.innerHTML = '';
     const tbl = el('table');
-    tbl.style.cssText = 'width:100%;border-collapse:collapse;font-size:14px';
+    tbl.style.cssText = 'width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed';
+    // 三列按内容分宽：卡头ID 最长（弹珠机 12 个号），P位 必须整列看得见（2026-12-02）
+    const cg = el('colgroup');
+    [['34px'], ['18%'], ['52%'], ['30%']].forEach(([w]) => {
+      const col = el('col');
+      col.style.width = w;
+      cg.appendChild(col);
+    });
+    tbl.appendChild(cg);
     const thead = el('thead');
     const htr = el('tr');
     htr.appendChild(el('th'));
@@ -2543,7 +2551,10 @@ async function openBdSync(btn) {
       c.style.padding = '7px 8px';
       c.style.borderBottom = '1px solid #eee';
       c.style.verticalAlign = 'middle';
-      c.style.whiteSpace = 'nowrap';
+      // 卡头ID 最长可以 12 个号，允许在「 / 」处折行，别压到 P位 那一列（2026-12-02）
+      const isComm = c.classList.contains('comm');
+      c.style.whiteSpace = isComm ? 'normal' : 'nowrap';
+      if (isComm) c.style.overflowWrap = 'anywhere';
     });
     wrapTbl.appendChild(tbl);
     if ((orphan || []).length) {
