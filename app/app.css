@@ -294,6 +294,21 @@ body {
 .cal__t:hover { text-decoration: underline; }
 .cal__n { font-size: 11px; color: var(--ink-3); }
 
+/* 窄桌面（<1180）：顶栏放不下「大日期 + 前后一天」，先收成短日期，别把店名挤没 */
+@media (max-width: 1180px) {
+  .topbar { gap: 16px; }
+  .dstep { display: none; }
+  .tb__date { block-size: 38px; padding-inline: 12px; gap: 6px; font-size: 15px; }
+  .tb__dateIco { inline-size: 16px; block-size: 16px; }
+  .d-long { display: none; }
+  .d-short { display: inline; }
+  .topbar a.btn[title="回到任务平台"] { font-size: 0; padding: 0 8px; }
+  .topbar a.btn[title="回到任务平台"]::after { content: "↗"; font-size: 13px; }
+  #shopPick { min-inline-size: 0; }
+  #shopPick .pick__btn { min-inline-size: 0; }
+  #shopPick .pick__val { max-inline-size: 8rem; }
+}
+
 /* ---------------------------------------------------------------- 复选框 */
 .cbx { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; }
 .cbx input { position: absolute; opacity: 0; inline-size: 1px; block-size: 1px; }
