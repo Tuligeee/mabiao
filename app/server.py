@@ -2884,8 +2884,12 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/manage/machine/delete":
                 return self._send(200, delete_machine(b["shop_id"], int(b["machine_id"])))
             if p == "/api/manage/machine/retire":
+                # retire=1 停用 / 0 启用；老前端只发 on（on=1 也是停用），留着兼容
+                flag = b.get("retire")
+                if flag is None:
+                    flag = b.get("on", 1)
                 return self._send(200, retire_machine(
-                    b["shop_id"], int(b["machine_id"]), bool(int(b.get("on", 1)))))
+                    b["shop_id"], int(b["machine_id"]), bool(int(flag))))
             if p == "/api/manage/delete-hint":
                 return self._send(200, delete_hint(b.get("enabled")))
             if p == "/api/manage/unit/retire":

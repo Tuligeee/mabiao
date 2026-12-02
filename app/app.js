@@ -2798,9 +2798,11 @@ async function renderUnits() {
       try {
         const mid2 = (g.units && g.units[0] && g.units[0].machine_id) || g.machine_id;
         if (!mid2) { toast('这台机还没归到机台，先编辑保存一次', 'bad'); return; }
+        // retire=1 停用 / 0 启用。以前这里发的是 on，写反了：点「停用」整台机没反应。
+        const wantRetire = !isOff;
         await api('/api/manage/machine/retire',
-          { shop_id: MSHOP.id, machine_id: mid2, on: isOff ? 1 : 0 });
-        toast(isOff ? '已启用' : '已停用');
+          { shop_id: MSHOP.id, machine_id: mid2, retire: wantRetire ? 1 : 0 });
+        toast(wantRetire ? '已停用' : '已启用');
         renderUnits();
       } catch (e) { toast(String(e.message || e), 'bad'); }
     });
@@ -3542,9 +3544,11 @@ function renderMachineView(card, g) {
     try {
       const mid = (g.units && g.units[0] && g.units[0].machine_id) || g.machine_id;
       if (!mid) { toast('这台机还没归到机台，先编辑保存一次', 'bad'); return; }
+      // retire=1 停用 / 0 启用
+      const wantRetire = !isOff;
       await api('/api/manage/machine/retire',
-        { shop_id: MSHOP.id, machine_id: mid, on: isOff ? 1 : 0 });
-      toast(isOff ? '已启用' : '已停用');
+        { shop_id: MSHOP.id, machine_id: mid, retire: wantRetire ? 1 : 0 });
+      toast(wantRetire ? '已停用' : '已启用');
       renderUnits();
     } catch (e) { toast(String(e.message || e), 'bad'); }
   });
