@@ -3832,17 +3832,9 @@ async function mergeMachine(g) {
 let shopPicker = null;
 var dayPicker = null;   // var 是为了让 loadEntry 在初始化前调用时能安全判空
 
+// 没有自带登录页了：一律给“去任务平台登录”的提示卡
 function showGate(msg) {
-  $('gate').hidden = false;
-  document.querySelector('.app').hidden = true;
-  // 登录页不要露着底部 tab：能点进去但什么也看不到
-  document.body.dataset.gate = '1';
-  if (msg) {
-    $('loginErr').textContent = msg;
-    $('loginErr').hidden = false;
-  } else {
-    $('loginErr').hidden = true;
-  }
+  showBlocked(msg || '登录已过期，请从任务平台重新登录');
 }
 
 /* 单点登录：没登录就跳任务平台登录页，登录完回到当前这一页（含 ?c= 和 #视图） */
@@ -3899,8 +3891,6 @@ function showBlocked(msg) {
   $('gate').hidden = false;
   document.querySelector('.app').hidden = true;
   document.body.dataset.gate = '1';
-  const form = $('loginForm');
-  if (form) form.hidden = true;
   const box = $('gateBlock');
   if (box) {
     box.hidden = false;
@@ -3924,7 +3914,7 @@ async function boot() {
   } catch (e) {
     localStorage.removeItem(TOKEN_KEY);
     if (CFG.sso && e.status === 401) { ssoRedirect(); return; }
-    showGate('');
+    showGate('请先在任务平台登录，再回到码表核对');
     return;
   }
   S.me = me;
@@ -4324,30 +4314,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if ($('btnJjSync')) $('btnJjSync').addEventListener('click', () => syncJjComms($('btnJjSync')));
   $('btnBackShops').addEventListener('click', loadSettings);
   if ($('shopSearch')) $('shopSearch').addEventListener('input', renderShopList);
-  $('loginForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const account = $('loginAccount').value.trim();
-    const pwd = $('loginPwd').value;
-    if (!account || !pwd) {
-      $('loginErr').textContent = '账号和密码都要填';
-      $('loginErr').hidden = false;
-      return;
-    }
-    const btn = $('btnLogin');
-    btn.disabled = true;
-    $('loginErr').hidden = true;
-    try {
-      const r = await api('/api/login', { account, pwd });
-      localStorage.removeItem('meter_logout');
-      localStorage.setItem(TOKEN_KEY, r.token);
-      location.reload();
-    } catch (err) {
-      $('loginErr').textContent = String(err.message || err);
-      $('loginErr').hidden = false;
-      btn.disabled = false;
-    }
-  });
-
   $('btnLogout').addEventListener('click', () => {
     // 退出 = 连任务平台的登录态一起退掉
     localStorage.removeItem('meter_logout');
