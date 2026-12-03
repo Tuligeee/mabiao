@@ -2792,8 +2792,14 @@ body[data-scanning="1"] { overflow: hidden; }
   background: #E9ECF0; border-block-end: 1px solid var(--line); white-space: nowrap;
 }
 /* 两行表头：第一行「上次 / 今天」，第二行「入 / 出」。第二行要跟着第一行往下吸 */
-.etbl thead tr:nth-child(2) th { inset-block-start: 100px; text-align: end; }
-.etbl th.etbl__grp { text-align: center; color: var(--ink-2); font-weight: 600; }
+.etbl thead tr:nth-child(2) th { inset-block-start: 100px; text-align: center; }
+.etbl th.etbl__grp { text-align: center; padding-block: 4px; }
+.etbl__tag {
+  display: inline-block; padding: 0 10px; border-radius: 999px;
+  background: #DCE1E8; color: #3F464F;
+  font-size: 11.5px; font-weight: 600; line-height: 20px;
+}
+.etbl__tag--now { background: var(--accent-bg); color: var(--accent); }
 .etbl__grp--new { border-inline-start: 1px solid var(--card); }
 .etbl__difh span { display: block; }
 .etbl__in--first { border-inline-start: 1px solid var(--line-2); }

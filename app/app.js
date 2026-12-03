@@ -5175,17 +5175,18 @@ function entryTableEl(kind, list) {
   hr.appendChild(thComm);
 
   // 上次 | 今天 用合并表头分开：四列读数不再靠猜哪两列是今天的
-  const grp = (label, span, cls) => {
-    const th = el('th', 'etbl__grp' + (cls ? ' ' + cls : ''), label);
+  const grp = (label, span, now) => {
+    const th = el('th', 'etbl__grp' + (now ? ' etbl__grp--new' : ''));
     th.colSpan = span;
     th.scope = 'colgroup';
+    th.appendChild(el('span', 'etbl__tag' + (now ? ' etbl__tag--now' : ''), label));
     return th;
   };
   if (isPach) {
-    hr.appendChild(grp('今天', 4));
+    hr.appendChild(grp('今天', 4, true));
   } else {
-    hr.appendChild(grp('上次', 2));
-    hr.appendChild(grp('今天', 2, 'etbl__grp--new'));
+    hr.appendChild(grp('上次', 2, false));
+    hr.appendChild(grp('今天', 2, true));
   }
 
   const thDif = el('th', 'num etbl__difh');
