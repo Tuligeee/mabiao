@@ -155,7 +155,7 @@ body {
   display: flex; align-items: center; gap: var(--space-2);
   block-size: var(--ctl-h); padding-inline: var(--space-3);
   font: inherit; font-size: var(--text-sm); color: var(--ink);
-  background: var(--card); border: 1px solid var(--line-2); border-radius: var(--radius-lg);
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg);
   cursor: pointer;
   transition: border-color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out);
 }
@@ -330,11 +330,11 @@ body {
   inline-size: 100%; block-size: var(--ctl-h);
   padding-inline: var(--space-3);
   font: inherit; font-size: var(--text-base); color: var(--ink);
-  background: var(--card); border: 1px solid var(--line-2); border-radius: var(--radius-lg);
+  background: var(--card); border: 1px solid var(--line-input); border-radius: var(--radius-lg);
   transition: border-color var(--duration-fast) var(--ease-out);
 }
-.input::placeholder { color: var(--ink-4); }
-.input:hover { border-color: var(--line-3); }
+.input::placeholder { color: var(--ink-3); }
+.input:hover { border-color: var(--line-input-hover); }
 .input:focus { outline: none; border-color: var(--accent); box-shadow: var(--shadow-focus-ring); }
 .input:disabled { color: var(--ink-4); background: var(--disabled-bg); cursor: not-allowed; }
 /* 只读日期：数还是瞄准的，但不给改（不能做成 disabled，disabled 会被读屏跳过） */
@@ -2887,7 +2887,10 @@ body[data-scanning="1"] { overflow: hidden; }
 @media (min-width: 48em) { .pbar-row__n { display: none; } }
 
 @media (max-width: 47.99em) {
-  #view-entry .hd { display: none; }
+  /* 手机上留一行标题：店长得先知道自己在哪一页 */
+  #view-entry .hd { display: flex; margin-block: 0 8px; }
+  #view-entry .hd__sub, #view-entry .hd__meta { display: none; }
+  #view-entry .hd__t { font-size: 16px; }
   #view-recon .pane__head .eyebrow,
   #view-recon .pane__head .h1,
   #view-recon .pane__head .lede { display: none; }
@@ -3071,7 +3074,7 @@ body[data-scanning="1"] { overflow: hidden; }
   flex: 1; min-inline-size: 0; padding: 0; border: 0; outline: none;
   background: transparent; font: inherit; font-size: 13px; color: var(--ink);
 }
-.shop-search input::placeholder { color: var(--ink-4); }
+.shop-search input::placeholder { color: var(--ink-3); }
 .shop-total { margin-inline-start: auto; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 .sgroup { display: flex; align-items: baseline; gap: 8px; margin-block: 16px 8px; }

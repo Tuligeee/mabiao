@@ -13,6 +13,8 @@
   --line:      #E5E6EB;
   --line-2:    #F0F1F2;
   --line-3:    #D5D8DD;
+  --line-input: #8A919B;   /* 3.18:1，输入框边界要能被看见 */
+  --line-input-hover: #767C86;
   --accent:    #2563EB;
   --accent-dk: #1D4ED8;
   --accent-pr: #1E40AF;

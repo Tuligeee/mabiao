@@ -5453,6 +5453,8 @@ function entryTableEl(kind, list) {
   const isPach = kind === 'pachinko';
   const sec = el('section', 'etbl-wrap');
   const tbl = el('table', 'etbl');
+  // 表格要有名字，读屏才知道这是哪张表
+  tbl.appendChild(el('caption', 'sr-only', (isPach ? '弹珠机' : '推币机') + '码表'));
 
   const cg = document.createElement('colgroup');
   const ws = isPach ? [150, 150, 110, 110, 110, 110, 104, 110, 100]
