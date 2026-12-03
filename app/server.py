@@ -4016,8 +4016,15 @@ def manage_machines(shop_id: str) -> list:
                 pcomms.append({"p": "P%d" % (u.get("pos") or len(pcomms) + 1),
                                "comm": cids[0]})
             else:
-                for cid in cids:
-                    pcomms.append({"p": "P%d" % (u.get("pos") or len(pcomms) + 1), "comm": cid})
+                # 共用码表：几个卡头都挂在同一个 unit 上，units.pos 只有一个值，
+                # 照抄会让 4 个卡头全变成 P1。按 comms.console_no（槽位）编 P1..Pn；
+                # 没标槽位的排最后，再按通讯ID。
+                with conn() as c2:
+                    rows2 = c2.execute("SELECT comm_id, console_no FROM comms WHERE comm_id IN (%s)"
+                                       % ",".join("?" * len(cids)), cids).fetchall()
+                slot = {str(r["comm_id"]): (pos_num(r["console_no"]) or 0) for r in rows2}
+                for cid in sorted(cids, key=lambda x: (slot.get(x) or 999, x)):
+                    pcomms.append({"p": "P%d" % (len(pcomms) + 1), "comm": cid})
         out.append({
             "key": base,
             "kind": (units[0].get("kind") or "pusher"),
