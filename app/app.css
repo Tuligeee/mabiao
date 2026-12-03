@@ -3122,7 +3122,7 @@ body[data-scanning="1"] { overflow: hidden; }
   .srow__u { flex: 0 0 auto; }
 }
 
+/* 照片列：表头居中，缩略图 + 拍照按钮整组居中，别让按钮飘到表头外面 */
+.etbl th.etbl__photoh { text-align: center; }
+.etbl__photo .pic { justify-content: center; }
 .etbl__photo .pic__thumb[hidden] { display: none; }
-/* 表格里的拍照按钮只留图标：左边不留内边距，图标和「照片」表头左边缘对齐 */
-.etbl__photo .pic__btn { padding: 0 6px 0 0; }
-.etbl th.etbl__photoh { text-align: start; }
