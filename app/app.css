@@ -3184,3 +3184,8 @@ body[data-scanning="1"] { overflow: hidden; }
   outline-offset: 2px;
   border-radius: 4px;
 }
+
+/* 手机：底部 tabbar（z60，高 50）原来把保存条整条盖住，点「提交」实际点在「核对」上 */
+@media (max-width: 767px) {
+  .savebar { inset-block-end: 50px; }
+}
