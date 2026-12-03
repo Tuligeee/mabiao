@@ -191,8 +191,8 @@ function setView(v, opts) {
   });
   // 总部从各店列表进店后，留一条回去的路
   if ($('btnHqBack')) $('btnHqBack').hidden = !(v === 'recon' && S.role !== 'store');
-  // 各店列表看的是全部店，单选一家店的控件先收起来
-  if ($('shopPick')) $('shopPick').hidden = (S.role === 'store') || v === 'hq';
+  // 各店列表看的是全部店，单选一家店的控件先收起来；门店维护页自己有门店列表，也不用顶部再选一次
+  if ($('shopPick')) $('shopPick').hidden = (S.role === 'store') || v === 'hq' || v === 'settings';
   // 取数状态是「这家店」的，各店列表上没有单店，不显示
   if ($('conn')) $('conn').hidden = v === 'hq';
   if (v === 'home') loadHome();
@@ -2546,64 +2546,107 @@ async function loadSettings() {
   $('unitPane').hidden = true;
 
   const d = await api('/api/manage/shops');
-  const body = $('shopBody');
-  body.innerHTML = '';
-  d.rows.forEach((r) => {
-    const tr = el('tr');
-    const tdName = el('td', 'name', r.name);
-    tdName.dataset.label = '门店';
-    tr.appendChild(tdName);
-    const tdN = el('td', 'num', nf.format(r.units));
-    tdN.dataset.label = '码表机台';
-    tr.appendChild(tdN);
+  SHOPROWS = d.rows || [];
+  renderShopList();
+}
 
-    // 取数方式：宝点 / 鲸舰 / 纯手工
-    const tdP = el('td');
-    tdP.dataset.label = '取数方式';
-    const sel = el('select', 'input add-panel__sel');
-    [['baodian', '宝点'], ['jingjian', '鲸舰'], ['shiruan', '世软'], ['manual', '纯手工']].forEach(([v, t]) => {
-      const o = el('option', null, t);
-      o.value = v;
-      if ((r.provider || 'baodian') === v) o.selected = true;
-      sel.appendChild(o);
-    });
-    sel.setAttribute('aria-label', '取数方式');
-    sel.addEventListener('change', async () => {
-      try {
-        await api('/api/manage/shop/provider', { shop_id: r.id, provider: sel.value });
-        toast('已改为' + sel.options[sel.selectedIndex].text);
-        loadSettings();
-      } catch (e) {
-        toast(String(e.message || e), 'bad');
-        sel.value = r.provider || 'baodian';
-      }
-    });
-    tdP.appendChild(sel);
-    tr.appendChild(tdP);
-    const td = el('td');
-    const b1 = el('button', 'btn btn--sm', '机台');
-    b1.type = 'button';
-    b1.addEventListener('click', () => openShop(r));
-    td.appendChild(b1);
-    const b2 = el('button', 'btn btn--sm btn--quiet', '删除');
-    b2.type = 'button';
-    b2.addEventListener('click', async () => {
-      const ok = await UI.confirm({
-        title: '删除门店',
-        body: '「' + r.name + '」的机台和读数会一起删掉，不能恢复。',
-        okText: '删除',
-        danger: true,
+let SHOPROWS = [];
+
+// 门店列表：按集团分组，一行一家；不画表格线，靠留白和 hover 分
+function renderShopList() {
+  const box = $('shopList');
+  if (!box) return;
+  const q = String(($('shopSearch') && $('shopSearch').value) || '').trim().toLowerCase();
+  const rows = SHOPROWS.filter((r) => !q
+    || String(r.name || '').toLowerCase().includes(q)
+    || String(r.group_name || '').toLowerCase().includes(q));
+  const total = $('shopTotal');
+  if (total) {
+    total.textContent = q
+      ? rows.length + ' / ' + SHOPROWS.length + ' 家'
+      : '共 ' + SHOPROWS.length + ' 家';
+  }
+
+  box.innerHTML = '';
+  if (!rows.length) {
+    box.appendChild(el('p', 'shop-empty', q ? '没有匹配的门店' : '还没有门店'));
+    return;
+  }
+
+  // 接口已按 group_name, name 排好，这里只做相邻分组合并；未分组沉到最后
+  const groups = [];
+  rows.forEach((r) => {
+    const g = r.group_name || '未分组';
+    const last = groups[groups.length - 1];
+    if (last && last.name === g) last.rows.push(r);
+    else groups.push({ name: g, rows: [r] });
+  });
+  const loose = groups.findIndex((g) => g.name === '未分组');
+  if (loose >= 0 && loose < groups.length - 1) groups.push(groups.splice(loose, 1)[0]);
+
+  groups.forEach((g) => {
+    const head = el('div', 'sgroup');
+    head.appendChild(el('b', '', g.name));
+    head.appendChild(el('span', '', g.rows.length + ' 家'));
+    box.appendChild(head);
+
+    const list = el('div', 'slist');
+    g.rows.forEach((r) => {
+      const row = el('div', 'srow');
+      row.dataset.shop = r.id;
+      const nm = el('span', 'srow__n', r.name);
+      nm.title = r.name;
+      row.appendChild(nm);
+      row.appendChild(el('span', 'srow__u', (r.units || 0) + ' 台'));
+
+      // 取数方式：宝点 / 鲸舰 / 世软 / 纯手工
+      const sel = el('select', 'srow__sel');
+      [['baodian', '宝点'], ['jingjian', '鲸舰'], ['shiruan', '世软'], ['manual', '纯手工']].forEach(([v, t]) => {
+        const o = el('option', null, t);
+        o.value = v;
+        if ((r.provider || 'baodian') === v) o.selected = true;
+        sel.appendChild(o);
       });
-      if (!ok) return;
-      try {
-        await api('/api/manage/shop/remove', { id: r.id });
-        toast('已删除');
-        loadSettings();
-      } catch (e) { toast(String(e.message || e), 'bad'); }
+      sel.setAttribute('aria-label', r.name + ' 的取数方式');
+      sel.addEventListener('change', async () => {
+        try {
+          await api('/api/manage/shop/provider', { shop_id: r.id, provider: sel.value });
+          toast('已改为' + sel.options[sel.selectedIndex].text);
+          loadSettings();
+        } catch (e) {
+          toast(String(e.message || e), 'bad');
+          sel.value = r.provider || 'baodian';
+        }
+      });
+      row.appendChild(sel);
+
+      const go = el('button', 'srow__go', '机台 →');
+      go.type = 'button';
+      go.setAttribute('aria-label', '进 ' + r.name + ' 的机台');
+      go.addEventListener('click', () => openShop(r));
+      row.appendChild(go);
+
+      const del = el('button', 'srow__del', '删除');
+      del.type = 'button';
+      del.setAttribute('aria-label', '删除 ' + r.name);
+      del.addEventListener('click', async () => {
+        const ok = await UI.confirm({
+          title: '删除门店',
+          body: '「' + r.name + '」的机台和读数会一起删掉，不能恢复。',
+          okText: '删除',
+          danger: true,
+        });
+        if (!ok) return;
+        try {
+          await api('/api/manage/shop/remove', { id: r.id });
+          toast('已删除');
+          loadSettings();
+        } catch (e) { toast(String(e.message || e), 'bad'); }
+      });
+      row.appendChild(del);
+      list.appendChild(row);
     });
-    td.appendChild(b2);
-    tr.appendChild(td);
-    body.appendChild(tr);
+    box.appendChild(list);
   });
 }
 
@@ -4513,6 +4556,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if ($('btnBdSync')) $('btnBdSync').addEventListener('click', () => openBdSync($('btnBdSync')));
   if ($('btnJjSync')) $('btnJjSync').addEventListener('click', () => syncJjComms($('btnJjSync')));
   $('btnBackShops').addEventListener('click', loadSettings);
+  if ($('shopSearch')) $('shopSearch').addEventListener('input', renderShopList);
   $('btnScanBack').addEventListener('click', () => {
     if (HIST.ready && history.length > 1) history.back();
     else setView('home');

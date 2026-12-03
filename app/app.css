@@ -3055,3 +3055,69 @@ body[data-scanning="1"] { overflow: hidden; }
 .hqpage .m-tag[data-t="bad"] { background: var(--bad-bg); color: var(--bad); }
 .hqpage .m-tag[data-t="warn"] { background: var(--warn-bg); color: var(--warn); }
 .hqpage .m-tag[data-t="ok"] { background: var(--ok-bg); color: var(--ok); }
+
+/* ══════════════════════════════════════════════════════════════════════
+   门店列表（2026-12-03）：按集团分组，不再画表格
+   ══════════════════════════════════════════════════════════════════════ */
+.shop-tools { display: flex; align-items: center; gap: 12px; margin-block: 14px 12px; }
+.shop-search {
+  display: flex; align-items: center; gap: 6px; flex: 0 1 260px;
+  block-size: 32px; padding: 0 10px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+}
+.shop-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, .12); }
+.shop-search svg { inline-size: 14px; block-size: 14px; color: var(--ink-3); flex: none; }
+.shop-search input {
+  flex: 1; min-inline-size: 0; padding: 0; border: 0; outline: none;
+  background: transparent; font: inherit; font-size: 13px; color: var(--ink);
+}
+.shop-search input::placeholder { color: var(--ink-4); }
+.shop-total { margin-inline-start: auto; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.sgroup { display: flex; align-items: baseline; gap: 8px; margin-block: 16px 8px; }
+.sgroup:first-child { margin-block-start: 0; }
+.sgroup b { font-size: 13px; font-weight: 600; color: var(--ink); }
+.sgroup span { font-size: 11px; color: var(--ink-3); }
+
+.slist { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: clip; }
+.srow {
+  display: flex; align-items: center; gap: 10px;
+  min-block-size: 52px; padding: 7px 16px;
+  border-block-start: 1px solid var(--line-2);
+}
+.srow:first-child { border-block-start: 0; }
+.srow:hover { background: var(--hover); }
+.srow__n {
+  flex: 1; min-inline-size: 0; font-size: 14px; font-weight: 500; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.srow__u { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.srow__sel {
+  block-size: 26px; padding: 0 4px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--card); color: var(--ink-2); font: inherit; font-size: 12px; cursor: pointer;
+}
+.srow__sel:hover { border-color: var(--line-3); }
+.srow__sel:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+.srow__go {
+  padding: 4px 2px; border: 0; background: transparent;
+  color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap;
+}
+.srow__go:hover { text-decoration: underline; }
+.srow__del {
+  padding: 4px 2px; border: 0; background: transparent;
+  color: var(--ink-3); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap;
+}
+.srow__del:hover { color: var(--bad); }
+.shop-empty {
+  margin: 0; padding: 28px 16px; text-align: center; font-size: 13px; color: var(--ink-3);
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+}
+
+@media (max-width: 767px) {
+  .shop-tools { flex-wrap: wrap; gap: 8px; }
+  .shop-search { flex: 1 1 100%; }
+  .shop-total { margin-inline-start: 0; }
+  .srow { flex-wrap: wrap; padding: 10px 14px; }
+  .srow__n { flex: 1 1 calc(100% - 64px); }
+  .srow__u { flex: 0 0 auto; }
+}
