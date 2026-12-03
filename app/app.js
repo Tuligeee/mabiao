@@ -3835,9 +3835,13 @@ var dayPicker = null;   // var 是为了让 loadEntry 在初始化前调用时�
 function showGate(msg) {
   $('gate').hidden = false;
   document.querySelector('.app').hidden = true;
+  // 登录页不要露着底部 tab：能点进去但什么也看不到
+  document.body.dataset.gate = '1';
   if (msg) {
     $('loginErr').textContent = msg;
     $('loginErr').hidden = false;
+  } else {
+    $('loginErr').hidden = true;
   }
 }
 
@@ -3894,6 +3898,7 @@ function showSsoBar() {
 function showBlocked(msg) {
   $('gate').hidden = false;
   document.querySelector('.app').hidden = true;
+  document.body.dataset.gate = '1';
   const form = $('loginForm');
   if (form) form.hidden = true;
   const box = $('gateBlock');
@@ -3901,7 +3906,12 @@ function showBlocked(msg) {
     box.hidden = false;
     $('gateBlockMsg').textContent = msg;
     const a = $('gateBlockLink');
-    if (a) a.href = ssoLoginUrl(location.pathname) || '#';
+    if (a) {
+      // 单点登录：回任务平台重新登录；口令模式：也一样回任务平台，别把登录表单和错误混在一张卡里
+      a.href = CFG.sso
+        ? (ssoLoginUrl(location.pathname) || '#')
+        : ('/cwsj/?next=' + encodeURIComponent(location.href.split('?')[0].split('#')[0]));
+    }
   }
 }
 
@@ -3923,11 +3933,13 @@ async function boot() {
   const box = $('gateBlock');
   if (box) box.hidden = true;
   document.querySelector('.app').hidden = false;
+  delete document.body.dataset.gate;
 
   if (me.type === 'store' && !me.bound) {
     const m = '任务平台里你的门店是「' + (me.cwsj_name || '?')
       + '」，还没和码表系统对上，请联系总部';
-    if (CFG.sso) showBlocked(m); else showGate(m);
+    // 已经登录过了，只是门店没对上：只给一张提示卡，别再摆账号密码
+    showBlocked(m);
     return;
   }
 
@@ -5354,4 +5366,5 @@ function renderEntryBoard() {
   updateProgress();
   refreshNote();
 }
+
 

@@ -3102,3 +3102,6 @@ body {
   .mcard__foot { margin-block-start: 6px; }
   .mcard__prev { margin-block-start: 6px; }
 }
+
+/* 登录页/未绑定提示页：别露着底部 tab（能点进去但什么也没有） */
+body[data-gate="1"] .tabbar { display: none; }
