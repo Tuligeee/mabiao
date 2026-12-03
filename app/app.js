@@ -2344,7 +2344,7 @@ function paintHq(d) {
   const sumDiff = rows.reduce((t, r) => t + (r.diff_all || 0), 0);
 
   $('hqSub').textContent = d.day + ' · ' + rows.length + ' 家店';
-  $('hqMeta').innerHTML = '已核对 <b>' + filledN + '</b> / ' + rows.length + ' 家';
+  // 「已核对 N / 15」只在 KPI 卡片里说一次，页头不再重复
 
   const kpi = $('hqKpi');
   kpi.innerHTML = '';
@@ -2433,16 +2433,19 @@ function paintHq(d) {
     top.appendChild(el('span', 'hq-card__n', r.shop));
     top.appendChild(el('span', 'hq-card__c', (r.units || 0) + ' 台'));
     card.appendChild(top);
-    const grid = el('div', 'hq-card__grid');
-    const cell = (k, v) => {
-      const c = el('div', 'hq-card__cell');
-      c.appendChild(el('span', '', k));
-      c.appendChild(el('b', '', v));
-      grid.appendChild(c);
-    };
-    cell('差异合计', (r.filled || 0) > 0 ? signed(r.diff_ok) : '—');
-    cell('最大一台', r.max_diff === null || r.max_diff === undefined ? '—' : signed(r.max_diff));
-    card.appendChild(grid);
+    // 今天没填的店没有数可看：不再摆两个「—」的空框，一张卡只留状态和动作
+    if ((r.filled || 0) > 0) {
+      const grid = el('div', 'hq-card__grid');
+      const cell = (k, v) => {
+        const c = el('div', 'hq-card__cell');
+        c.appendChild(el('span', '', k));
+        c.appendChild(el('b', '', v));
+        grid.appendChild(c);
+      };
+      cell('差异合计', signed(r.diff_ok));
+      cell('最大一台', r.max_diff === null || r.max_diff === undefined ? '—' : signed(r.max_diff));
+      card.appendChild(grid);
+    }
     const bot = el('div', 'hq-card__bot');
     const tag = el('span', 'm-tag', st.text);
     tag.dataset.t = st.tone;
@@ -2475,8 +2478,7 @@ function paintHq(d) {
     });
   }
 
-  const foot = $('hqFootN');
-  foot.innerHTML = '今天 <b>' + bad.length + '</b> 家要对，差异合计 <b>' + fmt1(sumDiff) + '</b>';
+  // 手机上原本还有一行「今天 N 家要对，差异合计 X」，和上面的 KPI 重复，去掉
 }
 
 function hqOpenShop(id) {
