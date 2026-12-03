@@ -528,12 +528,23 @@ class Baodian:
         return b.get("listData") or []
 
     def fetch_down(self, shop: dict, day: str) -> list:
-        """机台获分记录-按设备汇总 → 下币"""
-        b = self.post("/terminals/backend/sport/get/sport_integral_summary/list", {
-            "page": 0, "limit": 1000, "sortField": "CreateTime", "sort": "desc",
-            "filters": [{"field": "CreateTime", "value": f"{day} ~ {day}",
-                         "operator": 0, "relation": 0, "fieldType": 1}]}, shop)
-        return b.get("listData") or []
+        """机台获分明细 → 下币（逐笔）。
+
+        不用「获分汇总」：它只有整天准，任何非整天窗口（06 点切、按小时）都会
+        串数——潍坊 12-02 00~05:59 汇总给 25.31 万，明细只有 5 万（2026-12-02 实测）。
+        """
+        out, page = [], 0
+        while page < 20:
+            b = self.post("/terminals/backend/sport/get/sport_integral_log/list", {
+                "page": page, "limit": 20000, "sortField": "CreateTime", "sort": "asc",
+                "filters": [{"field": "CreateTime", "value": f"{day} ~ {day}",
+                             "operator": 0, "relation": 0, "fieldType": 1}]}, shop)
+            rows = b.get("listData") or []
+            out += rows
+            if len(rows) < 20000:
+                break
+            page += 1
+        return out
 
     def fetch_tickets(self, shop: dict, day: str) -> list:
         """机台获票记录-按设备汇总 → 红彩票（valueType 2 实物 / 5 电子）"""
@@ -1524,9 +1535,8 @@ def fetch_crossday_day(shop_id: str, day: str) -> dict:
 
     up_rows = _bd_page(bd, shop, "/datahandlers/backstage/machine/consumption/details",
                        {"filters": f(win), "sort": "asc", "sortField": "CreateTime"})
-    blue_rows = _bd_page(bd, shop, "/terminals/backend/sport/get/sport_integral_summary/list",
-                         {"filters": f(win), "sort": "desc", "sortField": "CreateTime"},
-                         limit=1000)
+    blue_rows = _bd_page(bd, shop, "/terminals/backend/sport/get/sport_integral_log/list",
+                         {"filters": f(win), "sort": "asc", "sortField": "CreateTime"})
     red_rows = _bd_page(bd, shop, "/terminals/machinereport/payout/tickets/log",
                         {"filters": f(win), "sort": "desc", "sortField": "CreateTime"})
     coin_rows = _bd_page(bd, shop, "/terminals/machinereport/payout/coins/log",
@@ -3061,6 +3071,9 @@ def api_overview(day: str) -> dict:
         st = {}
         for x in r["rows"]:
             st[x["status"]] = st.get(x["status"], 0) + 1
+        # 各店列表要一眼看出「最差是哪台」和「几台真差了」：
+        # max_diff 取绝对值最大的那台的差值（带正负），neg/pos 按容忍线分两侧
+        diffs = [x["diff"] for x in r["rows"] if x.get("diff") is not None]
         rows.append({
             "shop_id": sh["id"], "shop": sh["name"], "units": sh["units"],
             "ok": s["ok"], "diff_ok": s["diff_ok"], "diff_all": s["diff_all"],
@@ -3072,6 +3085,9 @@ def api_overview(day: str) -> dict:
             "nocards": st.get("卡头今天没有数据", 0) + st.get("卡头窗口内没有数据", 0),
             "back": st.get("码表比昨天小", 0),
             "manual": st.get("只抄表（无卡头）", 0),
+            "max_diff": max(diffs, key=abs) if diffs else None,
+            "neg": len([d for d in diffs if d < -DIFF_TOL]),
+            "pos": len([d for d in diffs if d > DIFF_TOL]),
         })
     tot = {
         "shops": len(rows),

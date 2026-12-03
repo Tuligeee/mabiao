@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>码表核对</title>
 <link rel="stylesheet" href="theme.css?v=188">
-<link rel="stylesheet" href="app.css?v=205">
+<link rel="stylesheet" href="app.css?v=206">
 </head>
 <body>
 <a class="skip" href="#main">跳到主内容</a>
@@ -163,8 +163,59 @@
       </div>
     </section>
 
+    <!-- ============ 各店核对（总部） ============ -->
+    <section class="pane hqpage" id="view-hq" hidden>
+      <div class="hd">
+        <h1 class="hd__t">各店核对</h1>
+        <span class="hd__sub" id="hqSub"></span>
+        <span class="hd__meta" id="hqMeta"></span>
+      </div>
+
+      <div class="hqbar" id="hqKpi"></div>
+
+      <div class="toolrow">
+        <div class="seg" id="hqSeg" role="tablist" aria-label="筛选门店">
+          <button class="seg__b" type="button" role="tab" data-hq="bad" aria-selected="true">有问题 <span id="hqNbad">0</span></button>
+          <button class="seg__b" type="button" role="tab" data-hq="todo" aria-selected="false">没填完 <span id="hqNtodo">0</span></button>
+          <button class="seg__b" type="button" role="tab" data-hq="all" aria-selected="false">全部 <span id="hqNall">0</span></button>
+        </div>
+        <span class="sp"></span>
+        <button class="btn btn--sm" type="button" id="hqExport">导出全部</button>
+      </div>
+
+      <div class="hq-sheet">
+        <table class="tbl hq-tbl">
+          <caption class="sr-only">各店核对汇总</caption>
+          <thead>
+            <tr>
+              <th class="hq-rank"></th>
+              <th>门店</th>
+              <th class="num hq-w1">机台</th>
+              <th class="num hq-w1">已填</th>
+              <th class="num hq-w2">差异合计</th>
+              <th class="num hq-w2">最大一台</th>
+              <th class="hq-w3">状态</th>
+              <th class="hq-w4"></th>
+            </tr>
+          </thead>
+          <tbody id="hqBody"></tbody>
+        </table>
+        <p class="hq-empty" id="hqEmpty" hidden></p>
+        <div class="fold" id="hqFold" data-fold hidden>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <b id="hqFoldT"></b>
+        </div>
+        <div class="fold-more" id="hqMore" hidden></div>
+      </div>
+
+      <div class="hq-foot"><span id="hqFootN"></span></div>
+
+      <div class="hq-cards" id="hqCards"></div>
+    </section>
+
     <!-- ============ 核对 ============ -->
     <section class="pane" id="view-recon" hidden>
+      <button class="btn btn--sm btn--quiet recon-back" id="btnHqBack" type="button" hidden>← 各店核对</button>
       <div class="pane__head">
         <p class="eyebrow">核对</p>
         <h1 class="h1">收币误差</h1>
@@ -296,7 +347,7 @@
 
 <script src="vendor/jsQR.js"></script>
   <script src="ui.js?v=121"></script>
-<script src="app.js?v=221"></script>
+<script src="app.js?v=222"></script>
 
   <nav class="tabbar" id="tabbar" aria-label="底部导航">
     <button class="tabbar__b" type="button" data-view="entry" aria-current="page">

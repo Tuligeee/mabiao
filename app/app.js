@@ -72,7 +72,7 @@ const toast = UI.toast;
 
 /* ------------------------------------------------------------ 历史栈
    视图 = 一条历史；面板只登记，不占历史（返回先关面板再退视图）。 */
-const VIEWS = ['home', 'entry', 'recon', 'overview', 'settings', 'scan'];
+const VIEWS = ['home', 'entry', 'recon', 'hq', 'overview', 'settings', 'scan'];
 const HIST = { promptTs: 0, ready: false };
 const DLGS = [];                      // 打开着的面板，后进先出
 
@@ -153,7 +153,7 @@ function syncDayLock() {
   // 门店：日期只在核对页出现（填写页固定昨天，不需要选）
   // 总部：填写 / 核对 / 全链都能切日期
   const show = store ? ['entry', 'recon'].indexOf(S.view) >= 0
-    : ['entry', 'recon', 'overview'].indexOf(S.view) >= 0;
+    : ['entry', 'recon', 'overview', 'hq'].indexOf(S.view) >= 0;
   wrap.hidden = !show;
 }
 
@@ -173,22 +173,30 @@ function setView(v, opts) {
   if (v === 'settings' && isPhone()) v = 'entry';
   // 手机只填数据，全链（总览）也不提供
   if (v === 'overview' && isPhone()) v = 'entry';
+  // 各店核对只给总部；门店点进来直接看自己那家
+  if (v === 'hq' && S.role === 'store') v = 'recon';
   S.view = v;
   syncDayLock();
-  ['home', 'entry', 'recon', 'overview', 'settings', 'scan'].forEach((k) => {
+  ['home', 'entry', 'recon', 'hq', 'overview', 'settings', 'scan'].forEach((k) => {
     $('view-' + k).hidden = k !== v;
   });
+  const navKey = v === 'hq' ? 'recon' : v;
   document.querySelectorAll('.nav__item').forEach((b) => {
-    if (b.dataset.view === v) b.setAttribute('aria-current', 'page');
+    if (b.dataset.view === navKey) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
   document.querySelectorAll('.tabbar__b').forEach((b) => {
-    if (b.dataset.view === v) b.setAttribute('aria-current', 'page');
+    if (b.dataset.view === navKey) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
+  // 总部从各店列表进店后，留一条回去的路
+  if ($('btnHqBack')) $('btnHqBack').hidden = !(v === 'recon' && S.role !== 'store');
+  // 各店列表看的是全部店，单选一家店的控件先收起来
+  if ($('shopPick')) $('shopPick').hidden = (S.role === 'store') || v === 'hq';
   if (v === 'home') loadHome();
   if (v === 'entry') loadEntry();
   if (v === 'recon') loadRecon();
+  if (v === 'hq') loadHqList();
   if (v === 'overview') loadOverview();
   if (v === 'settings') loadSettings();
   if (!opts.silent) pushView(v, opts.replace);
@@ -2292,6 +2300,220 @@ async function loadOverview() {
   }
 }
 
+/* ------------------------------------------------------------ 各店核对（总部） */
+// 核对页在总部先出「各店核对」：哪家有问题、差多少，点进店再看这台那台。
+const hqNeed = (r) => (r.neg || 0) + (r.pos || 0) > 0;
+const hqTodo = (r) => (r.unfilled || 0) > 0;
+
+function hqStatus(r) {
+  if (!(r.filled > 0)) return { tone: 'warn', text: '今天没填', act: 'nudge' };
+  if ((r.neg || 0) > 0) return { tone: 'bad', text: r.neg + ' 台有误差', act: 'open' };
+  if ((r.pos || 0) > 0) return { tone: 'warn', text: r.pos + ' 台差得多', act: 'open' };
+  if ((r.unfilled || 0) > 0) return { tone: 'warn', text: r.unfilled + ' 台没填', act: 'open' };
+  return { tone: 'ok', text: '全部对上', act: 'open' };
+}
+
+async function loadHqList() {
+  try {
+    const d = await api('/api/overview?day=' + encodeURIComponent(S.day));
+    paintHq(d);
+  } catch (e) {
+    toast(String(e.message || e), 'bad');
+  }
+}
+
+function paintHq(d) {
+  const rows = (d.rows || []).slice();
+  S.hqRows = rows;
+  S.hqDay = d.day;
+  const tol = diffTol();
+  const bad = rows.filter(hqNeed);
+  const todo = rows.filter(hqTodo);
+  const filledN = rows.filter((r) => (r.filled || 0) > 0).length;
+  const sum = rows.reduce((t, r) => t + (r.diff_ok || 0), 0);
+  const sumDiff = rows.reduce((t, r) => t + (r.diff_all || 0), 0);
+
+  $('hqSub').textContent = d.day + ' · ' + rows.length + ' 家店';
+  $('hqMeta').innerHTML = '已核对 <b>' + filledN + '</b> / ' + rows.length + ' 家';
+
+  const kpi = $('hqKpi');
+  kpi.innerHTML = '';
+  const addKpi = (k, v, tone) => {
+    const c = el('div', 'kpi');
+    if (tone) c.dataset.tone = tone;
+    c.appendChild(el('b', '', v));
+    c.appendChild(el('span', '', k));
+    kpi.appendChild(c);
+  };
+  addKpi('差异合计（币）', fmt1(sum), Math.abs(sum) >= tol ? 'bad' : '');
+  addKpi('有差异的店', String(bad.length), bad.length ? 'bad' : '');
+  addKpi('还没填完', String(todo.length), todo.length ? 'warn' : '');
+  addKpi('今天已核对', filledN + ' / ' + rows.length, '');
+
+  $('hqNbad').textContent = String(bad.length);
+  $('hqNtodo').textContent = String(todo.length);
+  $('hqNall').textContent = String(rows.length);
+
+  // 有数的排前面、差得多的排前面；一台没填的沉底
+  rows.sort((a, b) => (Math.abs(b.max_diff || 0) - Math.abs(a.max_diff || 0))
+    || ((b.filled || 0) - (a.filled || 0)));
+  // 没手动选过就跟着数据走：先看有差异的，没有就看没填完的
+  const filt = S.hqFilter || (bad.length ? 'bad' : todo.length ? 'todo' : 'all');
+  const list = filt === 'bad' ? bad : filt === 'todo' ? todo : rows;
+  document.querySelectorAll('#hqSeg .seg__b').forEach((b) => {
+    b.setAttribute('aria-selected', String(b.dataset.hq === filt));
+  });
+
+  const body = $('hqBody');
+  body.innerHTML = '';
+  $('hqEmpty').hidden = list.length > 0;
+  $('hqEmpty').textContent = filt === 'bad' ? '今天没有对不上的店' : '今天没有没填完的店';
+
+  const dif = (v) => {
+    const d2 = el('div', 'hq-dif');
+    if (v === null || v === undefined) { d2.textContent = '—'; d2.dataset.s = 'none'; return d2; }
+    d2.textContent = signed(v);
+    d2.dataset.s = v < 0 ? 'neg' : v > 0 ? 'pos' : 'zero';
+    return d2;
+  };
+
+  list.forEach((r, i) => {
+    const st = hqStatus(r);
+    const tr = el('tr');
+    tr.dataset.shop = r.shop_id;
+    const tdRank = el('td');
+    tdRank.appendChild(el('span', 'rank__i', String(i + 1)));
+    tr.appendChild(tdRank);
+    const tdShop = el('td');
+    tdShop.appendChild(el('span', 'hq-shop', r.shop));
+    tr.appendChild(tdShop);
+    tr.appendChild(el('td', 'num', String(r.units || 0)));
+    tr.appendChild(el('td', 'num', String(r.filled || 0)));
+    const tdSum = el('td', 'num');
+    tdSum.appendChild(dif((r.filled || 0) > 0 ? r.diff_ok : null));
+    tr.appendChild(tdSum);
+    const tdMax = el('td', 'num');
+    tdMax.appendChild(dif(r.max_diff));
+    tr.appendChild(tdMax);
+    const tdSt = el('td');
+    const sp = el('span', 'st');
+    sp.dataset.tone = st.tone;
+    sp.appendChild(el('span', 'st__dot'));
+    sp.appendChild(el('span', '', st.text));
+    tdSt.appendChild(sp);
+    tr.appendChild(tdSt);
+    const tdAct = el('td');
+    const btn = el('button', 'rowbtn', st.act === 'nudge' ? '催一下' : '进店');
+    btn.type = 'button';
+    btn.dataset.shop = r.shop_id;
+    btn.dataset.hqAct = st.act;
+    tdAct.appendChild(btn);
+    tr.appendChild(tdAct);
+    body.appendChild(tr);
+  });
+
+  // 手机卡片
+  const cards = $('hqCards');
+  cards.innerHTML = '';
+  list.forEach((r) => {
+    const st = hqStatus(r);
+    const card = el('article', 'hq-card');
+    card.dataset.shop = r.shop_id;
+    const top = el('div', 'hq-card__top');
+    top.appendChild(el('span', 'hq-card__n', r.shop));
+    top.appendChild(el('span', 'hq-card__c', (r.units || 0) + ' 台'));
+    card.appendChild(top);
+    const grid = el('div', 'hq-card__grid');
+    const cell = (k, v) => {
+      const c = el('div', 'hq-card__cell');
+      c.appendChild(el('span', '', k));
+      c.appendChild(el('b', '', v));
+      grid.appendChild(c);
+    };
+    cell('差异合计', (r.filled || 0) > 0 ? signed(r.diff_ok) : '—');
+    cell('最大一台', r.max_diff === null || r.max_diff === undefined ? '—' : signed(r.max_diff));
+    card.appendChild(grid);
+    const bot = el('div', 'hq-card__bot');
+    const tag = el('span', 'm-tag', st.text);
+    tag.dataset.t = st.tone;
+    bot.appendChild(tag);
+    const go = el('button', 'hq-card__go', st.act === 'nudge' ? '催一下' : '进店');
+    go.type = 'button';
+    go.dataset.shop = r.shop_id;
+    go.dataset.hqAct = st.act;
+    bot.appendChild(go);
+    card.appendChild(bot);
+    cards.appendChild(card);
+  });
+
+  // 没问题的那批折起来
+  const clean = rows.filter((r) => !hqNeed(r) && !hqTodo(r) && (r.filled || 0) > 0);
+  const fold = $('hqFold');
+  const more = $('hqMore');
+  fold.hidden = !clean.length || filt === 'all';
+  more.hidden = true;
+  delete fold.dataset.open;
+  more.innerHTML = '';
+  if (clean.length) {
+    $('hqFoldT').textContent = clean.length + ' 家没问题，点开看全部 ' + rows.length + ' 家';
+    clean.forEach((r) => {
+      const row = el('div', 'fm-row');
+      row.appendChild(el('span', '', r.shop));
+      row.appendChild(el('span', '', (r.units || 0) + ' 台 · 全部对上'));
+      row.appendChild(el('b', '', '0'));
+      more.appendChild(row);
+    });
+  }
+
+  const foot = $('hqFootN');
+  foot.innerHTML = '今天 <b>' + bad.length + '</b> 家要对，差异合计 <b>' + fmt1(sumDiff) + '</b>';
+}
+
+function hqOpenShop(id) {
+  if (!id) return;
+  S.shopId = id;
+  const sh = (S.shops || []).find((x) => x.id === id);
+  if (sh && typeof shopPicker !== 'undefined' && shopPicker) shopPicker.set(sh.name);
+  setView('recon');
+}
+
+function hqNudge(id) {
+  const r = (S.hqRows || []).find((x) => x.shop_id === id) || {};
+  const text = (r.shop || '这家店') + ' ' + S.day + ' 的码表还没填，麻烦今天补一下';
+  const done = () => toast('催填文案已复制，发群里就行');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, () => toast(text));
+  } else {
+    toast(text);
+  }
+}
+
+function hqExport() {
+  const cols = ['门店', '机台', '已填', '差异合计', '最大一台', '状态'];
+  const cell = (v) => {
+    const t = String(v === null || v === undefined ? '' : v);
+    return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  const lines = [cols.join(',')];
+  (S.hqRows || []).forEach((r) => {
+    lines.push([
+      r.shop, r.units, r.filled,
+      (r.filled || 0) > 0 ? signed(r.diff_ok) : '',
+      r.max_diff === null || r.max_diff === undefined ? '' : signed(r.max_diff),
+      hqStatus(r).text,
+    ].map(cell).join(','));
+  });
+  const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '各店核对_' + S.day + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('已导出 ' + (S.hqRows || []).length + ' 家');
+}
+
 function pollJob(done) {
   setTimeout(async () => {
     try {
@@ -4008,6 +4230,7 @@ await loadEntry();
       S.day = v;
       if (S.view === 'entry') await loadEntry();
       else if (S.view === 'recon') await loadRecon();
+      else if (S.view === 'hq') await loadHqList();
       else if (S.view === 'overview') await loadOverview();
     },
   });
@@ -4211,24 +4434,59 @@ function applyRole() {
   const navSet = $('navSettings');
   if (navSet) navSet.textContent = store ? '设置' : '门店';
   const navOv = document.querySelector('.nav__item[data-view="overview"]');
-  if (navOv) navOv.hidden = store || isPhone();   // 门店、手机都看不到全链
+  if (navOv) navOv.hidden = true;   // 概览并进「核对」：核对页就是各店总览
   const shopPick = $('shopPick');
   if (shopPick) shopPick.hidden = store;   // 门店只有一家店，不用选
   $('shopBtn').disabled = store;
   $('shopBtn').setAttribute('aria-label', store ? '当前门店' : '选择门店');
-  if (store && S.view === 'overview') setView('entry');
+  if (store && (S.view === 'overview' || S.view === 'hq')) setView('entry');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.nav__item').forEach((b) => {
-    b.addEventListener('click', () => setView(b.dataset.view));
+    b.addEventListener('click', () => {
+      // 总部的「核对」先进各店列表，再点进店
+      const v = (b.dataset.view === 'recon' && S.role !== 'store') ? 'hq' : b.dataset.view;
+      setView(v);
+    });
   });
   document.querySelectorAll('.tabbar__b').forEach((b) => {
-    b.addEventListener('click', () => setView(b.dataset.view));
+    b.addEventListener('click', () => {
+      const v = (b.dataset.view === 'recon' && S.role !== 'store') ? 'hq' : b.dataset.view;
+      setView(v);
+    });
   });
   $('btnSave').addEventListener('click', () => saveDraft($('btnSave')));
   $('btnSubmit').addEventListener('click', () => submitDay($('btnSubmit')));
   $('btnToRecon').addEventListener('click', () => setView('recon'));
+
+  // 各店核对：筛选、进店/催填、折叠、导出
+  const hqPane = $('view-hq');
+  if (hqPane) {
+    hqPane.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-hq-act]');
+      if (act) {
+        if (act.dataset.hqAct === 'nudge') hqNudge(act.dataset.shop);
+        else hqOpenShop(act.dataset.shop);
+        return;
+      }
+      const seg = e.target.closest('#hqSeg .seg__b');
+      if (seg) {
+        S.hqFilter = seg.dataset.hq;
+        paintHq({ day: S.hqDay, rows: S.hqRows || [] });
+      }
+    });
+  }
+  if ($('hqExport')) $('hqExport').addEventListener('click', hqExport);
+  if ($('hqFold')) {
+    $('hqFold').addEventListener('click', () => {
+      const more = $('hqMore');
+      const open = more.hidden;
+      more.hidden = !open;
+      $('hqFold').dataset.open = String(open);
+    });
+  }
+  if ($('btnHqBack')) $('btnHqBack').addEventListener('click', () => setView('hq'));
 
   $('btnExport').addEventListener('click', exportDialog);
   if ($('btnCrossday')) $('btnCrossday').addEventListener('click', crossdayFix);
