@@ -4566,8 +4566,13 @@ function entryFields(r) {
   return f.filter((k) => ENTRY_PREV[k]);
 }
 
-// 差一律看主字段（入 / 投币）：对账用的就是它
+// 码表收币 =（今天入 − 上次入）−（今天出 − 上次出），和核对页的「码表收币」同口径。
+// 弹珠机没有出币，就是投币增量（核对页叫「码表投币」）。
 function entryRowDiff(r) {
+  if (r.kind !== 'pachinko') {
+    if (r.in_r == null || r.prev_in == null || r.out_r == null || r.prev_out == null) return null;
+    return (r.in_r - r.prev_in) - (r.out_r - r.prev_out);
+  }
   const f = entryFields(r)[0];
   const now = r[f];
   const pv = r[ENTRY_PREV[f]];
@@ -4575,11 +4580,16 @@ function entryRowDiff(r) {
   return now - pv;
 }
 
+// 读数比上次小：抄错位 / 换表归零，和核对页的「码表比昨天小」同一个判据
+function entryReadingBack(r) {
+  return entryFields(r).some((f) => r[f] != null && r[ENTRY_PREV[f]] != null
+    && r[f] < r[ENTRY_PREV[f]]);
+}
+
 function entryRowState(r) {
   if (S.canEdit === false) return { k: 'none', t: '只读' };
   if (!hasReading(r)) return { k: 'warn', t: '待填' };
-  const d = entryRowDiff(r);
-  if (d !== null && d < 0) return { k: 'bad', t: '要确认' };
+  if (entryReadingBack(r)) return { k: 'bad', t: '要确认' };
   return { k: 'ok', t: '已保存' };
 }
 
@@ -5055,7 +5065,10 @@ function paintEntryRow(r, holder) {
   if (dif) {
     if (d === null) { dif.textContent = ''; delete dif.dataset.s; }
     else {
-      dif.textContent = signed(d);
+      // 手机上这格没有表头，补个「收币 / 投币」，不然只有一个数
+      const lab = dif.classList.contains('mcard__dif')
+        ? (r.kind === 'pachinko' ? '投币 ' : '收币 ') : '';
+      dif.textContent = lab + signed(d);
       dif.dataset.s = d > 0 ? 'pos' : (d < 0 ? 'neg' : 'zero');
     }
   }
@@ -5178,9 +5191,10 @@ function entryTableEl(kind, list) {
   const thDif = el('th', 'num etbl__difh');
   thDif.rowSpan = 2;
   thDif.scope = 'col';
-  thDif.title = '差 = 今天填的读数 − 上次读数（这几天的增量）';
-  thDif.appendChild(el('span', '', '差'));
-  thDif.appendChild(el('small', '', '今天−上次'));
+  thDif.title = isPach
+    ? '码表投币 = 今天投币 − 上次投币'
+    : '码表收币 =（今天入 − 上次入）−（今天出 − 上次出）';
+  thDif.appendChild(el('span', '', isPach ? '码表投币' : '码表收币'));
   hr.appendChild(thDif);
 
   ['照片', '状态'].forEach(function (h) {

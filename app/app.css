@@ -2796,7 +2796,6 @@ body[data-scanning="1"] { overflow: hidden; }
 .etbl th.etbl__grp { text-align: center; color: var(--ink-2); font-weight: 600; }
 .etbl__grp--new { border-inline-start: 1px solid var(--card); }
 .etbl__difh span { display: block; }
-.etbl__difh small { display: block; font-size: 10px; font-weight: 400; line-height: 1.1; color: var(--ink-3); }
 .etbl__in--first { border-inline-start: 1px solid var(--line-2); }
 .etbl th.num, .etbl td.num { text-align: end; }
 .etbl th.etbl__difh { text-align: end; }
