@@ -722,27 +722,6 @@ body {
 .who__name { font-size: var(--text-sm); color: var(--ink-2); white-space: nowrap; }
 
 /* ---------------------------------------------------------------- 导航页 */
-.kinds { display: grid; gap: var(--space-3); grid-template-columns: 1fr; }
-.kind {
-  display: grid; gap: var(--space-2); justify-items: start;
-  padding: var(--space-6);
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-2xl);
-  box-shadow: var(--shadow-card);
-  text-align: start; cursor: pointer;
-  transition: border-color var(--duration-fast) var(--ease-out),
-              box-shadow var(--duration-fast) var(--ease-out);
-}
-.kind:hover:not(:disabled) { border-color: var(--line-2); box-shadow: var(--shadow-pop); }
-.kind:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
-.kind:disabled { cursor: not-allowed; background: var(--disabled-bg); box-shadow: none; }
-.kind:disabled .kind__name { color: var(--ink-3); }
-.kind__name { font-size: var(--text-2xl); font-weight: var(--weight-semibold); letter-spacing: -0.02em; }
-.kind__meta { font-size: var(--text-sm); color: var(--ink-2); }
-.kind__st { font-size: var(--text-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.kind__go { margin-block-start: var(--space-2); font-size: var(--text-sm); color: var(--accent); font-weight: var(--weight-medium); }
-@media (min-width: 48em) { .kinds { grid-template-columns: 1fr 1fr; } }
 
 .machine__tag {
   font-size: var(--text-xs); color: var(--ink-3);

@@ -72,7 +72,7 @@ const toast = UI.toast;
 
 /* ------------------------------------------------------------ 历史栈
    视图 = 一条历史；面板只登记，不占历史（返回先关面板再退视图）。 */
-const VIEWS = ['home', 'entry', 'recon', 'hq', 'overview', 'settings'];
+const VIEWS = ['entry', 'recon', 'hq', 'overview', 'settings'];
 const HIST = { promptTs: 0, ready: false };
 const DLGS = [];                      // 打开着的面板，后进先出
 
@@ -177,7 +177,7 @@ function setView(v, opts) {
   if (v === 'hq' && S.role === 'store') v = 'recon';
   S.view = v;
   syncDayLock();
-  ['home', 'entry', 'recon', 'hq', 'overview', 'settings'].forEach((k) => {
+  ['entry', 'recon', 'hq', 'overview', 'settings'].forEach((k) => {
     $('view-' + k).hidden = k !== v;
   });
   const navKey = v === 'hq' ? 'recon' : v;
@@ -195,7 +195,6 @@ function setView(v, opts) {
   if ($('shopPick')) $('shopPick').hidden = (S.role === 'store') || v === 'hq' || v === 'settings';
   // 取数状态是「这家店」的，各店列表上没有单店，不显示
   if ($('conn')) $('conn').hidden = v === 'hq';
-  if (v === 'home') loadHome();
   if (v === 'entry') loadEntry();
   if (v === 'recon') loadRecon();
   if (v === 'hq') loadHqList();
@@ -248,47 +247,6 @@ function fitKind() {
   if (!ks.size || ks.has(S.kind)) return false;
   S.kind = ks.has('pachinko') ? 'pachinko' : 'pusher';
   return true;
-}
-
-async function loadHome() {
-  const d = await api(`/api/kinds?shop_id=${encodeURIComponent(S.shopId)}&day=${S.day}`);
-  const wrap = $('kindList');
-  wrap.innerHTML = '';
-
-  d.kinds.forEach((k) => {
-    const btn = el('button', 'kind');
-    btn.type = 'button';
-    btn.disabled = k.units === 0;
-
-    btn.appendChild(el('span', 'kind__name', k.name));
-
-    const meta = el('span', 'kind__meta');
-    meta.textContent = k.units
-      ? k.units + ' 台 · 今天已填 ' + k.filled
-      : '这家店没有' + k.name;
-    btn.appendChild(meta);
-
-    if (k.units) {
-      const st = el('span', 'kind__st');
-      if (k.ok > 0) {
-        st.textContent = k.ok + ' 台可核对 · 误差 ' + fmt1(k.diff_ok);
-      } else if (k.filled > 0) {
-        st.textContent = '已填 ' + k.filled + ' 台，等宝点数据';
-      } else {
-        st.textContent = '还没开始';
-      }
-      btn.appendChild(st);
-    }
-
-    const go = el('span', 'kind__go', k.units ? '进入' : '');
-    btn.appendChild(go);
-
-    btn.addEventListener('click', () => {
-      S.kind = k.kind;
-      setView('entry');
-    });
-    wrap.appendChild(btn);
-  });
 }
 
 /* ------------------------------------------------------------ 录入 */
@@ -4049,8 +4007,6 @@ async function boot() {
         if (sp) sp.hidden = false;
         await loadSettings();
       }
-            // 切店后首页机型卡要重拉，否则还显示上一家店的机型
-      await loadHome().catch(() => {});
 await loadEntry();
       if (S.view === 'recon') loadRecon();
       if (S.view === 'overview') loadOverview();
@@ -4121,7 +4077,6 @@ await loadEntry();
   let startView = (S.pendingUnit ? 'entry' : null) || viewFromHash() || 'entry';
   // 手机上不提供设置页：地址栏带着 #settings 也直接回填写页
   if (startView === 'settings' && isPhone()) startView = 'entry';
-  if (startView === 'home') startView = 'entry';
   initHistory(startView);
   if (S.pendingUnit) {
     setView('entry', { silent: true });
