@@ -985,9 +985,12 @@ function photoBox(row, shopId, day, poi, ro) {
     if (!last) {
       img.hidden = true;
       badge.hidden = true;
+      // 没照片时不占位：只留「拍照」，整组才会跟表头对齐
+      thumb.hidden = true;
       setLabel('拍照');
       return;
     }
+    thumb.hidden = false;
     thumb.dataset.has = 'true';
     setLabel('加一张');
     badge.hidden = live.length < 2;
@@ -5500,7 +5503,7 @@ function entryTableEl(kind, list) {
   hr.appendChild(thDif);
 
   ['照片', '状态'].forEach(function (h) {
-    const th = el('th', '', h);
+    const th = el('th', h === '照片' ? 'etbl__photoh' : '', h);
     th.rowSpan = 2;
     th.scope = 'col';
     hr.appendChild(th);
