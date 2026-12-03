@@ -193,6 +193,8 @@ function setView(v, opts) {
   if ($('btnHqBack')) $('btnHqBack').hidden = !(v === 'recon' && S.role !== 'store');
   // 各店列表看的是全部店，单选一家店的控件先收起来
   if ($('shopPick')) $('shopPick').hidden = (S.role === 'store') || v === 'hq';
+  // 取数状态是「这家店」的，各店列表上没有单店，不显示
+  if ($('conn')) $('conn').hidden = v === 'hq';
   if (v === 'home') loadHome();
   if (v === 'entry') loadEntry();
   if (v === 'recon') loadRecon();
@@ -4164,7 +4166,7 @@ async function boot() {
   const conn = $('conn');
   conn.dataset.state = S.bdOk ? 'ok' : 'bad';
   $('connText').textContent = (S.provider || 'baodian') === 'baodian'
-    ? (S.bdOk ? '宝点已连接' : '宝点未连接')
+    ? (S.bdOk ? '宝点已连接' : '宝点登录')
     : provLabel() + '取数';
 
   const shop = S.shops.find((s) => s.id === S.shopId);
@@ -4312,7 +4314,7 @@ async function refreshBdState() {
       ? ('宝点已连接' + (own ? '（本店）' : '（总部账号）') + (st.exp_text ? '，有效到 ' + st.exp_text : ''))
       : (st.exp_text ? '宝点登录已过期（' + st.exp_text + '），点这里扫码' : '宝点未登录，点这里扫码');
     $('connText').textContent = ok
-      ? (own ? '宝点已连接' : '宝点·总部')
+      ? '宝点已连接'
       : '宝点登录';
     btn.setAttribute('aria-label', ok ? '宝点已连接' : '点击扫码登录宝点');
   } catch (e) { /* 忽略 */ }
