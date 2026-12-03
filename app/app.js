@@ -3832,9 +3832,17 @@ async function mergeMachine(g) {
 let shopPicker = null;
 var dayPicker = null;   // var 是为了让 loadEntry 在初始化前调用时能安全判空
 
-// 没有自带登录页了：一律给“去任务平台登录”的提示卡
-function showGate(msg) {
-  showBlocked(msg || '登录已过期，请从任务平台重新登录');
+// 没登录不在应用里停：直接去任务平台登录，登录完回到当前这一页
+function showGate() {
+  const key = 'meter_sso_at';
+  const last = Number(sessionStorage.getItem(key) || 0);
+  if (Date.now() - last < 15000) {
+    showBlocked('登录成功了，但码表没认出你的账号，请联系总部');
+    return;
+  }
+  sessionStorage.setItem(key, String(Date.now()));
+  const next = ssoNext();
+  location.replace(ssoLoginUrl(next) || ('/cwsj/?next=' + encodeURIComponent(next)));
 }
 
 /* 单点登录：没登录就跳任务平台登录页，登录完回到当前这一页（含 ?c= 和 #视图） */
@@ -3914,7 +3922,9 @@ async function boot() {
   } catch (e) {
     localStorage.removeItem(TOKEN_KEY);
     if (CFG.sso && e.status === 401) { ssoRedirect(); return; }
-    showGate('请先在任务平台登录，再回到码表核对');
+    if (e.status === 401) { showGate(); return; }
+    // 不是没登录，是服务不通：给提示卡，别把人往登录页甩
+    showBlocked('连不上服务（' + String(e.message || e) + '），刷新重试；反复出现请联系总部');
     return;
   }
   S.me = me;
