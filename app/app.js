@@ -1,7 +1,7 @@
 'use strict';
 
 const S = {
-  role: 'store', me: null, kind: 'pusher', pendingUnit: null, scan: null,
+  role: 'store', me: null, kind: 'pusher', pendingUnit: null,
   brand: null, brandFlags: null, pachFields: ['in_r', 'p_tokens', 'p_out', 'p_cards'],
   meterUnit: 'coin',
   shopId: null, day: null, view: 'entry',
@@ -72,7 +72,7 @@ const toast = UI.toast;
 
 /* ------------------------------------------------------------ 历史栈
    视图 = 一条历史；面板只登记，不占历史（返回先关面板再退视图）。 */
-const VIEWS = ['home', 'entry', 'recon', 'hq', 'overview', 'settings', 'scan'];
+const VIEWS = ['home', 'entry', 'recon', 'hq', 'overview', 'settings'];
 const HIST = { promptTs: 0, ready: false };
 const DLGS = [];                      // 打开着的面板，后进先出
 
@@ -177,7 +177,7 @@ function setView(v, opts) {
   if (v === 'hq' && S.role === 'store') v = 'recon';
   S.view = v;
   syncDayLock();
-  ['home', 'entry', 'recon', 'hq', 'overview', 'settings', 'scan'].forEach((k) => {
+  ['home', 'entry', 'recon', 'hq', 'overview', 'settings'].forEach((k) => {
     $('view-' + k).hidden = k !== v;
   });
   const navKey = v === 'hq' ? 'recon' : v;
@@ -238,218 +238,6 @@ function welcomeDialog(b) {
     scrim.remove();
     setView('settings');
   });
-}
-
-/* ------------------------------------------------------------ 扫码 */
-let scanStream = null;
-let scanRaf = 0;
-
-function cameraOk() {
-  return !!(window.isSecureContext && navigator.mediaDevices
-    && navigator.mediaDevices.getUserMedia);
-}
-
-async function openScanner() {
-  $('scanner').hidden = false;
-  document.body.dataset.scanning = '1';
-
-  if (!cameraOk()) {
-    $('scanHint').textContent = '当前是 HTTP，浏览器不给摄像头，改用拍照识别';
-    $('scanFile').click();
-    return;
-  }
-  try {
-    scanStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' } }, audio: false,
-    });
-    const v = $('scanVideo');
-    v.srcObject = scanStream;
-    await v.play();
-    $('scanHint').textContent = '对准机台上的二维码';
-    setupTorch();
-    tickScan();
-  } catch (e) {
-    $('scanHint').textContent = e.name === 'NotAllowedError'
-      ? '摄像头权限被拒绝，去浏览器设置里允许' : ('打不开摄像头：' + e.message);
-  }
-}
-
-function setupTorch() {
-  const btn = $('scanTorch');
-  btn.hidden = true;
-  if (!scanStream) return;
-  const track = scanStream.getVideoTracks()[0];
-  const caps = track && track.getCapabilities ? track.getCapabilities() : {};
-  if (!caps || !caps.torch) return;
-  btn.hidden = false;
-  let on = false;
-  btn.onclick = async () => {
-    on = !on;
-    try {
-      await track.applyConstraints({ advanced: [{ torch: on }] });
-      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    } catch (e) {
-      btn.hidden = true;
-    }
-  };
-}
-
-function stopScanner() {
-  cancelAnimationFrame(scanRaf);
-  if (scanStream) {
-    scanStream.getTracks().forEach((t) => t.stop());
-    scanStream = null;
-  }
-  const v = $('scanVideo');
-  if (v) v.srcObject = null;
-  $('scanner').hidden = true;
-  delete document.body.dataset.scanning;
-}
-
-function tickScan() {
-  const v = $('scanVideo');
-  if (!v || !scanStream) return;
-  if (v.readyState === v.HAVE_ENOUGH_DATA && v.videoWidth) {
-    const cv = document.createElement('canvas');
-    cv.width = v.videoWidth;
-    cv.height = v.videoHeight;
-    const ctx = cv.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(v, 0, 0);
-    const img = ctx.getImageData(0, 0, cv.width, cv.height);
-    const res = window.jsQR
-      && window.jsQR(img.data, cv.width, cv.height, { inversionAttempts: 'dontInvert' });
-    if (res && res.data) { onScanResult(res.data); return; }
-  }
-  scanRaf = requestAnimationFrame(tickScan);
-}
-
-function codeFromScan(text) {
-  try {
-    const u = new URL(text, location.origin);
-    const c = u.searchParams.get('c');
-    const id = u.searchParams.get('u');
-    if (c) return { code: c };
-    if (id) return { id };
-  } catch (e) { /* 不是 URL，往下当编号 */ }
-  const t = String(text || '').trim();
-  return /^[A-Za-z0-9_-]{2,20}$/.test(t) ? { code: t } : null;
-}
-
-function onScanResult(text) {
-  const hit = codeFromScan(text);
-  stopScanner();
-  if (!hit) { toast('这个码不是机台码', 'bad'); return; }
-  location.href = hit.code
-    ? BASE + '?c=' + encodeURIComponent(hit.code)
-    : BASE + '?u=' + encodeURIComponent(hit.id);
-}
-
-function scanPhoto(file) {
-  if (!file) { stopScanner(); return; }
-  const img = new Image();
-  img.onload = () => {
-    const cv = document.createElement('canvas');
-    cv.width = img.width;
-    cv.height = img.height;
-    const ctx = cv.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(img, 0, 0);
-    const data = ctx.getImageData(0, 0, cv.width, cv.height);
-    const res = window.jsQR && window.jsQR(data.data, cv.width, cv.height);
-    URL.revokeObjectURL(img.src);
-    if (res && res.data) onScanResult(res.data);
-    else { stopScanner(); toast('没认出二维码，靠近点重拍一张', 'bad'); }
-  };
-  img.onerror = () => { stopScanner(); toast('这张图读不了', 'bad'); };
-  img.src = URL.createObjectURL(file);
-}
-
-/* ------------------------------------------------------------ 扫码填写 */
-async function loadScan(code, id) {
-  const qs = code ? ('c=' + encodeURIComponent(code)) : ('id=' + encodeURIComponent(id));
-  const d = await api('/api/unit?' + qs);
-  S.scan = d;
-  S.kind = d.kind;
-  setView('scan');
-
-  const wrap = $('scanBody');
-  wrap.innerHTML = '';
-
-  const head = el('div', 'scan__head');
-  head.appendChild(el('p', 'scan__kind', d.kind === 'pachinko' ? '弹珠机' : '推币机'));
-  head.appendChild(el('h1', 'scan__name', d.machine.name));
-  head.appendChild(el('p', 'scan__meta',
-    d.rows.length + ' 块码表 · ' + d.shop.name));
-  wrap.appendChild(head);
-
-  d.rows.forEach((r) => {
-    const card = el('div', 'scan__row');
-
-    const h = el('div', 'scan__row-h');
-    if (d.rows.length > 1) h.appendChild(el('span', 'scan__pos', 'P' + (r.pos || 1)));
-    h.appendChild(el('span', 'scan__comm', r.comms.join(' / ')));
-    if (r.prev_in !== null && r.prev_in !== undefined) {
-      h.appendChild(el('span', 'scan__prev', fmt(r.prev_in) + ' → ' + fmt(r.prev_out)));
-    }
-    card.appendChild(h);
-
-    const inputs = el('div', 'scan__inputs');
-    const noop = () => {};
-    if (d.kind === 'pachinko') {
-      const flds0 = r.fields || S.pachFields || [];
-      const has0 = (k) => flds0.indexOf(k) >= 0;
-      if (has0('in_r')) inputs.appendChild(makeCell(r, 'in_r', r.unit === 'bead' ? '投珠数' : '投币数', 'prev_in', noop));
-      if (has0('p_tokens')) inputs.appendChild(makeCell(r, 'p_tokens', '投珠数', 'prev_tokens', noop));
-      if (has0('p_out')) inputs.appendChild(makeCell(r, 'p_out', '出珠数', 'prev_out_total', noop));
-      if (has0('p_cards')) inputs.appendChild(makeCell(r, 'p_cards', '出卡', 'prev_cards', noop));
-    } else {
-      inputs.appendChild(makeCell(r, 'in_r', '入', 'prev_in', noop));
-      inputs.appendChild(makeCell(r, 'out_r', '出', 'prev_out', noop));
-    }
-    card.appendChild(inputs);
-    card.appendChild(photoBox(r, d.shop.id, d.day, d.shop.name));
-    wrap.appendChild(card);
-  });
-
-  const foot = el('div', 'scan__foot');
-  const save = el('button', 'btn btn--primary', '保存这台');
-  save.type = 'button';
-  save.addEventListener('click', () => saveScan(save));
-  foot.appendChild(save);
-
-  const next = el('button', 'btn', d.next ? '下一台 · ' + d.next.name : '没有下一台');
-  next.type = 'button';
-  next.disabled = true;
-  if (d.next) {
-    next.addEventListener('click', () => {
-      location.href = BASE + '?c=' + encodeURIComponent(d.next.code);
-    });
-  }
-  foot.appendChild(next);
-  wrap.appendChild(foot);
-
-  S.scanNext = next;
-}
-
-async function saveScan(btn) {
-  const items = S.scan.rows
-    .filter((r) => r.in_r !== null || r.out_r !== null || r.p_tokens !== null
-      || r.p_out !== null || r.p_cards !== null)
-    .map((r) => ({
-      unit_id: r.unit_id, in_r: r.in_r, out_r: r.out_r,
-      p_tokens: r.p_tokens, p_out: r.p_out, p_cards: r.p_cards,
-    }));
-  if (!items.length) { toast('还没填数', 'bad'); return; }
-  btn.disabled = true;
-  try {
-    await api('/api/entry', { shop_id: S.scan.shop.id, day: S.scan.day, items });
-    await api('/api/fetch', { shop_id: S.scan.shop.id, day: S.scan.day }).catch(() => {});
-    toast('已保存');
-    if (S.scanNext) S.scanNext.disabled = false;
-  } catch (e) {
-    toast(String(e.message || e), 'bad');
-  } finally {
-    btn.disabled = false;
-  }
 }
 
 /* ------------------------------------------------------------ 导航 */
@@ -4569,17 +4357,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if ($('btnJjSync')) $('btnJjSync').addEventListener('click', () => syncJjComms($('btnJjSync')));
   $('btnBackShops').addEventListener('click', loadSettings);
   if ($('shopSearch')) $('shopSearch').addEventListener('input', renderShopList);
-  $('btnScanBack').addEventListener('click', () => {
-    if (HIST.ready && history.length > 1) history.back();
-    else setView('home');
-  });
-  $('btnScan').addEventListener('click', openScanner);
-  $('scanClose').addEventListener('click', stopScanner);
-  $('scanFile').addEventListener('change', (e) => {
-    const f = e.target.files && e.target.files[0];
-    e.target.value = '';
-    scanPhoto(f);
-  });
   $('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const account = $('loginAccount').value.trim();
