@@ -3189,3 +3189,17 @@ body[data-scanning="1"] { overflow: hidden; }
 @media (max-width: 767px) {
   .savebar { inset-block-end: 50px; }
 }
+
+/* 手机核对：今天还没填的机台只留机台名和状态，四行「—」收起来（213px → 约 110px） */
+@media (max-width: 767px) {
+  #view-recon tr[data-empty="true"] td.num { display: none; }
+}
+
+/* 填写卡再压一档：内边距和行距各减 2px（42 张累计省约 500px） */
+@media (max-width: 767px) {
+  .mcard { padding: 10px; margin-block-end: 6px; }
+  .mcard__top { margin-block-end: 6px; }
+  .mcard__grid { gap: 6px; }
+  .mcard__foot { margin-block-start: 6px; }
+  .mcard__prev { margin-block-start: 6px; }
+}

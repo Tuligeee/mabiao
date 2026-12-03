@@ -1723,6 +1723,8 @@ function renderRecon() {
     const tr = el('tr');
     tr.__row = r;                     // 只有真正的数据行才有，分段标题行没有
     tr.dataset.uid = String(r.unit_id);
+    // 今天还没填的行：手机上只留「机台 + 状态」，四行破折号不占地方
+    tr.dataset.empty = r.status === '今天还没填' ? 'true' : 'false';
     S._rowByUid = S._rowByUid || {};
     S._rowByUid[String(r.unit_id)] = r;
     cols.forEach((c) => {
