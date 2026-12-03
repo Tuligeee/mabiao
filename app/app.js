@@ -4524,9 +4524,6 @@ document.addEventListener('DOMContentLoaded', () => {
     e.target.value = '';
     scanPhoto(f);
   });
-  $('btnQr').addEventListener('click', () => {
-    window.open(BASE + 'qr?shop_id=' + encodeURIComponent(MSHOP.id), '_blank');
-  });
   $('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const account = $('loginAccount').value.trim();
