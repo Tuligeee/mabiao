@@ -3126,3 +3126,29 @@ body[data-scanning="1"] { overflow: hidden; }
 .etbl th.etbl__photoh { text-align: center; }
 .etbl__photo .pic { justify-content: center; }
 .etbl__photo .pic__thumb[hidden] { display: none; }
+
+/* 手机核对页：推币机/弹珠机改成页签（下划线），别再是一个大号蓝胶囊 */
+@media (max-width: 767px) {
+  #reconKind {
+    display: flex; inline-size: 100%; gap: 0;
+    margin: 0 0 14px; padding: 0;
+    background: transparent; border: 0; border-radius: 0;
+    border-block-end: 1px solid var(--line);
+  }
+  #reconKind .seg__b {
+    position: relative; flex: 1; block-size: 38px; padding: 0;
+    background: transparent; border-radius: 0;
+    color: var(--ink-3); font-size: 14px; font-weight: 500;
+  }
+  #reconKind .seg__b[aria-selected="true"] {
+    background: transparent; color: var(--ink); font-weight: 600; box-shadow: none;
+  }
+  #reconKind .seg__b[aria-selected="true"]::after {
+    content: ""; position: absolute; inset-inline-start: 50%; inset-block-end: -1px;
+    inline-size: 36px; block-size: 2px; transform: translateX(-50%);
+    border-radius: 2px; background: var(--accent);
+  }
+}
+@media (max-width: 767px) {
+  #view-recon .pane__head { margin-block-end: 0; }
+}
