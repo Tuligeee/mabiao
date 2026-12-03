@@ -425,7 +425,7 @@ body {
   position: sticky; inset-block-end: 0;
   display: flex; align-items: center; gap: var(--space-4);
   padding: var(--space-4) var(--space-8);
-  margin-inline: calc(var(--space-8) * -1);
+  margin-inline: calc(var(--space-6) * -1);
   background: var(--bg);
   border-block-start: 1px solid var(--line);
 }
@@ -3151,4 +3151,16 @@ body[data-scanning="1"] { overflow: hidden; }
 }
 @media (max-width: 767px) {
   #view-recon .pane__head { margin-block-end: 0; }
+}
+
+/* 1000–1180 的笔记本/平板：表格最小 1074px 放不下，改用卡片（两列），别裁掉照片和状态 */
+@media (max-width: 1180px) {
+  .etables { display: none; }
+  .mcards { display: block; }
+}
+@media (min-width: 48em) and (max-width: 1180px) {
+  .mcards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .mcards > .mgroup { grid-column: 1 / -1; margin-block: 4px 0; }
+  .mcards > .mgroup:first-child { margin-block-start: 0; }
+  .mcard { margin-block-end: 0; }
 }
