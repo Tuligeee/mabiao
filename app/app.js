@@ -1940,10 +1940,15 @@ function reconColumns(rows, pach, mode = 'page') {
     });
   }
   cols.push({ key: 'status', label: '状态', text: (r) => r.status });
-  cols.push({
-    key: 'reason', label: '原因', cls: 'reason',
-    text: (r) => [r.reason, r.reason_note].filter(Boolean).join(' ') || null,
-  });
+  // 原因列只在真有人要填/已填时出现：全是「正常」时它整列空着，白占一大块
+  const needReason = (rows || []).some((r) => r.reason
+    || (r.diff !== null && r.diff !== undefined && Math.abs(r.diff) > diffTol()));
+  if (needReason) {
+    cols.push({
+      key: 'reason', label: '原因', cls: 'reason',
+      text: (r) => [r.reason, r.reason_note].filter(Boolean).join(' ') || null,
+    });
+  }
   return cols;
 }
 
