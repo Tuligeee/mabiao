@@ -4370,15 +4370,25 @@ function reconRowDetail(r) {
   const tbl = el('table', 'detTbl');
   const thead = el('thead');
   const hr = el('tr');
-  hr.appendChild(el('th'));
-  hr.appendChild(el('th', '', '上币'));
-  hr.appendChild(el('th', '', '下币'));
+  const thDate = el('th');
+  thDate.setAttribute('scope', 'col');
+  thDate.appendChild(el('span', 'sr-only', '日期'));
+  hr.appendChild(thDate);
+  const thIn = el('th', '', '上币');
+  thIn.setAttribute('scope', 'col');
+  hr.appendChild(thIn);
+  const thOut = el('th', '', '下币');
+  thOut.setAttribute('scope', 'col');
+  hr.appendChild(thOut);
   thead.appendChild(hr);
   tbl.appendChild(thead);
   const tbody = el('tbody');
+  // 每行第一格是行标题（日期/差），读屏时能对上「上次 11-23 的上币是多少」
   const line = (label, a, b, cls) => {
     const tr = el('tr', cls || '');
-    tr.appendChild(el('td', '', label));
+    const th = el('th', '', label);
+    th.setAttribute('scope', 'row');
+    tr.appendChild(th);
     tr.appendChild(el('td', '', a));
     tr.appendChild(el('td', '', b));
     tbody.appendChild(tr);
@@ -4390,7 +4400,9 @@ function reconRowDetail(r) {
   const dOut = (r.out_r !== null && r.out_r !== undefined && r.prev_out !== null && r.prev_out !== undefined)
     ? r.out_r - r.prev_out : null;
   const difTr = el('tr', 'dif');
-  difTr.appendChild(el('td', '', '差'));
+  const thDif = el('th', '', '差');
+  thDif.setAttribute('scope', 'row');
+  difTr.appendChild(thDif);
   difTr.appendChild(el('td', 'ok', sg(dIn)));
   const tdOut = el('td', dOut !== null && dOut < 0 ? 'bad' : 'ok', sg(dOut));
   difTr.appendChild(tdOut);

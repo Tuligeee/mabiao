@@ -3170,3 +3170,16 @@ body[data-gate="1"] .tabbar { display: none; }
 /* 明细里的照片可点开看大图 */
 #view-recon .detPic img { cursor: zoom-in; }
 #view-recon .detPic img:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 明细表的行标题（日期/差）按正文处理，别继承右侧数字的右对齐 */
+#view-recon .detTbl tbody th {
+  text-align: left; color: var(--ink-3); font-size: 12px; font-weight: 400;
+  padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line-2);
+}
+#view-recon .detTbl tr.now th { font-weight: 600; color: var(--ink-2); }
+#view-recon .detTbl tr.dif th { border-bottom: 0; font-weight: 600; }
+/* 「看明细」按钮给足点按高度；手机上的主操作更高 */
+#view-recon .recon-det { block-size: 26px; line-height: 24px; }
+@media (max-width: 767px) {
+  #view-recon .detWhy .btn { min-block-size: 40px; }
+}
