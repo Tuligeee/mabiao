@@ -4463,7 +4463,11 @@ async function loadDetailPhotos(r, box) {
   }
   box.innerHTML = '';
   if (!got.length) {
-    box.appendChild(el('p', 'detPics__note', '这台还没传照片'));
+    // 没照片也占住位置，写「无照片」，别让中间空一块
+    const fig = el('figure', 'detPic detPic--none');
+    const ph = el('div', 'detPic__none', '无照片');
+    fig.appendChild(ph);
+    box.appendChild(fig);
     return;
   }
   got.forEach((g) => {

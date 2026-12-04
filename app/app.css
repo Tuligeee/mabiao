@@ -3183,3 +3183,14 @@ body[data-gate="1"] .tabbar { display: none; }
 @media (max-width: 767px) {
   #view-recon .detWhy .btn { min-block-size: 40px; }
 }
+
+/* 没照片时的占位：写「无照片」，保持三栏不塌 */
+#view-recon .detPic--none { grid-column: 1 / -1; }
+#view-recon .detPic__none {
+  display: grid; place-items: center; block-size: 120px;
+  border: 1px dashed var(--line); border-radius: 8px;
+  background: var(--hover); color: var(--ink-3); font-size: 12px;
+}
+@media (max-width: 767px) {
+  #view-recon .detPic__none { block-size: 96px; }
+}
