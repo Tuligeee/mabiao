@@ -4348,74 +4348,124 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 /* ══════════════════════════════════════════════════════════════════════
-   核对页：点一行展开这台机这一段的账（上币 − 下分 = 卡头收币，比码表）
-   区间按一周一条：上币/下分都是区间合计，不按天摊开
+   核对页「看明细」：按设计稿三栏 —— 码表读数对比 / 照片 / 为什么+去修改
    ══════════════════════════════════════════════════════════════════════ */
 function reconRowDetail(r) {
-  const dl = el('dl', 'rdl');
-  const money = (v) => (v === null || v === undefined ? null : nf.format(Math.round(v)));
-  const add = (k, v, tone) => {
-    if (v === null || v === undefined || v === '') return;
-    const row = el('div', 'rdl__row');
-    row.appendChild(el('dt', 'rdl__k', k));
-    const dd = el('dd', 'rdl__v', v);
-    if (tone) dd.dataset.tone = tone;
-    row.appendChild(dd);
-    dl.appendChild(row);
+  const wrap = el('div', 'detBox');
+  const money = (v) => (v === null || v === undefined ? '—' : nf.format(Math.round(v)));
+  const sg = (v) => (v === null || v === undefined ? '—'
+    : (v > 0 ? '+' : '') + nf.format(Math.round(v)));
+  const mmdd = (d) => (d ? String(d).slice(5) : '—');
+
+  // 左：码表读数对比
+  const col = el('div', 'detCol');
+  const head = el('div', 'detCol__h', '码表读数对比');
+  const win = el('span', 'detCol__w');
+  win.textContent = (r.win_days || 1) > 1
+    ? '这一段 ' + mmdd(r.win_from) + ' 至 ' + mmdd(S.day) + '（' + r.win_days + ' 天）'
+    : mmdd(S.day) + ' 一天';
+  head.appendChild(win);
+  col.appendChild(head);
+
+  const tbl = el('table', 'detTbl');
+  const thead = el('thead');
+  const hr = el('tr');
+  hr.appendChild(el('th'));
+  hr.appendChild(el('th', '', '上币'));
+  hr.appendChild(el('th', '', '下币'));
+  thead.appendChild(hr);
+  tbl.appendChild(thead);
+  const tbody = el('tbody');
+  const line = (label, a, b, cls) => {
+    const tr = el('tr', cls || '');
+    tr.appendChild(el('td', '', label));
+    tr.appendChild(el('td', '', a));
+    tr.appendChild(el('td', '', b));
+    tbody.appendChild(tr);
   };
-  const isPach = (r.fields || []).some((f) => f !== 'in_r') || r.kind === 'pachinko';
+  line('上次 ' + mmdd(r.last_fill), money(r.prev_in), money(r.prev_out));
+  line('今天 ' + mmdd(S.day), money(r.in_r), money(r.out_r), 'now');
+  const dIn = (r.in_r !== null && r.in_r !== undefined && r.prev_in !== null && r.prev_in !== undefined)
+    ? r.in_r - r.prev_in : null;
+  const dOut = (r.out_r !== null && r.out_r !== undefined && r.prev_out !== null && r.prev_out !== undefined)
+    ? r.out_r - r.prev_out : null;
+  const difTr = el('tr', 'dif');
+  difTr.appendChild(el('td', '', '差'));
+  difTr.appendChild(el('td', 'ok', sg(dIn)));
+  const tdOut = el('td', dOut !== null && dOut < 0 ? 'bad' : 'ok', sg(dOut));
+  difTr.appendChild(tdOut);
+  tbody.appendChild(difTr);
+  tbl.appendChild(tbody);
+  col.appendChild(tbl);
+  wrap.appendChild(col);
 
-  // 区间说明：一周一条，标清楚从哪天到哪天
-  if ((r.win_days || 1) > 1) {
-    add('这一段', (r.win_from || '') + ' ~ ' + (S.day || '') + '（' + r.win_days + ' 天）');
+  // 中：照片（上次 / 今天各取一张）
+  const pics = el('div', 'detPics');
+  pics.appendChild(el('p', 'detPics__note', '正在取照片…'));
+  wrap.appendChild(pics);
+  loadDetailPhotos(r, pics);
+
+  // 右：为什么 + 去修改
+  const why = el('div', 'detWhy');
+  const b = el('b');
+  const p = el('p');
+  const tol = diffTol();
+  if (r.in_r === null || r.in_r === undefined) {
+    b.textContent = '这台 ' + mmdd(S.day) + ' 还没填';
+    p.textContent = '去填写页把这台码表的读数抄进来，回来就能对上。';
+  } else if (r.diff !== null && r.diff !== undefined && Math.abs(r.diff) > tol) {
+    b.textContent = '卡头收币 ' + money(r.head) + '，码表收币 ' + money(r.meter)
+      + '，差 ' + sg(r.diff);
+    p.textContent = '先看照片对不对得上，多半是抄错了位。';
   } else {
-    add('这一段', S.day + '（1 天）');
+    b.textContent = '两边对得上';
+    p.textContent = '差 ' + sg(r.diff || 0) + '，不用处理。';
   }
+  why.appendChild(b);
+  why.appendChild(p);
+  const go = el('button', 'btn btn--primary btn--sm', '去修改这台');
+  go.type = 'button';
+  go.addEventListener('click', () => {
+    S.kind = r.kind || S.kind;
+    setView('entry');
+    setTimeout(() => focusUnit(r.unit_id), 420);
+  });
+  why.appendChild(go);
+  wrap.appendChild(why);
 
-  // 推币机：上币 − 三路下分（蓝/10 + 红/50 + 币/1）= 卡头收币
-  if (!isPach) {
-    add('上币（区间合计）', money(r.up));
-    const dec = (v) => (v === null || v === undefined ? null : String(Math.round(v * 100) / 100));
-    const hasMix = (r.down_blue || 0) + (r.down_red || 0) + (r.down_coin || 0) > 0;
-    if (hasMix) {
-      if (r.down_blue) {
-        add('蓝票（÷10）', dec(r.down_blue) + ' 张 → ' + dec((r.down_blue || 0) / 10) + ' 币');
-      }
-      if (r.down_red) {
-        add('红票（÷50）', dec(r.down_red) + ' 张 → ' + dec((r.down_red || 0) / 50) + ' 币');
-      }
-      if (r.down_coin) {
-        add('币（÷1）', dec(r.down_coin) + ' 币');
-      }
-    }
-    add('下分（区间合计）', money(r.down));
-    if (r.up !== null && r.up !== undefined) {
-      add('折算收币', money(r.up - (r.down || 0)));
-    }
-    add('卡头收币', money(r.head), null);
-    add('码表收币', money(r.meter));
-    add('误差', money(r.diff), r.diff !== null && Math.abs(r.diff) > diffTol() ? 'bad' : null);
-  } else {
-    const pm = r.p || {};
-    add('码表投币', money(r.meter_in));
-    add('卡头投币', money(r.up));
-    add('码表投珠', money(pm.tokens));
-    add('中奖出珠', money(pm.win));
-    add('码表出卡', money(pm.cards));
-    add('收币误差', money(r.diff), r.diff !== null && Math.abs(r.diff) > diffTol() ? 'bad' : null);
-    add('出卡率', pm.card_rate === null || pm.card_rate === undefined ? null
-      : (pm.card_rate * 100).toFixed(1) + '%');
-    add('成本率', pm.cost_rate === null || pm.cost_rate === undefined ? null
-      : (pm.cost_rate * 100).toFixed(1) + '%');
-  }
+  return wrap;
+}
 
-  add('卡头', (r.comms || []).join(' / '));
-  add('状态', r.status);
-  if (r.win_missing > 0) {
-    add('缺数', '窗口内 ' + r.win_missing + ' 天没取到数（下次提交自动补）', 'bad');
+async function loadDetailPhotos(r, box) {
+  const days = [];
+  if (r.last_fill && r.last_fill !== S.day) days.push({ day: r.last_fill, cap: '上次 ' + String(r.last_fill).slice(5) });
+  days.push({ day: S.day, cap: '今天 ' + String(S.day).slice(5) });
+  const got = [];
+  for (const d of days) {
+    try {
+      const res = await api('/api/photos?shop_id=' + encodeURIComponent(S.shopId)
+        + '&day=' + encodeURIComponent(d.day) + '&unit_id=' + encodeURIComponent(r.unit_id));
+      const one = (res.photos || [])[0];
+      if (one) got.push({ cap: d.cap, id: one.id });
+    } catch (_) { /* 一天取不到不影响另一天 */ }
   }
-  if (!dl.childElementCount) dl.appendChild(el('div', 'rdl__row', '这台还没有可核对的数'));
-  return dl;
+  box.innerHTML = '';
+  if (!got.length) {
+    box.appendChild(el('p', 'detPics__note', '这台还没传照片'));
+    return;
+  }
+  got.forEach((g) => {
+    const fig = el('figure', 'detPic');
+    const img = el('img');
+    img.alt = g.cap + ' 的码表照片';
+    loadPhoto(g.id, true).then((u) => { if (u) img.src = u; }).catch(() => {});
+    fig.appendChild(img);
+    fig.appendChild(el('figcaption', '', g.cap));
+    box.appendChild(fig);
+  });
+  if (got.length === 1) {
+    box.appendChild(el('p', 'detPics__note', '只传了 1 张照片，两天都用这张'));
+  }
 }
 
 function toggleReconDetail(tr) {

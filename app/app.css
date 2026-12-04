@@ -2151,13 +2151,14 @@ body {
     border-radius: var(--radius-lg, 12px);
     margin-block-end: 8px;
   }
-  #view-recon .tbl tr.recon-detail td {
+  /* 只改明细行自己那一格；里面的小表（读数对比）别被带着变块 */
+  #view-recon .tbl tr.recon-detail > td {
     display: block;
     background: transparent;
     border: 0;
     padding: 0;
   }
-  #view-recon .tbl tr.recon-detail td::before { display: none; }
+  #view-recon .tbl tr.recon-detail > td::before { display: none; }
 
   #view-recon .rdl {
     display: grid;
@@ -3117,3 +3118,51 @@ body[data-gate="1"] .tabbar { display: none; }
 }
 #view-recon .recon-det:hover { border-color: var(--accent); }
 #view-recon .recon-det:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 看明细（设计稿三栏）：读数对比 / 照片 / 为什么 + 去修改 */
+#view-recon .detBox { display: grid; grid-template-columns: 320px minmax(220px, 1fr) 260px; gap: 28px; align-items: start; }
+#view-recon .detCol__h { font-size: 11px; color: var(--ink-3); margin-bottom: 8px; }
+#view-recon .detCol__w { float: right; font-size: 11px; color: var(--ink-3); }
+#view-recon .detTbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+#view-recon .detTbl th { font-weight: 400; font-size: 11px; color: var(--ink-3); text-align: right; padding: 0 10px 6px 0; }
+#view-recon .detTbl th:first-child { text-align: left; }
+#view-recon .detTbl td { text-align: right; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line-2); font-variant-numeric: tabular-nums; }
+#view-recon .detTbl td:first-child { text-align: left; color: var(--ink-3); font-size: 12px; }
+#view-recon .detTbl tr.now td { font-weight: 600; }
+#view-recon .detTbl tr.dif td { font-weight: 600; border-bottom: 0; }
+#view-recon .detTbl .bad { color: var(--bad); }
+#view-recon .detTbl .ok { color: var(--ok); }
+#view-recon .detPics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: center; }
+#view-recon .detPic { margin: 0; }
+#view-recon .detPic img { width: 100%; height: 120px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: var(--hover); }
+#view-recon .detPic figcaption { margin-top: 5px; font-size: 11px; color: var(--ink-3); }
+#view-recon .detPics__note { grid-column: 1 / -1; margin: 0; font-size: 11px; color: var(--ink-3); line-height: 1.5; }
+#view-recon .detWhy { align-self: center; }
+#view-recon .detWhy b { display: block; font-size: 14px; color: var(--ink); margin-bottom: 6px; line-height: 1.4; }
+#view-recon .detWhy p { margin: 0 0 14px; font-size: 13px; color: var(--ink-2); line-height: 1.6; }
+
+@media (max-width: 767px) {
+  #view-recon .detBox { display: block; }
+  #view-recon .detCol__w { float: none; display: block; margin-top: 4px; }
+  #view-recon .detPics { margin-top: 12px; }
+  #view-recon .detPics .detPic img { height: 96px; }
+  #view-recon .detWhy { margin-top: 12px; }
+  #view-recon .detWhy .btn { inline-size: 100%; }
+}
+
+/* 明细行只有一格（colspan），别被「最后一列 1%」的规则压成 3px */
+#view-recon .tbl tr.recon-detail td:last-child { inline-size: auto; white-space: normal; }
+
+/* 明细里的小表在手机端别被外层 .tbl 的「单元格变块」规则带跑 */
+#view-recon .detTbl th, #view-recon .detTbl td { display: table-cell; inline-size: auto; }
+#view-recon .detTbl td::before, #view-recon .detTbl th::before { display: none; content: none; }
+
+/* 明细里的小表：别继承外层 .tbl 的手机端卡片化（tr 变卡片、thead 被藏） */
+#view-recon .detTbl { display: table; }
+#view-recon .detTbl thead { display: table-header-group; }
+#view-recon .detTbl tbody { display: table-row-group; }
+#view-recon .detTbl tr {
+  display: table-row; background: transparent; border: 0;
+  border-radius: 0; margin: 0; padding: 0;
+}
+#view-recon .detTbl th, #view-recon .detTbl td { display: table-cell; }
