@@ -1529,6 +1529,11 @@ function renderRecon() {
           tag.title = '码表读数 × ' + mf + ' = 币';
           st.appendChild(tag);
         }
+        // 看明细：展开这台机这一段的每一笔（上币/下分/卡头/码表/误差）
+        const det = el('button', 'rowbtn recon-det', '看明细');
+        det.type = 'button';
+        det.setAttribute('aria-expanded', 'false');
+        st.appendChild(det);
         tr.appendChild(st);
         return;
       }
@@ -4413,23 +4418,22 @@ function reconRowDetail(r) {
   return dl;
 }
 
-document.addEventListener('click', (e) => {
-  // 电脑端表格里所有列都摊开了，不需要再展开；只有手机端要点击看明细
-  if (!isPhone()) return;
-  const td = e.target.closest('#reconBody td');
-  if (!td) return;
-  if (e.target.closest('button, a, input, label, .pic-chip')) return;
-  const tr = td.parentElement;
+function toggleReconDetail(tr) {
   if (!tr || tr.classList.contains('recon-group') || tr.classList.contains('recon-detail')) return;
-
+  const btn = tr.querySelector('.recon-det');
   const next = tr.nextElementSibling;
   if (next && next.classList.contains('recon-detail')) {
     next.remove();
     tr.removeAttribute('data-open');
+    if (btn) { btn.textContent = '看明细'; btn.setAttribute('aria-expanded', 'false'); }
     return;
   }
   document.querySelectorAll('#reconBody .recon-detail').forEach((x) => x.remove());
-  document.querySelectorAll('#reconBody tr[data-open]').forEach((x) => x.removeAttribute('data-open'));
+  document.querySelectorAll('#reconBody tr[data-open]').forEach((x) => {
+    x.removeAttribute('data-open');
+    const b = x.querySelector('.recon-det');
+    if (b) { b.textContent = '看明细'; b.setAttribute('aria-expanded', 'false'); }
+  });
 
   // 分段标题（未填·N 台）不是数据行，靠 __row 区分，别按序号猜
   const r = tr.__row;
@@ -4442,6 +4446,21 @@ document.addEventListener('click', (e) => {
   det.appendChild(cell);
   tr.after(det);
   tr.setAttribute('data-open', 'true');
+  if (btn) { btn.textContent = '收起'; btn.setAttribute('aria-expanded', 'true'); }
+}
+
+document.addEventListener('click', (e) => {
+  // 有「看明细」按钮：电脑和手机都点它；手机上另外保留整行点击
+  const btn = e.target.closest('#reconBody .recon-det');
+  if (btn) {
+    toggleReconDetail(btn.closest('tr'));
+    return;
+  }
+  if (!isPhone()) return;
+  const td = e.target.closest('#reconBody td');
+  if (!td) return;
+  if (e.target.closest('button, a, input, label, .pic-chip')) return;
+  toggleReconDetail(td.parentElement);
 });
 
 
