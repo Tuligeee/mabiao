@@ -4446,7 +4446,7 @@ async function loadDetailPhotos(r, box) {
       const res = await api('/api/photos?shop_id=' + encodeURIComponent(S.shopId)
         + '&day=' + encodeURIComponent(d.day) + '&unit_id=' + encodeURIComponent(r.unit_id));
       const one = (res.photos || [])[0];
-      if (one) got.push({ cap: d.cap, id: one.id });
+      if (one) got.push({ cap: d.cap, id: one.id, day: d.day });
     } catch (_) { /* 一天取不到不影响另一天 */ }
   }
   box.innerHTML = '';
@@ -4458,7 +4458,23 @@ async function loadDetailPhotos(r, box) {
     const fig = el('figure', 'detPic');
     const img = el('img');
     img.alt = g.cap + ' 的码表照片';
+    img.tabIndex = 0;
+    img.setAttribute('role', 'button');
+    img.setAttribute('aria-label', '查看' + g.cap + '的照片大图');
     loadPhoto(g.id, true).then((u) => { if (u) img.src = u; }).catch(() => {});
+    const zoom = async () => {
+      try {
+        const res = await api('/api/photos?shop_id=' + encodeURIComponent(S.shopId)
+          + '&day=' + encodeURIComponent(g.day) + '&unit_id=' + encodeURIComponent(r.unit_id));
+        const list = res.photos || [];
+        const idx = Math.max(0, list.findIndex((p) => p.id === g.id));
+        openViewer(list, idx, r.name, () => loadRecon());
+      } catch (_) { /* 打不开就保持缩略图 */ }
+    };
+    img.addEventListener('click', zoom);
+    img.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); zoom(); }
+    });
     fig.appendChild(img);
     fig.appendChild(el('figcaption', '', g.cap));
     box.appendChild(fig);
