@@ -26,6 +26,8 @@ import server as S                                    # noqa: E402
 
 S.DB = Path(TMP) / "test.db"
 S.init_db()
+# 取数失败日志写到临时目录，别在仓库里留文件
+S.BD_ERR_LOG = str(Path(TMP) / "bd_err.log")
 
 RESULTS = []
 
@@ -1071,9 +1073,10 @@ def t_unfilled_meta():
 
 # ============================================== 宝点接口：空响应要重试，报错要人话
 class _FakeResp:
-    def __init__(self, content, status=200):
+    def __init__(self, content, status=200, ctype="application/json"):
         self.content = content
         self.status_code = status
+        self.headers = {"Content-Type": ctype}
 
     def json(self):
         return json.loads(self.content.decode("utf-8"))
@@ -1159,6 +1162,48 @@ def t_bd_post_auth():
     assert "登录态失效" in err, "401 要给登录提示，实际：%r" % err
 
 
+def t_fetch_fail_status():
+    """取数失败要和「机器没玩」分开：一个红的一个灰的。"""
+    sid = mk_shop("测试店-取数失败")
+    uid = mk_unit(sid, "取数失败机", "pusher")
+    attach_comm(sid, uid, "C9901")
+    put_reading(sid, uid, "2026-10-10", in_r=100, out_r=0)
+    put_reading(sid, uid, "2026-10-11", in_r=150, out_r=0)
+    put_reading(sid, uid, "2026-10-12", in_r=190, out_r=0)
+
+    S.card_fetch_set(sid, "2026-10-11", 0, 0, "Expecting value")
+    d = S.recon(sid, "2026-10-11", None)
+    r0 = [x for x in d["rows"] if x["unit_id"] == uid][0]
+    eq(r0["status"], "卡头取数失败", "取数失败的日子单独报")
+    eq(d["summary"]["fetch_failed"], 1, "summary 要数得出来没取到的台数")
+
+    S.card_fetch_set(sid, "2026-10-12", 1, 0, "")
+    d2 = S.recon(sid, "2026-10-12", None)
+    r1 = [x for x in d2["rows"] if x["unit_id"] == uid][0]
+    eq(r1["status"], "卡头窗口内没有数据", "拉过但没数仍是灰的")
+    eq(d2["summary"]["fetch_failed"], 0, "没失败就别报")
+
+
+def t_bd_err_log():
+    """失败日志：一行一条，记状态码和返回体开头，不记令牌。"""
+    p = S.BD_ERR_LOG
+    if os.path.exists(p):
+        os.remove(p)
+    S._bd_log({"ts": "2026-12-05 22:51:04", "shop": "测试店", "ep": "coinoutplay/list",
+               "try": 1, "status": 502, "ms": 812, "bytes": 166,
+               "ctype": "text/html", "head": "<html>502 Bad Gateway</html>", "err": ""})
+    S._bd_log({"ts": "2026-12-05 22:51:06", "shop": "测试店", "ep": "coinoutplay/list",
+               "try": 2, "status": 200, "ms": 90021, "bytes": 0,
+               "ctype": "", "head": "", "err": "空响应"})
+    lines = [ln for ln in open(p, encoding="utf-8").read().splitlines() if ln.strip()]
+    eq(len(lines), 2, "一次失败一行")
+    rec = json.loads(lines[0])
+    eq(rec["status"], 502, "要记 HTTP 状态码")
+    eq(rec["bytes"], 166, "要记返回字节数")
+    assert "token" not in json.dumps(rec).lower(), "不能记令牌"
+    assert "sign" not in json.dumps(rec).lower(), "不能记签名"
+
+
 CASES = [
     ("门店编号与机台编码自动分配", t_shops),
     ("加机台后老 P 位不变", t_pos_stable),
@@ -1215,6 +1260,8 @@ CASES = [
     ("未填机台带上次填报", t_unfilled_meta),
     ("宝点空响应要重试且报人话", t_bd_post_retry),
     ("宝点 401 不重试、提示重登", t_bd_post_auth),
+    ("取数失败单独报状态", t_fetch_fail_status),
+    ("取数失败日志一行一条", t_bd_err_log),
 ]
 
 

@@ -464,6 +464,30 @@ def bd_call(path: str, body: dict, timeout=90) -> dict:
 
 
 # ---------------------------------------------------------------- 宝点
+BD_ERR_LOG = str(BASE / "logs" / "bd_err.log")
+
+
+def _bd_log(rec: dict) -> None:
+    """宝点取数失败留一行，出问题能一眼看出是谁的错。
+
+    只记状态码、耗时、字节数和返回体开头；**不记令牌/签名/流水明细**。
+    """
+    try:
+        p = BD_ERR_LOG
+        d = os.path.dirname(p)
+        if d and not os.path.isdir(d):
+            os.makedirs(d, exist_ok=True)
+        if os.path.exists(p) and os.path.getsize(p) > 2 * 1024 * 1024:
+            try:
+                os.replace(p, p + ".1")
+            except OSError:
+                pass
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    except Exception:
+        pass          # 日志写不进去也不能影响取数
+
+
 class Baodian:
     def __init__(self, shop_id: str = ""):
         if SHARED not in sys.path:
@@ -516,6 +540,17 @@ class Baodian:
         s = requests.Session()
         s.trust_env = False
         last = "没有响应"
+
+        def miss(attempt, status, ms, content, ctype, err=""):
+            """记一行 + 更新 last：失败三次的现场要能看出来是谁的错。"""
+            raw = content or b""
+            head = raw[:200].decode("utf-8", "replace").replace("\r", " ").replace("\n", " ")
+            _bd_log({"ts": now(), "shop": shop.get("shopName") or shop.get("name") or "",
+                     "ep": name, "try": attempt + 1, "status": status, "ms": ms,
+                     "bytes": len(raw), "ctype": (ctype or "")[:40], "head": head, "err": err})
+            return ("HTTP %s，%d 字节%s" % (status, len(raw), "，" + err if err else "")
+                    if status else "%s: %s" % (err, head[:60]))
+
         for attempt in range(3):
             if attempt:
                 time.sleep(self.RETRY_WAIT[attempt - 1])
@@ -523,25 +558,30 @@ class Baodian:
             h["XH-CUSTOMERID"] = shop["customerId"]
             h["XH-SHOPID"] = shop["id"]
             h["XH-TYPE"] = "11"
+            t0 = time.time()
             try:
                 r = s.post(API + path, data=bs.encode(), headers=h,
                            timeout=(8, 90), proxies={"http": None, "https": None})
             except Exception as e:                 # 连不上/超时：同一套重试
-                last = "%s: %s" % (type(e).__name__, str(e)[:60])
+                last = miss(attempt, 0, int((time.time() - t0) * 1000), b"", "",
+                            type(e).__name__)
                 continue
+            ms = int((time.time() - t0) * 1000)
+            ctype = r.headers.get("Content-Type")
             if r.status_code in (401, 403):
+                miss(attempt, r.status_code, ms, r.content, ctype, "登录态失效")
                 raise RuntimeError(
                     "宝点登录态失效（HTTP %d）：在页面上重新登录宝点后再提交" % r.status_code)
             if r.status_code != 200:
-                last = "HTTP %d，返回 %d 字节" % (r.status_code, len(r.content or b""))
+                last = miss(attempt, r.status_code, ms, r.content, ctype)
                 continue
             if not (r.content or b"").strip():
-                last = "返回空响应（HTTP 200，0 字节）"
+                last = miss(attempt, 200, ms, r.content, ctype, "空响应")
                 continue
             try:
                 return r.json()
             except ValueError:
-                last = "返回不是 JSON（HTTP 200，%d 字节）" % len(r.content or b"")
+                last = miss(attempt, 200, ms, r.content, ctype, "不是 JSON")
         raise RuntimeError("宝点接口 %s 暂时不可用：%s（已重试 3 次）" % (name, last))
 
     # --- 两个口径 ---
@@ -1835,7 +1875,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
                 "diff_ok": round(sum(r["diff"] for r in ok if r["diff"] is not None), 1),
                 "warn": len([r for r in rows if r["status"] in
                              ("码表比昨天小", "第一次填", "今天还没填",
-                              "卡头今天没有数据", "卡头窗口内没有数据")
+                              "卡头今天没有数据", "卡头窗口内没有数据", "卡头取数失败")
                              or r["status"].startswith("窗口内有")]),
                 "unfilled": len([r for r in rows if r["status"] == "今天还没填"]),
                 "big": len([r for r in rows if r["diff"] is not None and abs(r["diff"]) >= 1000]),
@@ -1863,8 +1903,11 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
         all_units = [dict(r) for r in c.execute(
             "SELECT id, machine_id FROM units WHERE shop_id=?", (shop_id,))]
         # 哪天真的拉过数（0 行也算拉过），用来区分「机器没玩」和「这天没取到」
-        fetch_ok = {r["day"]: bool(r["ok"]) for r in c.execute(
-            "SELECT day, ok FROM card_fetch WHERE shop_id=?", (shop_id,))}
+        fetch_ok, fetch_bad = {}, set()
+        for r in c.execute("SELECT day, ok FROM card_fetch WHERE shop_id=?", (shop_id,)):
+            fetch_ok[r["day"]] = bool(r["ok"])
+            if not r["ok"]:
+                fetch_bad.add(r["day"])
 
     # 每块码表：今天这次填之前最后一条读数（不是「昨天」——隔几天才填也对得上）
     reads, prev_of, read_at, ever = {}, {}, {}, set()
@@ -2151,7 +2194,8 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
         elif not got and prov == "manual":
             status = "只抄表（无卡头）"
         elif not got:
-            status = "卡头窗口内没有数据"
+            # 取数失败和「机器没玩」要分开：失败过的日子单独报，别让人以为没营业
+            status = "卡头取数失败" if day in fetch_bad else "卡头窗口内没有数据"
         else:
             status = "正常"
 
@@ -2203,9 +2247,11 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             "diff_all": round(sum(r["diff"] for r in rows if r["diff"] is not None), 1),
             "diff_ok": round(sum(r["diff"] for r in ok if r["diff"] is not None), 1),
             "warn": len([r for r in rows if r["status"] in
-                         ("码表比昨天小", "第一次填", "今天还没填", "卡头窗口内没有数据")
+                         ("码表比昨天小", "第一次填", "今天还没填", "卡头窗口内没有数据",
+                          "卡头取数失败")
                          or r["status"].startswith("窗口内有")]),
             "unfilled": len([r for r in rows if r["status"] == "今天还没填"]),
+            "fetch_failed": len([r for r in rows if r["status"] == "卡头取数失败"]),
             "big": len([r for r in rows if r["diff"] is not None and abs(r["diff"]) >= 1000]),
         },
     }
@@ -3066,6 +3112,7 @@ def api_overview(day: str) -> dict:
             "filled": max(0, s.get("total", sh["units"]) - s.get("unfilled", 0)),
             "first": st.get("第一次填", 0),
             "nocards": st.get("卡头今天没有数据", 0) + st.get("卡头窗口内没有数据", 0),
+            "fetchfail": st.get("卡头取数失败", 0),
             "back": st.get("码表比昨天小", 0),
             "manual": st.get("只抄表（无卡头）", 0),
             "max_diff": max(diffs, key=abs) if diffs else None,

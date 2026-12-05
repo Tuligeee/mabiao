@@ -1189,8 +1189,9 @@ async function submitDay(btn) {
     toast('已提交 ' + filled.length + ' 台');
     setView('recon');
   } catch (e) {
-    $('saveHint').textContent = '取数失败，读数已保存';
-    toast(String(e.message || e), 'bad');
+    $('saveHint').textContent = '卡头没取到，读数已保存';
+    toast('读数已保存；卡头没取到，再点一次「提交」会自动补（'
+      + String(e.message || e) + '）', 'bad');
   } finally {
     btn.disabled = false;
     updateProgress();
@@ -1204,6 +1205,7 @@ const TONE = {
   '码表比昨天小': 'bad',           // 红：读数倒退，要人查
   '卡头窗口内没有数据': 'mute',     // 灰：宝点没数，不是错
   '卡头今天没有数据': 'mute',
+  '卡头取数失败': 'bad',           // 红：这天取数没成功，不是没营业
   '只抄表（无卡头）': 'mute',
   '第一次填': 'warn',
   '今天还没填': 'warn',
@@ -1301,7 +1303,8 @@ function renderRecon() {
   $('fMeta').textContent = manual
     ? `${rawN} 台已填 · 共 ${d.rows.length} 台 · 只抄表，不计算误差`
     : `${s.ok} 台可核对 · 含异常合计 ${fmt1(s.diff_all)} · 误差超千 ${s.big} 台`
-      + (s.unfilled ? ` · 未填 ${s.unfilled} 台` : '');
+      + (s.unfilled ? ` · 未填 ${s.unfilled} 台` : '')
+      + (s.fetch_failed ? ` · ${s.fetch_failed} 台卡头没取到` : '');
 
   // 锁定状态只作为提示显示，锁定/解锁按钮已下线
   const fz = d.frozen;
