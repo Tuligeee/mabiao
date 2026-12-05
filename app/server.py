@@ -504,18 +504,45 @@ class Baodian:
             "User-Agent": UA,
         }
 
+    # 宝点偶尔回空体或网关错误页（2026-12-05 22:51~23:28 连挂 5 家店，报
+    # 「Expecting value: line 1 column 1 (char 0)」）。一次抖动不该让一整天取不到数：
+    # 空体/非 JSON/5xx 重试两次，还不行就抛人话，别把 Python 异常甩给店长。
+    RETRY_WAIT = (0.6, 1.8)
+
     def post(self, path: str, body: dict, shop: dict) -> dict:
         import requests
         bs = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
-        h = self._headers(["jsonbody=" + bs])
-        h["XH-CUSTOMERID"] = shop["customerId"]
-        h["XH-SHOPID"] = shop["id"]
-        h["XH-TYPE"] = "11"
+        name = "/".join(path.strip("/").split("/")[-2:])   # coinoutplay/list 这种好认的
         s = requests.Session()
         s.trust_env = False
-        r = s.post(API + path, data=bs.encode(), headers=h,
-                   timeout=(8, 90), proxies={"http": None, "https": None})
-        return r.json()
+        last = "没有响应"
+        for attempt in range(3):
+            if attempt:
+                time.sleep(self.RETRY_WAIT[attempt - 1])
+            h = self._headers(["jsonbody=" + bs])
+            h["XH-CUSTOMERID"] = shop["customerId"]
+            h["XH-SHOPID"] = shop["id"]
+            h["XH-TYPE"] = "11"
+            try:
+                r = s.post(API + path, data=bs.encode(), headers=h,
+                           timeout=(8, 90), proxies={"http": None, "https": None})
+            except Exception as e:                 # 连不上/超时：同一套重试
+                last = "%s: %s" % (type(e).__name__, str(e)[:60])
+                continue
+            if r.status_code in (401, 403):
+                raise RuntimeError(
+                    "宝点登录态失效（HTTP %d）：在页面上重新登录宝点后再提交" % r.status_code)
+            if r.status_code != 200:
+                last = "HTTP %d，返回 %d 字节" % (r.status_code, len(r.content or b""))
+                continue
+            if not (r.content or b"").strip():
+                last = "返回空响应（HTTP 200，0 字节）"
+                continue
+            try:
+                return r.json()
+            except ValueError:
+                last = "返回不是 JSON（HTTP 200，%d 字节）" % len(r.content or b"")
+        raise RuntimeError("宝点接口 %s 暂时不可用：%s（已重试 3 次）" % (name, last))
 
     # --- 两个口径 ---
     def fetch_up(self, shop: dict, day: str) -> list:

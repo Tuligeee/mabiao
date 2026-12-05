@@ -827,7 +827,7 @@ def t_crossday_fetch():
             if "consumption/details" in path:
                 return {"listData": [{"commId": "C995", "actualNativeCoinNum": 100,
                                       "actualGiveCoinNum": 20}]}
-            if "sport_integral_summary" in path:
+            if "sport_integral_log" in path:
                 return {"listData": [{"commId": "C995", "integralQuantity": 300}]}
             if "payout/tickets/log" in path:
                 return {"listData": [{"commId": "C995", "amount": 50}]}
@@ -1069,6 +1069,96 @@ def t_unfilled_meta():
     eq(r2["last_fill"], None, "没填过就没有上次")
 
 
+# ============================================== 宝点接口：空响应要重试，报错要人话
+class _FakeResp:
+    def __init__(self, content, status=200):
+        self.content = content
+        self.status_code = status
+
+    def json(self):
+        return json.loads(self.content.decode("utf-8"))
+
+
+def _with_fake_bd(seq, fn, calls=None):
+    """把 requests.Session.post 换成按 seq 依次返回的假实现。
+
+    calls 传一个 dict 就能在异常之后仍读到调用次数。
+    """
+    import requests
+    calls = calls if calls is not None else {}
+    calls["n"] = 0
+
+    def fake(self, url, **kw):
+        i = calls["n"]
+        calls["n"] += 1
+        item = seq[min(i, len(seq) - 1)]
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    orig = requests.Session.post
+    requests.Session.post = fake
+    try:
+        return fn()
+    finally:
+        requests.Session.post = orig
+
+
+def t_bd_post_retry():
+    """空体/网关页重试两次；一直不通要给人话，不是 Python 异常。"""
+    import requests
+    bd = object.__new__(S.Baodian)
+    bd.d = {"token": "t"}
+    shop = {"id": "s1", "customerId": "c1"}
+
+    def once():
+        return bd.post("/x/coinoutplay/list", {}, shop)
+
+    calls = {}
+    out = _with_fake_bd([_FakeResp(b""), _FakeResp(b'{"listData":[1]}')], once, calls)
+    eq(calls["n"], 2, "空体一次后重试成功")
+    eq(out["listData"], [1], "拿到重试后的数据")
+
+    def always_empty():
+        return bd.post("/x/coinoutplay/list", {}, shop)
+
+    err = ""
+    try:
+        _with_fake_bd([_FakeResp(b"")], always_empty)
+    except Exception as e:
+        err = str(e)
+    assert "暂时不可用" in err, "空响应要报人话，实际：%r" % err
+    assert "Expecting value" not in err, "不能再把 JSON 解析异常甩出来"
+
+    def timeout_then_ok():
+        return bd.post("/x/coinoutplay/list", {}, shop)
+
+    calls2 = {}
+    out2 = _with_fake_bd([requests.exceptions.ReadTimeout("t"),
+                          _FakeResp(b'{"listData":[]}')], timeout_then_ok, calls2)
+    eq(calls2["n"], 2, "超时一次后重试成功")
+    eq(out2["listData"], [], "重试拿到空列表")
+
+
+def t_bd_post_auth():
+    """401/403 不重试，直接提示重新登录。"""
+    bd = object.__new__(S.Baodian)
+    bd.d = {"token": "t"}
+    shop = {"id": "s1", "customerId": "c1"}
+
+    def boom():
+        return bd.post("/x/coinoutplay/list", {}, shop)
+
+    err = ""
+    calls = {}
+    try:
+        _with_fake_bd([_FakeResp(b"", 401)], boom, calls)
+    except Exception as e:
+        err = str(e)
+    eq(calls["n"], 1, "401 不重试")
+    assert "登录态失效" in err, "401 要给登录提示，实际：%r" % err
+
+
 CASES = [
     ("门店编号与机台编码自动分配", t_shops),
     ("加机台后老 P 位不变", t_pos_stable),
@@ -1123,6 +1213,8 @@ CASES = [
     ("窗口里补数缩到补的那天", t_week_base_snapshot),
     ("补填中间天后不双算", t_backfill_no_double),
     ("未填机台带上次填报", t_unfilled_meta),
+    ("宝点空响应要重试且报人话", t_bd_post_retry),
+    ("宝点 401 不重试、提示重登", t_bd_post_auth),
 ]
 
 
