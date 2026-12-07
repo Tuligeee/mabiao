@@ -571,7 +571,8 @@ class Baodian:
             if r.status_code in (401, 403):
                 miss(attempt, r.status_code, ms, r.content, ctype, "登录态失效")
                 raise RuntimeError(
-                    "宝点登录态失效（HTTP %d）：在页面上重新登录宝点后再提交" % r.status_code)
+                    "宝点登录态失效（HTTP %d）：过一会儿再点一次「提交」即可；"
+                    "一直不行就联系总部重新登录宝点" % r.status_code)
             if r.status_code != 200:
                 last = miss(attempt, r.status_code, ms, r.content, ctype)
                 continue
@@ -635,15 +636,42 @@ _BD_ERR = None
 
 
 _BD_BY_SHOP: dict = {}
+# 每个缓存实例是照着哪份登录态建的：定时续期换了令牌就要重建，否则一直 401
+_BD_STAMP: dict = {}
+
+
+def _bd_sess_file(shop_id: str = "") -> str:
+    """这个店实际会用哪份登录态：本店那份没过期就用它，否则用总部那份。"""
+    own = meter_bd_file(shop_id)
+    if shop_id and os.path.exists(own):
+        d = _bd_read(own)
+        if float(d.get("exp") or 0) > time.time():
+            return own
+    return SHARED_BD_FILE
+
+
+def _bd_sess_stamp(path: str):
+    """登录态文件的指纹（改了文件就是新令牌）。"""
+    try:
+        st = os.stat(path)
+        return [int(st.st_mtime_ns), st.st_size]
+    except OSError:
+        return None
 
 
 def baodian(shop_id: str = "") -> Baodian:
     global _BD, _BD_ERR
     key = shop_id or ""
-    if key and key in _BD_BY_SHOP:
-        return _BD_BY_SHOP[key]
-    if not key and _BD is not None:
-        return _BD
+    cached = _BD_BY_SHOP.get(key) if key else _BD
+    stamp = _bd_sess_stamp(_bd_sess_file(key))
+    if cached is not None:
+        if not stamp or _BD_STAMP.get(key) == stamp:
+            return cached
+        # 盘上的登录态被定时续期换掉了：缓存里那个令牌已经被宝点作废，重建
+        if key:
+            _BD_BY_SHOP.pop(key, None)
+        else:
+            _BD = None
     try:
         bd = Baodian(key)
     except Exception as e:                      # 登录态失效
@@ -654,6 +682,7 @@ def baodian(shop_id: str = "") -> Baodian:
         _BD_BY_SHOP[key] = bd
     else:
         _BD = bd
+    _BD_STAMP[key] = stamp
     return bd
 
 

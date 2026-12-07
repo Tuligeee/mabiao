@@ -1204,6 +1204,39 @@ def t_bd_err_log():
     assert "sign" not in json.dumps(rec).lower(), "不能记签名"
 
 
+def t_bd_cache_reload():
+    """盘上登录态换了（定时续期）→ 缓存里的令牌作废，要重建，不能一直 401。"""
+    made = {"n": 0}
+
+    class Fake:
+        d = {"token": "t"}
+
+        def __init__(self, shop_id=""):
+            made["n"] += 1
+            self.n = made["n"]
+            self.token = "t%d" % self.n
+
+    orig_cls, orig_stamp = S.Baodian, S._bd_sess_stamp
+    stamp = [["m", 1]]
+    S.Baodian = Fake
+    S._bd_sess_stamp = lambda p: stamp[0]
+    S._BD_BY_SHOP.clear()
+    S._BD_STAMP.clear()
+    try:
+        b1 = S.baodian("sh-x")
+        b2 = S.baodian("sh-x")
+        assert b1 is b2, "盘上没换就复用同一个实例"
+        stamp[0] = ["m", 2]                 # 续期了
+        b3 = S.baodian("sh-x")
+        assert b3 is not b1, "盘上换了令牌要重建实例"
+        eq(made["n"], 2, "只重建一次")
+    finally:
+        S.Baodian = orig_cls
+        S._bd_sess_stamp = orig_stamp
+        S._BD_BY_SHOP.clear()
+        S._BD_STAMP.clear()
+
+
 CASES = [
     ("门店编号与机台编码自动分配", t_shops),
     ("加机台后老 P 位不变", t_pos_stable),
@@ -1262,6 +1295,7 @@ CASES = [
     ("宝点 401 不重试、提示重登", t_bd_post_auth),
     ("取数失败单独报状态", t_fetch_fail_status),
     ("取数失败日志一行一条", t_bd_err_log),
+    ("登录态续期后缓存要重建", t_bd_cache_reload),
 ]
 
 
