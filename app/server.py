@@ -641,13 +641,24 @@ _BD_STAMP: dict = {}
 
 
 def _bd_sess_file(shop_id: str = "") -> str:
-    """这个店实际会用哪份登录态：本店那份没过期就用它，否则用总部那份。"""
+    """这个店实际会用哪份登录态：本店那份没过期就用它，否则用 baodian_session 解析出的那份。
+
+    ⚠️ 不能想当然用 SHARED_BD_FILE：baodian_session 按候选顺序取第一个存在的文件，
+    服务器上可能命中 /opt/日报自动化_服务器部署包/.cache/session.json（2026-12-07 踩过，
+    盯错文件 → 扫码后仍以为没换）。这里直接问那个模块，和 Baodian 读的是同一份。
+    """
     own = meter_bd_file(shop_id)
     if shop_id and os.path.exists(own):
         d = _bd_read(own)
         if float(d.get("exp") or 0) > time.time():
             return own
-    return SHARED_BD_FILE
+    try:
+        if SHARED not in sys.path:
+            sys.path.insert(0, SHARED)
+        import baodian_session as BS
+        return BS.SESSION_FILE or SHARED_BD_FILE
+    except Exception:
+        return SHARED_BD_FILE
 
 
 def _bd_sess_stamp(path: str):

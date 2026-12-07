@@ -4140,7 +4140,16 @@ async function refreshBdState() {
 
 async function bdLoginClick() {
   const btn = $('conn');
-  if (btn.dataset.state === 'ok') { refreshBdState(); return; }
+  // 已连接时也给一个重新扫码的入口：不然“有效到 xx 但宝点已经踢了”这种情况没有出路
+  if (btn.dataset.state === 'ok') {
+    const tip = btn.title || '宝点已连接';
+    const again = await UI.confirm({
+      title: '宝点已连接',
+      body: tip + '。要重新扫码吗？',
+      okText: '扫码',
+    });
+    if (!again) { refreshBdState(); return; }
+  }
   btn.disabled = true;
   const old = $('connText').textContent;
   $('connText').textContent = '…';

@@ -2,21 +2,25 @@
 # -*- coding: utf-8 -*-
 """宝点云「纯 HTTP 登录」——不启动浏览器。
 
-背景（2026-10-21 抓包实测，详见 baodian skill `references/api-direct.md`）：
-  POST /customers/account/login/captcha  body {"codeid": "<客户端 uuid4>"}
-      -> {"data": "data:image/gif;base64,…"}        ← codeid 由**客户端**生成
-  POST /customers/account/login/pwd      body {"username","password","codeid","code"}
+2026-12-07 起改用 v2 验证码（宝点前端已切换，旧 v1 仍返图但 /login/pwd 不再认）：
+  POST /customers/account/login/captcha/v2  body {}
+      -> {"data": {"captchaId": "<64 位 hex>", "image": "data:image/gif;base64,…",
+                   "expiresIn": 120}}
+  POST /customers/account/login/pwd  body {"username","password","captchaId","code"}
       -> {"success": true, "data": {"token": {"accessToken": "eyJ…"}}}
-  两个接口都**不需要 XH-SIGN**；登录响应**无 Set-Cookie**
-  （cookie xuehua_admin_token 是前端 JS 自己写的）。
+  两个接口都**不需要 XH-SIGN**；登录响应**无 Set-Cookie**。
 
-实测收益：登录 83s（浏览器 + 滑块 + 12 次重试）→ 4s（纯 HTTP，OCR 重试 2~3 次）。
+旧协议（2026-10-21，已废弃，留档）：v1 是客户端自己生成 codeid，
+  POST /customers/account/login/captcha {"codeid": "<uuid4>"} -> {"data": "data:image/gif;…"}
+  POST /customers/account/login/pwd {"username","password","codeid","code"}
+  2026-12-07 起服务端只认 captchaId，旧字段一律回「验证码不正确或已过期」。
 
 ⚠️ 关键坑位：
-  1. codeid 每次都要新生成，一个 codeid 只用一次；认错就换号重新要图。
+  1. captchaId 一次一换、有效期 120 秒；认错就换一张重新要图。
   2. token 在 `data.token.accessToken`，**不是** `data.accessToken`。
   3. 验证码是 6 帧 GIF 动图，必须逐帧 OCR 投票（单帧容易错）。
   4. 拿到 token 后必须带 XH-SIGN 才能调数据接口（签名逻辑不在这里）。
+  5. 连续失败会被记次数（前端有 passwordRetrySeconds），别把 retries 调大。
 
 对外接口：
     http_login(cfg=None, retries=8) -> dict
@@ -223,8 +227,11 @@ def is_token_fresh(token: str | None, margin: int = 1800) -> bool:
     return bool(exp) and left > margin
 
 
-def http_login(cfg: dict | None = None, retries: int = 8, want_shops: bool = True) -> dict:
-    """纯 HTTP 登录。失败抛 RuntimeError（由调用方决定是否降级到浏览器）。"""
+def http_login(cfg: dict | None = None, retries: int = 4, want_shops: bool = True) -> dict:
+    """纯 HTTP 登录（v2 验证码）。失败抛 RuntimeError（由调用方决定是否降级到浏览器）。
+
+    retries 故意留小：宝点对连续失败有计时惩罚，试太多会把自己锁一会儿。
+    """
     cfg = cfg or load_config()
     bd = cfg["baodian"]
     username, password = bd["username"], bd["password"]
@@ -232,31 +239,34 @@ def http_login(cfg: dict | None = None, retries: int = 8, want_shops: bool = Tru
     last_error = "unknown"
 
     for attempt in range(1, retries + 1):
-        codeid = str(uuid.uuid4())
+        # 1) 要一张 v2 验证码：captchaId（64 位 hex）+ 动图 + 有效期
         try:
-            _, cap = _post("/customers/account/login/captcha", {"codeid": codeid})
+            _, cap = _post("/customers/account/login/captcha/v2", {})
         except Exception as exc:
             last_error = f"取验证码失败: {exc}"
             log(f"第{attempt}次 {last_error}")
             continue
 
-        data_uri = cap.get("data") or ""
-        if not isinstance(data_uri, str) or not data_uri.startswith("data:image"):
+        data = cap.get("data") or {}
+        captcha_id = (data.get("captchaId") or "") if isinstance(data, dict) else ""
+        image = (data.get("image") or "") if isinstance(data, dict) else ""
+        if not captcha_id or not isinstance(image, str) or not image.startswith("data:image"):
             last_error = f"验证码结构异常: {str(cap)[:120]}"
             log(f"第{attempt}次 {last_error}")
             continue
 
-        raw = base64.b64decode(data_uri.split(",", 1)[1])
+        raw = base64.b64decode(image.split(",", 1)[1])
         code, votes = _recognize_gif(raw)
         if not code:
             last_error = "OCR 置信不足"
             log(f"第{attempt}次 {last_error}")
             continue
 
+        # 2) 提交：字段是 captchaId（不是 codeid）
         try:
             _, payload = _post("/customers/account/login/pwd",
                                {"username": username, "password": password,
-                                "codeid": codeid, "code": code})
+                                "captchaId": captcha_id, "code": code})
         except Exception as exc:
             last_error = f"登录请求失败: {exc}"
             log(f"第{attempt}次 {last_error}")
@@ -265,8 +275,9 @@ def http_login(cfg: dict | None = None, retries: int = 8, want_shops: bool = Tru
         if not payload.get("success"):
             last_error = f"code={code!r} msg={payload.get('msg')!r}"
             log(f"第{attempt}次 {last_error}")
-            if "密码" in str(payload.get("msg") or ""):
-                raise RuntimeError(f"账号或密码错误，请检查 config.json：{payload.get('msg')}")
+            msg = str(payload.get("msg") or "")
+            if "密码" in msg and "验证码" not in msg:
+                raise RuntimeError(f"账号或密码错误，请检查 config.json：{msg}")
             continue
 
         token, token_obj = _pick_token(payload)

@@ -87,6 +87,10 @@ Environment=CWSJ_BASE=http://127.0.0.1:8789
 Environment=METER_PUBLIC_BASE={public}
 Environment=METER_SSO={sso}
 Environment=METER_LOGIN_PATH={login_path}
+# 读、写、扫码三边统一到同一个登录态文件（不设就会落到日报那份，扫码后看起来没生效）
+# BD_SESSION_FILE 给 baodian_login / bd_refresh 用；BAODIAN_SESSION_FILE 给 _shared/baodian_session 用
+Environment=BD_SESSION_FILE={bd_session}
+Environment=BAODIAN_SESSION_FILE={bd_session}
 ExecStart=/usr/bin/python3 {dir}/server.py
 Restart=always
 RestartSec=3
@@ -152,7 +156,8 @@ def main():
     # 4) systemd 单元
     unit = UNIT.format(label="正式" if name == "prod" else "测试",
                        dir=remote, port=t["port"], public=t["public"],
-                       sso=t.get("sso", "0"), login_path=t.get("login_path", ""))
+                       sso=t.get("sso", "0"), login_path=t.get("login_path", ""),
+                       bd_session=t.get("bd_session", "/opt/taocan/.cache/session.json"))
     sftp = c.open_sftp()
     with sftp.open("/etc/systemd/system/%s.service" % t["service"], "w") as f:
         f.write(unit)

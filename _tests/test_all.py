@@ -1237,6 +1237,44 @@ def t_bd_cache_reload():
         S._BD_STAMP.clear()
 
 
+def t_login_v2():
+    """宝点登录要走 v2 验证码：提交 captchaId，绝不能再带 codeid。"""
+    import base64 as _b64
+
+    import baodian_login as BL
+
+    gif = _b64.b64encode(b"GIF89a").decode()
+    calls = []
+
+    def fake_post(path, body, *a, **kw):
+        calls.append((path, dict(body or {})))
+        if path.endswith("/captcha/v2"):
+            return 200, {"success": True,
+                         "data": {"captchaId": "a" * 64,
+                                  "image": "data:image/gif;base64," + gif,
+                                  "expiresIn": 120}}
+        if path.endswith("/login/pwd"):
+            ok = "captchaId" in body and "codeid" not in body
+            return 200, {"success": ok, "data": {"token": {"accessToken": "a.b.c"}}}
+        return 200, {}
+
+    orig_post, orig_ocr = BL._post, BL._recognize_gif
+    BL._post = fake_post
+    BL._recognize_gif = lambda raw: ("abcd", {"abcd": 6})
+    try:
+        res = BL.http_login(cfg={"baodian": {"username": "u", "password": "p"}},
+                            retries=2, want_shops=False)
+        eq(res["token"], "a.b.c", "要拿到 token")
+        paths = [c[0] for c in calls]
+        assert any(p.endswith("/captcha/v2") for p in paths), "要走 v2 取验证码"
+        assert not any(p.endswith("/login/captcha") for p in paths), "不能再打旧 v1 接口"
+        pwd = [c[1] for c in calls if c[0].endswith("/login/pwd")][0]
+        eq(pwd.get("captchaId"), "a" * 64, "登录要带 captchaId")
+        assert "codeid" not in pwd, "不能再带 codeid"
+    finally:
+        BL._post, BL._recognize_gif = orig_post, orig_ocr
+
+
 CASES = [
     ("门店编号与机台编码自动分配", t_shops),
     ("加机台后老 P 位不变", t_pos_stable),
@@ -1296,6 +1334,7 @@ CASES = [
     ("取数失败单独报状态", t_fetch_fail_status),
     ("取数失败日志一行一条", t_bd_err_log),
     ("登录态续期后缓存要重建", t_bd_cache_reload),
+    ("宝点登录走 v2 验证码", t_login_v2),
 ]
 
 
