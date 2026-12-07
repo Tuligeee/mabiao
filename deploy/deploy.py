@@ -162,6 +162,8 @@ def main():
     with sftp.open("/etc/systemd/system/%s.service" % t["service"], "w") as f:
         f.write(unit)
     sftp.close()
+    # 刚写完单元必须 reload，否则 restart 用的还是旧单元（环境变量改了也不生效）
+    run("systemctl daemon-reload")
 
     # 5) 证书监控（只给正式）
     if t["cert_watch"]:
