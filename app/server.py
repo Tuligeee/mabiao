@@ -2240,8 +2240,15 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             #            只计中奖 → 中奖 = 总出珠（不用一币几珠）
             snap_incl = rd["out_incl_snap"] if rd and rd["out_incl_snap"] is not None else None
             out_incl = brand_out_incl(u_brand) if snap_incl is None else bool(snap_incl)
-            paid_beads = (tin * per_coin) if (out_incl and tin is not None and per_coin) else None
-            if out_incl:
+            # 这台机的玩法里有没有「投币」这一项（投珠出珠/投珠出卡玩法、或品牌不显示投币 → 没有）
+            # 没有投币就没有首出珠，总出珠本身就是中奖；不能因为算不出一币几珠就整列留空
+            has_coin = ("in_r" in MODE_FIELDS[brand_mode(u_brand)] and not brand_hide_in(u_brand))
+            per_eff = None
+            paid_beads = None
+            if out_incl and has_coin:
+                # 一币几珠没配时按 1 币 1 珠（塔兰/潮弹社实测首出 ≈ 1:1，2026-11-26）
+                per_eff = per_coin or 1.0
+                paid_beads = (tin * per_eff) if tin is not None else None
                 win = (d_out - paid_beads) if (d_out is not None and paid_beads is not None) else None
             else:
                 win = d_out
@@ -2260,7 +2267,8 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
                 cost_rate = (d_cards * cardv) / (keep * bead)
             p_metrics = {
                 "coins": tin, "coins_norm": tin, "unit": DEFAULT_UNIT, "out_incl": out_incl,
-                "per_coin": per_coin, "paid": paid_beads,
+                "has_coin": bool(has_coin), "per_coin": per_coin, "per_coin_eff": per_eff,
+                "paid": paid_beads,
                 "tokens": d_tokens, "out": d_out, "cards": d_cards,
                 "win": win, "keep": keep, "rate": rate_p, "profit": profit,
                 "card_rate": card_rate, "cost_rate": cost_rate,

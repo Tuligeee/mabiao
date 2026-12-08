@@ -1659,13 +1659,23 @@ function reconColumns(rows, pach, mode = 'page') {
     if (hasF('p_out')) {
       cols.push({ key: 'win', label: '中奖出珠', cls: 'num', text: (r) => num(pm(r).win) });
     }
+    // 返珠率 = 中奖出珠 ÷ 码表投珠；没有投珠（老四字段外的玩法）就不出这一列
+    if (hasF('p_tokens') && hasF('p_out')) {
+      cols.push({
+        key: 'return_rate', label: '返珠率', cls: 'num', raw: true,
+        text: (r) => pct(pm(r).rate),
+      });
+    }
     if (hasF('p_cards')) {
       cols.push({ key: 'cards', label: '码表出卡', cls: 'num', text: (r) => num(r.raw_cards != null ? r.raw_cards : pm(r).cards) });
     }
-    cols.push({
-      key: 'diff', label: '收币误差', cls: 'num lead', text: (r) => num(r.diff),
-      bad: (r) => r.diff !== null && Math.abs(r.diff) > diffTol(),
-    });
+    // 没有投币数的机台（投珠出珠玩法 / 品牌不显示投币）：收币误差不适用，整列不出现
+    if ((rows || []).some((r) => r.meter != null || r.meter_in != null)) {
+      cols.push({
+        key: 'diff', label: '收币误差', cls: 'num lead', text: (r) => num(r.diff),
+        bad: (r) => r.diff !== null && Math.abs(r.diff) > diffTol(),
+      });
+    }
     if (hasF('p_cards') && hasF('p_out')) {
       cols.push({
         key: 'card_rate', label: '出卡率', cls: 'num', raw: true,
@@ -3247,7 +3257,7 @@ function shopParamsBlock() {
   };
   const iBead = mk('珠值（元/珠）', 'bead_value', v.bead_value, '留空');
   const iCard = mk('卡值（元/张）', 'card_value', v.card_value, '留空');
-  const iPer = mk('一币几珠', 'beads_per_coin', v.beads_per_coin, '例 3');
+  const iPer = mk('一币几珠', 'beads_per_coin', v.beads_per_coin, '默认 1');
   const b = el('button', 'btn btn--sm btn--primary', '保存参数');
   b.type = 'button';
   b.addEventListener('click', async () => {

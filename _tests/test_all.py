@@ -415,6 +415,7 @@ def t_four_fields_win():
 
 
 def t_three_fields_no_win():
+    """投珠出珠玩法（没有投币计数器）：没有首出珠，总出珠就是中奖出珠。"""
     sid = mk_shop("测试店-三字段")
     S.save_brand_flags({"brand": "巳", "mode": "bead_out_card", "unit": "coin", "per_coin": None})
     uid = mk_unit(sid, "巳双胞胎弹珠机-001", brand="巳")
@@ -422,7 +423,32 @@ def t_three_fields_no_win():
     put_reading(sid, uid, "2026-06-02", p_tokens=300, p_out=280, p_cards=30)
     r, _ = row_of(sid, "2026-06-02", "巳双胞胎弹珠机-001")
     eq(r["fields"], ["p_tokens", "p_out", "p_cards"], "三字段玩法")
-    eq(r["p"]["win"], None, "没有投币就不算中奖出珠")
+    eq(r["p"]["win"], 190, "没有投币：中奖出珠 = 总出珠增量")
+    eq(r["p"]["keep"], 10, "实际收珠 = 投珠 200 - 中奖 190")
+    eq(round(r["p"]["rate"], 4), 0.95, "返珠率 = 中奖 190 / 投珠 200")
+
+
+def t_per_coin_default_one():
+    """四字段玩法没配一币几珠：按 1 币 1 珠算，不留空。"""
+    sid = mk_shop("测试店-一币一珠")
+    S.save_brand_flags({"brand": "亥", "mode": "swipe_bead_card", "unit": "coin", "per_coin": None})
+    uid = mk_unit(sid, "亥弹珠机-001", brand="亥")
+    put_reading(sid, uid, "2026-06-01", in_r=100, p_tokens=500, p_out=400, p_cards=10)
+    put_reading(sid, uid, "2026-06-02", in_r=200, p_tokens=1600, p_out=1500, p_cards=20)
+    r, _ = row_of(sid, "2026-06-02", "亥弹珠机-001")
+    eq(r["p"]["win"], 1100 - 100 * 1, "没配一币几珠：首出按 1 币 1 珠")
+    eq(r["p"]["per_coin_eff"], 1.0, "实际生效的一币几珠")
+
+
+def t_coin_field_but_missing_reading():
+    """玩法里有投币、这天却没抄：算不出中奖，留空，不拿总出珠顶。"""
+    sid = mk_shop("测试店-投币漏抄")
+    S.save_brand_flags({"brand": "戌", "mode": "swipe_bead_card", "unit": "coin", "per_coin": 5})
+    uid = mk_unit(sid, "戌弹珠机-001", brand="戌")
+    put_reading(sid, uid, "2026-06-01", p_tokens=500, p_out=400, p_cards=10)
+    put_reading(sid, uid, "2026-06-02", p_tokens=1600, p_out=1500, p_cards=20)
+    r, _ = row_of(sid, "2026-06-02", "戌弹珠机-001")
+    eq(r["p"]["win"], None, "投币没抄：中奖留空")
 
 
 def t_snapshot_per_coin():
@@ -1404,7 +1430,9 @@ CASES = [
     ("合并后历史归属跟着搬", t_merge_keeps_history),
     ("共用码表基准取整台机", t_shared_reading_family),
     ("四字段玩法算中奖出珠", t_four_fields_win),
-    ("三字段玩法不算中奖出珠", t_three_fields_no_win),
+    ("三字段玩法：总出珠就是中奖", t_three_fields_no_win),
+    ("没配一币几珠按 1 算", t_per_coin_default_one),
+    ("投币没抄则中奖留空", t_coin_field_but_missing_reading),
     ("改一币几珠不影响历史", t_snapshot_per_coin),
     ("只计中奖的机器中奖=总出珠", t_out_only_win),
     ("出卡率与成本率", t_card_and_cost_rate),
