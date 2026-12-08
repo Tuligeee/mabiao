@@ -724,7 +724,6 @@ function photoBox(row, shopId, day, poi, ro) {
   file.accept = 'image/*';
   // 不写 capture：交给手机自己弹「拍照 / 相册 / 文件」，店长自己选
   file.hidden = true;
-
   const paint = () => {
     const live = row.photos.filter((p) => !p.expired);
     const last = live[live.length - 1];
@@ -759,10 +758,8 @@ function photoBox(row, shopId, day, poi, ro) {
 
   btn.addEventListener('click', () => file.click());
 
-  file.addEventListener('change', async () => {
-    const f = file.files && file.files[0];
-    file.value = '';
-    if (!f) return;
+  // 上传一张（选文件、粘贴截图都走这里）
+  const put = async (f) => {
     btn.disabled = true;
     const old = lbl.textContent;
     setLabel('上传中');
@@ -777,13 +774,57 @@ function photoBox(row, shopId, day, poi, ro) {
     } finally {
       btn.disabled = false;
     }
+  };
+
+  file.addEventListener('change', async () => {
+    const f = file.files && file.files[0];
+    file.value = '';
+    if (f) await put(f);
   });
+
+  // Ctrl+V 粘贴截图（任务平台同款）：先点一下这台机的照片格，再粘贴，不用先存文件
+  if (!ro) {
+    btn.title = '选图片；或先点一下这里，再按 Ctrl+V 粘贴截图';
+    box.addEventListener('pointerdown', () => { pasteBox = box; });
+    box.addEventListener('focusin', () => { pasteBox = box; });
+    box.__paste = async (files) => {
+      for (let i = 0; i < files.length; i++) await put(files[i]);
+    };
+  }
 
   box.appendChild(thumb);
   if (!ro) box.appendChild(btn);   // 只读的日期不给拍照按钮，照片照样能点开看
   if (!ro) box.appendChild(file);
   return box;
 }
+
+// 当前要接收粘贴的那一格（最后点过/聚焦过的照片框）
+let pasteBox = null;
+
+/* 全局粘贴：剪贴板里是图 → 传到刚点过的照片格；纯文字照常进输入框，不拦 */
+document.addEventListener('paste', (e) => {
+  const cd = e.clipboardData;
+  if (!cd || !cd.items) return;
+  const files = [];
+  for (let i = 0; i < cd.items.length; i++) {
+    const it = cd.items[i];
+    if (it.kind === 'file' && /^image\//.test(it.type || '')) {
+      const f = it.getAsFile();
+      if (f) files.push(f);
+    }
+  }
+  if (!files.length) return;                      /* 没有图：交给浏览器默认行为 */
+  if (_viewer) return;                            /* 正在看大图，不接管 */
+  const live = (b) => b && document.body.contains(b) && b.getClientRects().length && b.__paste;
+  const usable = Array.prototype.filter.call(document.querySelectorAll('.pic'), live);
+  const host = live(pasteBox) ? pasteBox : (usable.length === 1 ? usable[0] : null);
+  if (!host) {
+    toast('先点一下要传照片的那台机，再按 Ctrl+V');
+    return;
+  }
+  e.preventDefault();
+  host.__paste(files);
+});
 
 /* ------------------------------------------------------------ 看大图 */
 let _viewer = null;
