@@ -756,7 +756,12 @@ function photoBox(row, shopId, day, poi, ro) {
   thumb.appendChild(img);
   thumb.appendChild(badge);
 
-  btn.addEventListener('click', () => file.click());
+  btn.addEventListener('click', () => {
+    // 电脑上先「选中」这一格（给粘贴用），再点一下才开选图框；
+    // 手机上还是点一下直接拍照/选图，不多一步（2026-12-08）
+    if (!isPhone() && pickedBox !== box) { markTarget(box, true); return; }
+    file.click();
+  });
 
   // 上传一张（选文件、粘贴截图都走这里）
   const put = async (f) => {
@@ -782,11 +787,11 @@ function photoBox(row, shopId, day, poi, ro) {
     if (f) await put(f);
   });
 
-  // Ctrl+V 粘贴截图（任务平台同款）：先点一下这台机的照片格，再粘贴，不用先存文件
+  // Ctrl+V 粘贴截图（任务平台同款）：鼠标停在这一格、或点一下选中，再粘贴，不用先存文件
   if (!ro) {
-    btn.title = '选图片；或先点一下这里，再按 Ctrl+V 粘贴截图';
-    box.addEventListener('pointerdown', () => { pasteBox = box; });
-    box.addEventListener('focusin', () => { pasteBox = box; });
+    btn.title = '选图片；或点一下选中这格，再按 Ctrl+V 粘贴截图';
+    box.addEventListener('pointerenter', () => { markTarget(box, false); });
+    box.addEventListener('focusin', () => { markTarget(box, false); });
     box.__paste = async (files) => {
       for (let i = 0; i < files.length; i++) await put(files[i]);
     };
@@ -798,8 +803,20 @@ function photoBox(row, shopId, day, poi, ro) {
   return box;
 }
 
-// 当前要接收粘贴的那一格（最后点过/聚焦过的照片框）
+// 当前要接收粘贴的那一格：点选优先；没点选时用鼠标停的那一格
 let pasteBox = null;
+let pickedBox = null;
+
+function markTarget(box, picked) {
+  if (!picked && pickedBox) return;          // 已经点选了某格，悬停不改目标
+  pasteBox = box;
+  if (!picked) return;
+  const all = document.querySelectorAll('.pic.is-target');
+  for (let i = 0; i < all.length; i++) all[i].classList.remove('is-target');
+  box.classList.add('is-target');
+  pickedBox = box;
+  toast('已选中这格：按 Ctrl+V 粘贴截图；再点一下可以选文件');
+}
 
 /* 全局粘贴：剪贴板里是图 → 传到刚点过的照片格；纯文字照常进输入框，不拦 */
 document.addEventListener('paste', (e) => {
@@ -819,7 +836,7 @@ document.addEventListener('paste', (e) => {
   const usable = Array.prototype.filter.call(document.querySelectorAll('.pic'), live);
   const host = live(pasteBox) ? pasteBox : (usable.length === 1 ? usable[0] : null);
   if (!host) {
-    toast('先点一下要传照片的那台机，再按 Ctrl+V');
+    toast('先点一下（或把鼠标停在那台机上），再按 Ctrl+V');
     return;
   }
   e.preventDefault();
