@@ -1426,7 +1426,12 @@ def fetch_jingjian_day(shop_id: str, day: str, day_to: str = "") -> dict:
         seq[r["machine"]] = i
         r["seq"] = i
     with conn() as c:
-        c.execute("DELETE FROM machine_daily WHERE shop_id=? AND day=?", (shop_id, dst))
+        # 按区间取时，窗口里原来的逐日行先清掉，否则合计会算两遍
+        if dst != day:
+            c.execute("DELETE FROM machine_daily WHERE shop_id=? AND day BETWEEN ? AND ?",
+                      (shop_id, day, dst))
+        else:
+            c.execute("DELETE FROM machine_daily WHERE shop_id=? AND day=?", (shop_id, dst))
         for r in rows:
             if not r["machine"]:
                 continue
@@ -1588,6 +1593,10 @@ def fetch_day(shop_id: str, day: str, day_to: str = "") -> dict:
 
     ts = now()
     with conn() as c:
+        # 按区间取时，窗口里原来的逐日行（以前取过/修正过）要先清掉，否则合计会算两遍
+        if dst != day:
+            c.execute("DELETE FROM card_daily WHERE shop_id=? AND day BETWEEN ? AND ?",
+                      (shop_id, day, dst))
         for cid in set(U) | set(B) | set(R) | set(C):
             u = U.get(cid, (0, 0, 0, 0))
             bq = B.get(cid, 0.0)
@@ -1934,8 +1943,20 @@ def recon_unfreeze(shop_id: str, day: str) -> dict:
     return {"ok": True}
 
 
+def in_multi_window(shop_id: str, day: str) -> bool:
+    """这一天有没有被并进「跨几天一起填」的窗口：那天或之后有读数的起点早于这天。
+
+    周填的卡头是整段合计，单独重取某一天会把这天算两遍，所以这天不能点「跨天修正」。
+    """
+    with conn() as c:
+        return c.execute(
+            "SELECT 1 FROM readings WHERE shop_id=? AND day>=? AND win_from IS NOT NULL "
+            "AND win_from<? LIMIT 1", (shop_id, day, day)).fetchone() is not None
+
+
 def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
     frz = frozen_info(shop_id, day)
+    crossday_ok = not in_multi_window(shop_id, day)
     if frz:
         with conn() as c:
             rows = [json.loads(r["payload"]) for r in c.execute(
@@ -1945,7 +1966,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             rows = [r for r in rows if (r.get("kind") or "pusher") == kind]
         ok = [r for r in rows if r["status"] in ("正常", "有误差")]
         return {
-            "day": day, "rows": rows, "frozen": frz, "tol": DIFF_TOL,
+            "day": day, "rows": rows, "frozen": frz, "tol": DIFF_TOL, "crossday_ok": crossday_ok,
             "summary": {
                 "total": len(rows), "ok": len(ok),
                 "diff_all": round(sum(r["diff"] for r in rows if r["diff"] is not None), 1),
@@ -2318,6 +2339,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
         "rows": rows,
         "frozen": None,
         "tol": DIFF_TOL,
+        "crossday_ok": crossday_ok,
         "summary": {
             "total": len(rows),
             "ok": len(ok),
@@ -4867,11 +4889,7 @@ def api_recon_crossday(b) -> dict:
         raise RuntimeError("门店只能修正今天和昨天")
     if frozen_info(sid, day):
         raise RuntimeError("这天已冻结，先解冻再修正")
-    with conn() as c:
-        multi = c.execute("SELECT 1 FROM readings WHERE shop_id=? AND day=? "
-                          "AND win_from IS NOT NULL AND win_from<? LIMIT 1",
-                          (sid, day, day)).fetchone()
-    if multi:
+    if in_multi_window(sid, day):
         # 周填的日子，卡头是按整段一次取的合计；单独重取某一天会把合计拆坏
         raise RuntimeError("这天是跨几天一起填的（卡头按整段合计），不能单天重取；"
                            "要重算请让门店重新提交这一天")

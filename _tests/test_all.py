@@ -992,6 +992,84 @@ def t_fetch_window_days():
         S.fetch_day = orig
 
 
+def t_range_replaces_days():
+    """按区间取时，窗口里原来的逐日行要清掉，否则合计算两遍。"""
+    import types
+    fake = types.ModuleType("jingjian")
+    fake.DEFAULT_BASE = "http://fake"
+    fake.day_consoles = lambda base, shop, day, chain="", day_to="": [
+        {"machine": "区弹珠机-001", "pos": 1, "console_id": "c1", "coins": 900,
+         "count": 9, "out_coins": 0, "winning": 0},
+    ]
+    sys.modules["jingjian"] = fake
+    try:
+        sid = mk_shop("测试店-区间覆盖", provider="jingjian", jj_base="http://fake", jj_shop="23738")
+        with S.conn() as c:
+            for d in ("2026-11-30", "2026-12-01", "2026-12-02"):
+                c.execute("INSERT OR REPLACE INTO machine_daily(shop_id,day,machine_name,coins,"
+                          "play_count,fetched_at) VALUES(?,?,?,?,?,?)",
+                          (sid, d, "区弹珠机-001", 100, 1, S.now()))
+        S.fetch_day(sid, "2026-11-30", "2026-12-02")
+        with S.conn() as c:
+            got = [dict(x) for x in c.execute(
+                "SELECT day, coins FROM machine_daily WHERE shop_id=? ORDER BY day", (sid,))]
+        eq([x["day"] for x in got], ["2026-12-02"], "只留最后一天一行")
+        eq(got[0]["coins"], 900, "落的是整段合计")
+    finally:
+        sys.modules.pop("jingjian", None)
+
+    class FakeBd:
+        def shops(self):
+            return [{"shopName": "测试店-区间覆盖-宝点", "id": "BD-9001"}]
+
+        def fetch_up(self, shop, day, day_to=""):
+            return [{"commId": "C900", "actualNativeCoinNum": 700, "giveCoinA": 0,
+                     "giveCoinB": 0, "deviceName": "宝点机"}]
+
+        def fetch_down(self, shop, day, day_to=""):
+            return []
+
+        def fetch_tickets(self, shop, day, day_to=""):
+            return []
+
+        def fetch_coins(self, shop, day, day_to=""):
+            return []
+
+    orig = S.baodian
+    S.baodian = lambda sid="": FakeBd()
+    try:
+        sid = mk_shop("测试店-区间覆盖-宝点", provider="baodian")
+        with S.conn() as c:
+            for d in ("2026-11-30", "2026-12-01", "2026-12-02"):
+                c.execute("INSERT OR REPLACE INTO card_daily(shop_id,day,comm_id,up_native,up_give,"
+                          "up_a,up_b,down_qty,fetched_at) VALUES(?,?,?,?,0,0,0,0,?)",
+                          (sid, d, "C900", 100, S.now()))
+        S.fetch_day(sid, "2026-11-30", "2026-12-02")
+        with S.conn() as c:
+            got = [dict(x) for x in c.execute(
+                "SELECT day, up_native FROM card_daily WHERE shop_id=? ORDER BY day", (sid,))]
+        eq([x["day"] for x in got], ["2026-12-02"], "宝点也只留最后一天")
+        eq(got[0]["up_native"], 700, "宝点落整段合计")
+    finally:
+        S.baodian = orig
+
+
+def t_crossday_weekly_blocked():
+    """周填的日子不给点跨天修正：卡头是整段合计，单天重取会算两遍。"""
+    sid = mk_shop("测试店-跨天周填")
+    uid = mk_unit(sid, "跨弹珠机-001", brand="跨")
+    put_reading(sid, uid, "2026-09-01", in_r=10)
+    put_reading(sid, uid, "2026-09-08", in_r=80)
+    eq(S.recon(sid, "2026-09-08")["crossday_ok"], False, "周填窗口不能单天重取")
+    assert S.in_multi_window(sid, "2026-09-03"), "窗口中间那天也算被并进去"
+
+    daily = mk_shop("测试店-跨天日填")
+    u2 = mk_unit(daily, "跨弹珠机-002", brand="跨")
+    put_reading(daily, u2, "2026-09-07", in_r=10)
+    put_reading(daily, u2, "2026-09-08", in_r=80)
+    eq(S.recon(daily, "2026-09-08")["crossday_ok"], True, "日填照旧能修正")
+
+
 def t_fetch_window_range():
     """一周填一次：整段一次取合计，只落最后一天，不逐天写库。"""
     sid = mk_shop("测试店-周填区间")
@@ -1357,6 +1435,8 @@ CASES = [
     ("旧数据保持单日口径", t_week_legacy_single_day),
     ("提交只补上次填到今天", t_fetch_window_days),
     ("周填：一次取整段", t_fetch_window_range),
+    ("周填：不许单天重取", t_crossday_weekly_blocked),
+    ("区间取数覆盖旧逐日行", t_range_replaces_days),
     ("窗口里补数缩到补的那天", t_week_base_snapshot),
     ("补填中间天后不双算", t_backfill_no_double),
     ("未填机台带上次填报", t_unfilled_meta),

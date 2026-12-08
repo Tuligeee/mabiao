@@ -1287,9 +1287,11 @@ function renderRecon() {
   // 手机只填数据，不给导出入口
   if ($('btnExport')) $('btnExport').hidden = isPhone();
   if ($('btnCrossday')) {
+    // 跨天修正只给「一天一填」的日子：周填的卡头是整段合计，单天重取会把合计拆坏
     $('btnCrossday').hidden = isPhone()
       || (S.provider || 'baodian') !== 'baodian'
-      || !!(d && d.frozen);
+      || !!(d && d.frozen)
+      || !!(d && d.crossday_ok === false);
   }
   if (!d) return;
   const s = d.summary || {};
