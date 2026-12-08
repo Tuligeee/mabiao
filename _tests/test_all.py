@@ -498,7 +498,7 @@ def t_jingjian_fetch():
         {"machine": "未弹珠机-001", "coins": 4400, "count": 45},
         {"machine": "娃娃机-001", "coins": 300, "count": 3},
     ]
-    fake.day_consoles = lambda base, shop, day, chain="": [
+    fake.day_consoles = lambda base, shop, day, chain="", day_to="": [
         {"machine": "未弹珠机-001", "pos": 1, "console_id": "c1", "coins": 4400,
          "count": 45, "out_coins": 0, "winning": 0},
         {"machine": "娃娃机-001", "pos": 1, "console_id": "c2", "coins": 300,
@@ -681,20 +681,20 @@ def t_baodian_routing():
         def shops(self):
             return [{"shopName": "测试店-宝点取数", "id": "BD-Shop-1"}]
 
-        def fetch_up(self, shop, day):
+        def fetch_up(self, shop, day, day_to=""):
             calls.append("up")
             return [{"commId": "C800", "actualNativeCoinNum": 100, "actualGiveCoinNum": 20,
                      "giveCoinA": 0, "giveCoinB": 0, "deviceName": "宝点机-001"}]
 
-        def fetch_down(self, shop, day):
+        def fetch_down(self, shop, day, day_to=""):
             calls.append("blue")
             return [{"commId": "C800", "integralQuantity": 100, "consoleNo": "P1"}]
 
-        def fetch_tickets(self, shop, day):
+        def fetch_tickets(self, shop, day, day_to=""):
             calls.append("red")
             return [{"commId": "C800", "amount": 50, "consoleNo": "P1"}]
 
-        def fetch_coins(self, shop, day):
+        def fetch_coins(self, shop, day, day_to=""):
             calls.append("coin")
             return [{"commId": "C800", "amount": 2, "consoleNo": "P1"}]
 
@@ -955,17 +955,17 @@ def t_week_legacy_single_day():
 
 
 def t_fetch_window_days():
-    """提交时只补「上次填的次日 ~ 今天」；取过的日子不重复拉。"""
+    """日填：只补「上次填的次日 ~ 今天」；取过的日子不重复拉。"""
     sid = mk_shop("测试店-窗口补数")
     uid = mk_unit(sid, "窗弹珠机-001", brand="窗")
     attach_comm(sid, uid, "C960")
-    put_reading(sid, uid, "2026-09-01", in_r=10)
+    put_reading(sid, uid, "2026-09-07", in_r=10)
     put_reading(sid, uid, "2026-09-08", in_r=80)
     seen = []
 
-    def fake_fetch(shop_id, day):
-        seen.append(day)
-        S.card_fetch_set(shop_id, day, 1, 1)
+    def fake_fetch(shop_id, day, day_to=""):
+        seen.append(day_to or day)
+        S.card_fetch_set(shop_id, day_to or day, 1, 1)
         return {"up_rows": 1, "down_rows": 0,
                 "_up": [{"commId": "C960", "actualNativeCoinNum": 10, "deviceName": "窗机"}],
                 "_down": []}
@@ -974,15 +974,12 @@ def t_fetch_window_days():
     S.fetch_day = fake_fetch
     try:
         r = S.fetch_window(sid, "2026-09-08")
-        # 今天这段 09-02~09-08；顺手把上次第一次填的 09-01 也补上
-        eq(seen, ["2026-09-01"] + ["2026-09-%02d" % i for i in range(2, 9)], "补窗口 + 自愈")
-        eq(r["days"], 7, "窗口 7 天")
-        eq(r["fetched"], 8, "第一次全补（含上次首填那天）")
-        eq(r["repaired"], 1, "自愈补了 1 天")
+        eq(seen, ["2026-09-07", "2026-09-08"], "当天 + 自愈上次首填那天")
+        eq(r["days"], 1, "单日窗口")
         seen.clear()
         r2 = S.fetch_window(sid, "2026-09-08")
         eq(seen, [], "取过的日子不再拉")
-        eq(r2["skipped"], 8, "第二次全跳过")
+        eq(r2["skipped"], 2, "第二次全跳过")
         # 40 天没填：超过上限直接拒，别在提交里憋着
         put_reading(sid, uid, "2026-10-20", in_r=200)
         try:
@@ -991,6 +988,39 @@ def t_fetch_window_days():
             assert "上限" in str(e), "超上限要提示，实际 %r" % str(e)
         else:
             raise AssertionError("40 天窗口应该被拒")
+    finally:
+        S.fetch_day = orig
+
+
+def t_fetch_window_range():
+    """一周填一次：整段一次取合计，只落最后一天，不逐天写库。"""
+    sid = mk_shop("测试店-周填区间")
+    uid = mk_unit(sid, "周弹珠机-001", brand="周")
+    attach_comm(sid, uid, "C980")
+    put_reading(sid, uid, "2026-09-01", in_r=10)
+    put_reading(sid, uid, "2026-09-08", in_r=80)
+    calls = []
+
+    def fake_fetch(shop_id, day, day_to=""):
+        calls.append((day, day_to or day))
+        S.card_fetch_set(shop_id, day_to or day, 1, 1)
+        return {"up_rows": 1, "down_rows": 0, "_up": [], "_down": []}
+
+    orig = S.fetch_day
+    S.fetch_day = fake_fetch
+    try:
+        r = S.fetch_window(sid, "2026-09-08")
+        eq(calls, [("2026-09-02", "2026-09-08")], "整段一次取，不逐天")
+        eq(r["days"], 7, "窗口 7 天")
+        eq(r.get("range"), True, "走区间口径")
+        with S.conn() as c:
+            got = [x["day"] for x in c.execute(
+                "SELECT day FROM card_fetch WHERE shop_id=? AND ok=1 ORDER BY day", (sid,))]
+        eq(got, ["2026-09-%02d" % i for i in range(2, 9)], "窗口里每天都算取过")
+        calls.clear()
+        r2 = S.fetch_window(sid, "2026-09-08")
+        eq(calls, [], "同一窗口不再取")
+        eq(r2["fetched"], 0, "第二次全跳过")
     finally:
         S.fetch_day = orig
 
@@ -1326,6 +1356,7 @@ CASES = [
     ("周填：缺数不给半截数", t_week_missing),
     ("旧数据保持单日口径", t_week_legacy_single_day),
     ("提交只补上次填到今天", t_fetch_window_days),
+    ("周填：一次取整段", t_fetch_window_range),
     ("窗口里补数缩到补的那天", t_week_base_snapshot),
     ("补填中间天后不双算", t_backfill_no_double),
     ("未填机台带上次填报", t_unfilled_meta),

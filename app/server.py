@@ -586,26 +586,28 @@ class Baodian:
         raise RuntimeError("宝点接口 %s 暂时不可用：%s（已重试 3 次）" % (name, last))
 
     # --- 两个口径 ---
-    def fetch_up(self, shop: dict, day: str) -> list:
-        """机台消费币汇总 → 上币"""
+    def fetch_up(self, shop: dict, day: str, day_to: str = "") -> list:
+        """机台消费币汇总 → 上币（按区间取时是区间合计，一机一行）"""
+        end = day_to or day
         b = self.post("/reports/report/shop/coinoutplay/list", {
             "paging": {"page": 0, "limit": 1000, "sort": "asc", "sortField": "CreateTime",
-                       "filters": [{"field": "CreateTime", "value": f"{day} ~ {day}",
+                       "filters": [{"field": "CreateTime", "value": f"{day} ~ {end}",
                                     "operator": 0, "relation": 0, "fieldType": 1}]},
             "memberLevelIds": []}, shop)
         return b.get("listData") or []
 
-    def fetch_down(self, shop: dict, day: str) -> list:
+    def fetch_down(self, shop: dict, day: str, day_to: str = "") -> list:
         """机台获分明细 → 下币（逐笔）。
 
         不用「获分汇总」：它只有整天准，任何非整天窗口（06 点切、按小时）都会
         串数——潍坊 12-02 00~05:59 汇总给 25.31 万，明细只有 5 万（2026-12-02 实测）。
         """
+        end = day_to or day
         out, page = [], 0
         while page < 20:
             b = self.post("/terminals/backend/sport/get/sport_integral_log/list", {
                 "page": page, "limit": 20000, "sortField": "CreateTime", "sort": "asc",
-                "filters": [{"field": "CreateTime", "value": f"{day} ~ {day}",
+                "filters": [{"field": "CreateTime", "value": f"{day} ~ {end}",
                              "operator": 0, "relation": 0, "fieldType": 1}]}, shop)
             rows = b.get("listData") or []
             out += rows
@@ -614,20 +616,20 @@ class Baodian:
             page += 1
         return out
 
-    def fetch_tickets(self, shop: dict, day: str) -> list:
+    def fetch_tickets(self, shop: dict, day: str, day_to: str = "") -> list:
         """机台获票记录-按设备汇总 → 红彩票（valueType 2 实物 / 5 电子）"""
         b = self.post("/terminals/machinereport/payout/tickets/summary", {
             "page": 0, "limit": 1000, "sortField": "amount", "sort": "desc",
             "filters": [{"field": "CreateTime", "fieldType": 1, "operator": 0,
-                         "relation": 0, "value": f"{day} ~ {day}"}]}, shop)
+                         "relation": 0, "value": f"{day} ~ {day_to or day}"}]}, shop)
         return b.get("listData") or []
 
-    def fetch_coins(self, shop: dict, day: str) -> list:
+    def fetch_coins(self, shop: dict, day: str, day_to: str = "") -> list:
         """机台获币记录-按设备汇总 → 电子币/实物币"""
         b = self.post("/terminals/machinereport/payout/coins/summary", {
             "page": 0, "limit": 1000, "sortField": "amount", "sort": "desc",
             "filters": [{"field": "CreateTime", "fieldType": 1, "operator": 0,
-                         "relation": 0, "value": f"{day} ~ {day}"}]}, shop)
+                         "relation": 0, "value": f"{day} ~ {day_to or day}"}]}, shop)
         return b.get("listData") or []
 
 
@@ -1404,14 +1406,18 @@ def units_of(shop_id: str, active_only: bool = True, kind: str | None = None,
 
 
 # ---------------------------------------------------------------- 取数
-def fetch_jingjian_day(shop_id: str, day: str) -> dict:
-    """鲸舰店：拉机台投币额，落 machine_daily。"""
+def fetch_jingjian_day(shop_id: str, day: str, day_to: str = "") -> dict:
+    """鲸舰店：拉机台投币额，落 machine_daily。
+
+    传 day_to 时按区间取合计（门店一周才填一次），只落 day_to 这一天的行。
+    """
     import jingjian
     d = shop_row(shop_id) or {}
     base = d.get("jj_base") or jingjian.DEFAULT_BASE
     # 按 P 位取：一台机多个 P 就是多条，第 2 个起名字带 (2)(3)，和拆开码表的命名一致
     rows = jingjian.day_consoles(base, (d.get("jj_shop_id") or "").strip(), day,
-                                 (d.get("jj_chain_id") or "").strip())
+                                 (d.get("jj_chain_id") or "").strip(), day_to)
+    dst = day_to or day
     ts = now()
     # 同一个 P 号可能有好几个出币口（鲸舰里 2P 重复出现），所以按顺序编号，别拿 P 号当唯一键
     seq: dict = {}
@@ -1420,7 +1426,7 @@ def fetch_jingjian_day(shop_id: str, day: str) -> dict:
         seq[r["machine"]] = i
         r["seq"] = i
     with conn() as c:
-        c.execute("DELETE FROM machine_daily WHERE shop_id=? AND day=?", (shop_id, day))
+        c.execute("DELETE FROM machine_daily WHERE shop_id=? AND day=?", (shop_id, dst))
         for r in rows:
             if not r["machine"]:
                 continue
@@ -1428,9 +1434,9 @@ def fetch_jingjian_day(shop_id: str, day: str) -> dict:
             c.execute("INSERT OR REPLACE INTO machine_daily"
                       "(shop_id,day,machine_name,coins,play_count,raw,fetched_at) "
                       "VALUES(?,?,?,?,?,?,?)",
-                      (shop_id, day, name, r["coins"], r["count"],
+                      (shop_id, dst, name, r["coins"], r["count"],
                        json.dumps(r, ensure_ascii=False), ts))
-    card_fetch_set(shop_id, day, 1, len(rows))
+    card_fetch_set(shop_id, dst, 1, len(rows))
     return {"ok": True, "provider": "jingjian", "machines": len(rows)}
 
 
@@ -1527,12 +1533,17 @@ def fetch_shiruan_day(shop_id: str, day: str) -> dict:
     return {"ok": True, "provider": "shiruan", "machines": len(rows)}
 
 
-def fetch_day(shop_id: str, day: str) -> dict:
-    """拉一天的上币 + 下币，落 card_daily（鲸舰店走机台汇总）。"""
+def fetch_day(shop_id: str, day: str, day_to: str = "") -> dict:
+    """拉一天的上币 + 下币，落 card_daily（鲸舰店走机台汇总）。
+
+    门店一周才填一次码表时传 day_to：接口按区间出合计，只落 day_to 那一天，
+    核对时窗口里就这一行，合计就是整段的数（2026-12-08）。
+    """
     d = shop_row(shop_id) or {}
     prov = d.get("provider") or "baodian"
+    dst = day_to or day
     if prov == "jingjian":
-        return fetch_jingjian_day(shop_id, day)
+        return fetch_jingjian_day(shop_id, day, day_to)
     if prov == "shiruan":
         return fetch_shiruan_day(shop_id, day)
     if prov == "manual":
@@ -1544,13 +1555,13 @@ def fetch_day(shop_id: str, day: str) -> dict:
             raise RuntimeError("宝点登录已过期，自动登录也没成功：%s" % auto.get("error"))
     shop = shop_of(d)
     bd = baodian(shop_id)
-    up = bd.fetch_up(shop, day)
+    up = bd.fetch_up(shop, day, day_to)
     time.sleep(0.4)
-    blue = bd.fetch_down(shop, day)
+    blue = bd.fetch_down(shop, day, day_to)
     time.sleep(0.4)
-    red = bd.fetch_tickets(shop, day)
+    red = bd.fetch_tickets(shop, day, day_to)
     time.sleep(0.4)
-    coin = bd.fetch_coins(shop, day)
+    coin = bd.fetch_coins(shop, day, day_to)
 
     U = {}
     for r in up:
@@ -1592,7 +1603,7 @@ def fetch_day(shop_id: str, day: str) -> dict:
                       "down_qty=excluded.down_qty, down_blue=excluded.down_blue, "
                       "down_red=excluded.down_red, down_coin=excluded.down_coin, "
                       "down_total=excluded.down_total, fetched_at=excluded.fetched_at",
-                      (shop_id, day, cid, u[0], u[1], u[2], u[3], bq, bq, rq, cq, total, ts))
+                      (shop_id, dst, cid, u[0], u[1], u[2], u[3], bq, bq, rq, cq, total, ts))
         # 顺带补 consoleNo / 设备名（三路都有 consoleNo）
         for r in blue + red + coin:
             cid = str(r.get("commId") or "")
@@ -1601,7 +1612,7 @@ def fetch_day(shop_id: str, day: str) -> dict:
             row = c.execute("SELECT unit_id FROM comms WHERE comm_id=?", (cid,)).fetchone()
             if row:
                 pass  # P 位以设置页为准，取数不覆盖
-    card_fetch_set(shop_id, day, 1, len(set(U) | set(B) | set(R) | set(C)))
+    card_fetch_set(shop_id, dst, 1, len(set(U) | set(B) | set(R) | set(C)))
     return {"up_rows": len(U), "down_rows": len(set(B) | set(R) | set(C)),
             "_up": up, "_down": blue + red + coin}
 
@@ -1790,6 +1801,32 @@ def fetch_window(shop_id: str, day: str, max_days: int = 31) -> dict:
         raise RuntimeError("这次要补 %d 天（%s ~ %s），超过 %d 天上限；"
                            "更长的区间请总部用「回填」跑" % (len(days), start, day, max_days))
     todo = sorted(x for x in need if x not in covered)
+
+    # 门店一周才填一次（窗口 > 1 天，且这次填的机台都起于同一天）：
+    # 宝点/鲸舰的接口都能按区间直接给合计，一次请求落一行，不再逐天写库（2026-12-08）。
+    if prov in ("baodian", "jingjian") and len(days) > 1 and len(set(starts.values())) == 1:
+        win_todo = [x for x in days if x not in covered]
+        if win_todo:
+            try:
+                fetch_day(shop_id, start, day)
+            except Exception as e:
+                for x in win_todo:
+                    card_fetch_set(shop_id, x, 0, 0, str(e))
+                raise RuntimeError("窗口内有 %d 天没取到：%s（%s）"
+                                   % (len(win_todo), start, str(e)[:80]))
+            # 区间一次取完：窗口里每一天都算取过，核对才不会报「窗口内有 N 天没取到数」
+            with conn() as c:
+                for x in days:
+                    if x == day:
+                        continue
+                    c.execute("INSERT INTO card_fetch(shop_id,day,ok,rows,err,fetched_at) "
+                              "VALUES(?,?,1,0,'',?) ON CONFLICT(shop_id,day) DO UPDATE SET "
+                              "ok=1, rows=0, err='', fetched_at=excluded.fetched_at",
+                              (shop_id, x, now()))
+        return {"ok": True, "provider": prov, "from": start, "to": day, "days": len(days),
+                "fetched": len(win_todo), "skipped": len(days) - len(win_todo),
+                "repaired": 0, "range": True, "_up": [], "_down": []}
+
     ups, downs, errs = {}, {}, []
     for x in todo:
         try:
@@ -4830,6 +4867,14 @@ def api_recon_crossday(b) -> dict:
         raise RuntimeError("门店只能修正今天和昨天")
     if frozen_info(sid, day):
         raise RuntimeError("这天已冻结，先解冻再修正")
+    with conn() as c:
+        multi = c.execute("SELECT 1 FROM readings WHERE shop_id=? AND day=? "
+                          "AND win_from IS NOT NULL AND win_from<? LIMIT 1",
+                          (sid, day, day)).fetchone()
+    if multi:
+        # 周填的日子，卡头是按整段一次取的合计；单独重取某一天会把合计拆坏
+        raise RuntimeError("这天是跨几天一起填的（卡头按整段合计），不能单天重取；"
+                           "要重算请让门店重新提交这一天")
     r = fetch_crossday_day(sid, day)
     out = recon(sid, day, (b.get("kind") or "pusher"))
     out["fetch"] = r

@@ -216,14 +216,15 @@ def machine_consoles(base: str, shop_id, day_from: str, day_to: str, chain_id: s
     return out
 
 
-def day_consoles(base: str, shop_id, day: str, chain_id: str = "") -> list:
-    """按 P 位取一天的机台汇总 → [{machine, pos, console_id, coins, count, out_coins, winning}]。
+def day_consoles(base: str, shop_id, day: str, chain_id: str = "", day_to: str = "") -> list:
+    """按 P 位取一天（或一段）的机台汇总 → [{machine, pos, console_id, coins, ...}]。
 
     鲸舰的「机台消费汇总」有两种口径：按机台 / 按 P 位。
     码表是按 P 位核对的，所以这里走 P 位接口。
+    门店一周才填一次码表时，直接传 day_to，接口按区间给合计（实测=逐日相加）。
     """
     tok = token(base, shop_id, chain_id)
-    body = {"startDate": day, "endDate": day, "KindIdStr": "", "isCalculate": True}
+    body = {"startDate": day, "endDate": day_to or day, "KindIdStr": "", "isCalculate": True}
     path = "/device/manager/machineplaylog/getconsolesummarylist"
     try:
         r = _request(base, "POST", path, body, token=tok)
