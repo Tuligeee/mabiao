@@ -5,6 +5,8 @@ const S = {
   brand: null, brandFlags: null, pachFields: ['in_r', 'p_tokens', 'p_out', 'p_cards'],
   meterUnit: 'coin',
   shopId: null, day: null, view: 'entry',
+  // 核对页按区间看时放这里：{from,to}；填写/概览仍是单日，切过去会清掉
+  range: null,
   shops: [], units: [], entry: [], allRows: [], confirmed: false,
   recon: null, setup: null, bdOk: true,
 };
@@ -16,8 +18,23 @@ const el = UI.el;
 
 const fmt = (v) => (v === null || v === undefined || v === '' ? '-' : nf.format(Math.round(v)));
 const fmt1 = (v) => (v === null || v === undefined || v === '' ? '-' : nf1.format(v));
-// 误差容忍线由服务端下发（/api/recon 的 tol，默认 50）：线内不报误差、不催填原因
-const diffTol = () => Number(S.recon && S.recon.tol) || 50;
+// 误差容忍线由服务端下发（/api/recon 的 tol，默认 100）：|差| < 100 不报误差、不催填原因
+const diffTol = () => { const v = Number(S.recon && S.recon.tol); return v > 0 ? v : 100; };
+// 返奖率正常区间也由服务端下发（/api/recon 的 pay_lo / pay_hi，默认 4%~40%）
+const payoutBand = () => {
+  const d = S.recon || {};
+  return [typeof d.pay_lo === 'number' ? d.pay_lo : 0.04,
+    typeof d.pay_hi === 'number' ? d.pay_hi : 0.40];
+};
+const payoutBad = (v) => {
+  if (v === null || v === undefined) return false;
+  const [lo, hi] = payoutBand();
+  return v < lo || v > hi;
+};
+// 区间只在核对页（含总部各店列表）生效；填写、概览还是单日
+const rangeView = () => S.view === 'recon' || S.view === 'hq';
+const rangeOf = () => (S.range && S.range.from && S.range.to ? S.range : null);
+const dayLabel = (d) => (d && d.span ? d.from + ' ~ ' + d.to : (d && d.day) || S.day);
 const md = (v) => String(v || '').slice(5);   // 2026-11-23 → 11-23
 const signed = (v) => {
   if (v === null || v === undefined) return '';
@@ -175,8 +192,18 @@ function setView(v, opts) {
   if (v === 'overview' && isPhone()) v = 'entry';
   // 各店核对只给总部；门店点进来直接看自己那家
   if (v === 'hq' && S.role === 'store') v = 'recon';
+  // 区间只在核对页：离开核对就把区间收回到最后一天，填写/概览仍旧单日
+  if (S.range && v !== 'recon' && v !== 'hq') {
+    S.day = S.range.to;
+    S.range = null;
+  }
   S.view = v;
   syncDayLock();
+  if (dayPicker) {
+    // 进核对页：有区间就显示区间，没有就显示单日；填写/概览永远是单日
+    if (S.range && rangeView()) dayPicker.setRange(S.range.from, S.range.to);
+    else dayPicker.set(S.day);
+  }
   ['entry', 'recon', 'hq', 'overview', 'settings'].forEach((k) => {
     $('view-' + k).hidden = k !== v;
   });
@@ -599,9 +626,12 @@ function makeCell(row, field, label, prevField, onChange, ro) {
 const PHOTO_MAX_SIDE = 1400;
 const PHOTO_QUALITY = 0.72;
 
+// 这一行有没有抄读数：除了上币/下币，弹珠机还有投珠/出珠/出卡；纯手工店另有 raw_*
+// （undefined 不算抄过，别用 `!== null` 判）
 function hasReading(r) {
-  return r.in_r !== null || r.out_r !== null || r.p_tokens !== null
-    || r.p_out !== null || r.p_cards !== null;
+  const n = (v) => typeof v === 'number' && isFinite(v);
+  return n(r.in_r) || n(r.out_r) || n(r.p_tokens) || n(r.p_out) || n(r.p_cards)
+    || hasRaw(r);
 }
 
 function compressImage(file, stamp) {
@@ -1260,6 +1290,7 @@ async function submitDay(btn) {
 const TONE = {
   '正常': 'ok',                    // 绿
   '有误差': 'warn',                // 黄：两边都有数但差不为 0
+  '返奖率异常': 'bad',             // 红：返奖率出了 4%~40% 区间
   '码表比昨天小': 'bad',           // 红：读数倒退，要人查
   '卡头窗口内没有数据': 'mute',     // 灰：宝点没数，不是错
   '卡头今天没有数据': 'mute',
@@ -1267,11 +1298,15 @@ const TONE = {
   '只抄表（无卡头）': 'mute',
   '第一次填': 'warn',
   '今天还没填': 'warn',
+  '区间内还没填': 'warn',
+  '卡头区间内没有数据': 'mute',
 };
 
 function toneOf(text) {
   if (TONE[text]) return TONE[text];
   if (text && text.indexOf('窗口内有') === 0) return 'bad';
+  if (text && text.indexOf('区间内有') === 0) return 'bad';
+  if (text && text.indexOf('区间内') === 0) return 'warn';   // 区间内 N 天没填
   return '';
 }
 
@@ -1288,11 +1323,31 @@ function hasRaw(r) {
   return r.raw_tokens != null || r.raw_cards != null || r.raw_in != null || r.raw_out != null;
 }
 
+// 核对结论条的分段：跟表格同一份口径（status + diff），不再单看「投币那一格有没有数」。
+// 没有投币项的机型（投珠玩法、品牌勾了「不显示投币数」）in_r 永远是空，
+// 老写法按 in_r 判「填没填」，这批机台会整片显示成「没填」（2026-12-09 修）。
+function reconCounts(rows, tol) {
+  const c = { ok: 0, bad: 0, miss: 0, na: 0 };
+  (rows || []).forEach((r) => {
+    if (r.status === '今天还没填' || r.status === '区间内还没填') { c.miss += 1; return; }
+    if (r.status === '有误差' || r.status === '返奖率异常') { c.bad += 1; return; }
+    if (r.status === '正常' && r.diff !== null && r.diff !== undefined) { c.ok += 1; return; }
+    // 填了但比不了：卡头没取到数、第一次填、没有投币项、只抄表
+    c.na += 1;
+  });
+  return c;
+}
+
 async function loadRecon() {
   try {
-    const d = await api(`/api/recon?shop_id=${encodeURIComponent(S.shopId)}&day=${S.day}&kind=${S.kind}`);
+    const rg = rangeOf();
+    const d = rg
+      ? await api(`/api/recon/span?shop_id=${encodeURIComponent(S.shopId)}`
+        + `&from=${encodeURIComponent(rg.from)}&to=${encodeURIComponent(rg.to)}`
+        + `&kind=${S.kind}`)
+      : await api(`/api/recon?shop_id=${encodeURIComponent(S.shopId)}&day=${S.day}&kind=${S.kind}`);
     // 纯手工店没有卡头，核对接口只给增量（第一次填全是空）：补一份当天填的累计读数
-    if (S.provider === 'manual') {
+    if (S.provider === 'manual' && !rg) {
       try {
         const e = await api(`/api/entry?shop_id=${encodeURIComponent(S.shopId)}&day=${S.day}&kind=${S.kind}`);
         const byId = {};
@@ -1353,18 +1408,54 @@ function renderRecon() {
   }
   if (!d) return;
   const s = d.summary || {};
+  const span = !!d.span;
+  const UNFILLED = span ? '区间内还没填' : '今天还没填';
   const manual = S.provider === 'manual';
   const rawN = manual ? (d.rows || []).filter(hasRaw).length : 0;
-  $('reconLede').textContent = d.day + ' · '
+  $('reconLede').textContent = dayLabel(d) + ' · '
     + (manual ? '只抄表，不做对比'
-      : (S.kind === 'pachinko' ? '卡头投币 对比 码表投币' : '卡头收币 减 码表收币'));
+      : (S.kind === 'pachinko' ? '卡头投币 对比 码表投币' : '卡头收币 减 码表收币'))
+    + (span ? '（区间合计）' : '');
+  if (span && s && d.rows && d.rows.some((r) => (r.win_from || '') < d.from)) {
+    // 周填那一笔跨到区间外了：说清实际覆盖到哪天，别让人以为正好是自然日
+    $('reconLede').textContent += ' · 含跨天填报整段计入';
+  }
+  if (d.frozen_days) $('reconLede').textContent += ' · 含 ' + d.frozen_days + ' 天已锁定（按现算）';
+  if ($('fDiffK')) $('fDiffK').textContent = span ? '区间误差合计 · 可核对行' : '误差合计 · 可核对行';
   $('fDiff').textContent = fmt1(s.diff_ok);
   $('fDiff').dataset.tone = Math.abs(s.diff_ok) >= 1000 ? 'bad' : '';
+  // 结论条和「台可核对」用同一份计数：都按页面上的 status 来，不再另判一套「填没填」
+  const cnt = reconCounts(d.rows, diffTol());
+  // 「可核对 / 没法比」分开写：没有投币项的机台填了也谈不上可比，别让「0 台可核对」看着像没数据
+  const metaBits = [];
+  if (cnt.ok + cnt.bad) metaBits.push(`${cnt.ok + cnt.bad} 台可核对`);
+  if (cnt.na) metaBits.push(`${cnt.na} 台没法比`);
+  metaBits.push(`含异常合计 ${fmt1(s.diff_all)}`);
+  metaBits.push(`误差超千 ${s.big} 台`);
+  if (cnt.miss) metaBits.push(`未填 ${cnt.miss} 台`);
+  if (s.fetch_failed) metaBits.push(`${s.fetch_failed} 台卡头没取到`);
   $('fMeta').textContent = manual
     ? `${rawN} 台已填 · 共 ${d.rows.length} 台 · 只抄表，不计算误差`
-    : `${s.ok} 台可核对 · 含异常合计 ${fmt1(s.diff_all)} · 误差超千 ${s.big} 台`
-      + (s.unfilled ? ` · 未填 ${s.unfilled} 台` : '')
-      + (s.fetch_failed ? ` · ${s.fetch_failed} 台卡头没取到` : '');
+    : metaBits.join(' · ');
+
+  // 返奖率：全店一个数（100% − 下票合计÷上币合计），只在推币机出现
+  const payWrap = $('fPayWrap');
+  if (payWrap) {
+    const pv = s.payout;
+    const has = pv !== null && pv !== undefined;
+    payWrap.hidden = S.kind === 'pachinko';
+    if (!payWrap.hidden) {
+      const bad = has && payoutBad(pv);
+      const badN = s.payout_bad || 0;      // 单台超区间的台数：全店正常不代表每台都正常
+      const [lo, hi] = payoutBand();
+      $('fPay').textContent = has ? (pv * 100).toFixed(1) + '%' : '-';
+      $('fPay').dataset.tone = bad ? 'bad' : '';
+      $('fPayMeta').textContent = !has ? ''
+        : (bad ? '不正常' : (badN ? badN + ' 台异常' : '正常'));
+      $('fPayMeta').dataset.tone = (bad || badN) ? 'bad' : '';
+      $('fPayMeta').title = '正常区间 ' + (lo * 100).toFixed(0) + '%~' + (hi * 100).toFixed(0) + '%';
+    }
+  }
 
   // 锁定状态只作为提示显示，锁定/解锁按钮已下线
   const fz = d.frozen;
@@ -1372,32 +1463,29 @@ function renderRecon() {
     $('reconLede').textContent = d.day + ' · 已锁定'
       + (fz.at ? '（' + fz.at.slice(0, 16) + ' ' + (fz.by || '') + '）' : '');
   }
-  // 隔几天才填的店：每行算到哪一天不一样，要说清楚
-  if ((d.rows || []).some((r) => (r.win_days || 1) > 1)) {
+  // 隔几天才填的店：每行算到哪一天不一样，要说清楚（区间合计时每行都是同一个区间，不用重复）
+  if (!span && (d.rows || []).some((r) => (r.win_days || 1) > 1)) {
     $('reconLede').textContent += ' · 每行按各自区间';
   }
 
-  // 结论条：一致 / 有误差 / 没填 三段
+  // 结论条：一致 / 有误差 / 没填 / 不可比 四段（口径见 reconCounts）
   (function () {
-    var okN = 0, badN = 0, warnN = 0;
-    (d.rows || []).forEach(function (r) {
-      var has = function (v) { return typeof v === 'number' && isFinite(v); };
-      var filled = has(r.in_r) || has(r.out_r) || has(r.p_tokens)
-        || has(r.p_out) || has(r.p_cards);
-      if (!filled) { warnN++; return; }
-      if (r.diff !== null && r.diff !== undefined && Math.abs(r.diff) > diffTol()) badN++;
-      else okN++;
-    });
-    var tot = okN + badN + warnN || 1;
+    var seg = { ok: cnt.ok, bad: cnt.bad, warn: cnt.miss, na: cnt.na };
+    var tot = seg.ok + seg.bad + seg.warn + seg.na || 1;
     var bar = $('reconBar');
     if (bar) {
-      bar.querySelector('[data-t="ok"]').style.width = (okN / tot * 100) + '%';
-      bar.querySelector('[data-t="bad"]').style.width = (badN / tot * 100) + '%';
-      bar.querySelector('[data-t="warn"]').style.width = (warnN / tot * 100) + '%';
+      ['ok', 'bad', 'warn', 'na'].forEach(function (k) {
+        var i = bar.querySelector('[data-t="' + k + '"]');
+        if (i) i.style.width = (seg[k] / tot * 100) + '%';
+      });
     }
-    [['nOk', okN], ['nBad', badN], ['nWarn', warnN]].forEach(function (x) {
-      var n = $(x[0]); if (n) n.textContent = String(x[1]);
-    });
+    [['nOk', seg.ok], ['nBad', seg.bad], ['nWarn', seg.warn], ['nNa', seg.na]]
+      .forEach(function (x) {
+        var n = $(x[0]); if (n) n.textContent = String(x[1]);
+      });
+    // 没有「不可比」的行就不摆这一段，别让图例多出一个 0
+    var na = document.querySelector('#reconLegend [data-t="na"]');
+    if (na) na.hidden = !seg.na;
   })();
 
   const pach = S.kind === 'pachinko';
@@ -1425,6 +1513,7 @@ function renderRecon() {
   cols.forEach((c) => {
     const th = el('th', c.cls, c.label);
     th.scope = 'col';
+    if (c.hint) th.title = c.hint;
     hr.appendChild(th);
   });
   head.appendChild(hr);
@@ -1479,8 +1568,8 @@ function renderRecon() {
   });
 
   // 本次填了 / 没填分开看：没填不等于漏填，周填月填的会显示上次哪天
-  const emptyRows = d.rows.filter((r) => r.status === '今天还没填');
-  const filledRows = d.rows.filter((r) => r.status !== '今天还没填');
+  const emptyRows = d.rows.filter((r) => r.status === UNFILLED);
+  const filledRows = d.rows.filter((r) => r.status !== UNFILLED);
   // 默认看「本次已填」，但一次都没填时直接展示未填，否则整页空着像坏了
   let f = S.reconFilter || 'filled';
   if (f === 'filled' && !filledRows.length && emptyRows.length) f = 'empty';
@@ -1490,9 +1579,10 @@ function renderRecon() {
   if (nA) nA.textContent = d.rows.length;
   // 手机上标签用短名，否则「本次已填 + 数字」会被挤成两行
   const segName = { filled: '已填', empty: '未填', all: '全部' };
+  const segLong = { filled: span ? '区间已填' : '本次已填', empty: '未填', all: '全部' };
   document.querySelectorAll('#reconFilter .seg__b').forEach((b) => {
     b.setAttribute('aria-selected', b.dataset.f === f ? 'true' : 'false');
-    const txt = isPhone() ? segName[b.dataset.f] : { filled: '本次已填', empty: '未填', all: '全部' }[b.dataset.f];
+    const txt = isPhone() ? segName[b.dataset.f] : segLong[b.dataset.f];
     if (txt && b.firstChild && b.firstChild.nodeType === 3) {
       b.firstChild.nodeValue = txt + ' ';
     }
@@ -1533,7 +1623,7 @@ function renderRecon() {
     tr.__row = r;                     // 只有真正的数据行才有，分段标题行没有
     tr.dataset.uid = String(r.unit_id);
     // 今天还没填的行：手机上只留「机台 + 状态」，四行破折号不占地方
-    tr.dataset.empty = r.status === '今天还没填' ? 'true' : 'false';
+    tr.dataset.empty = r.status === UNFILLED ? 'true' : 'false';
     S._rowByUid = S._rowByUid || {};
     S._rowByUid[String(r.unit_id)] = r;
     cols.forEach((c) => {
@@ -1553,7 +1643,15 @@ function renderRecon() {
         if (!ps.length && !cid) {
           tdName.textContent = baseName(r.name) || r.name;
         }
-        if (r.win_days && r.win_days > 1) {
+        if (span) {
+          // 区间合计：只在「这台机有几天没填」时提一句，每行都写一遍区间反而更乱
+          const cover = r.days_covered;
+          const total = r.win_days || 1;
+          if (cover !== null && cover !== undefined && cover < total) {
+            tdName.appendChild(el('span', 'recon-win recon-win--mute',
+              '覆盖 ' + cover + ' / ' + total + ' 天'));
+          }
+        } else if (r.win_days && r.win_days > 1) {
           tdName.appendChild(el('span', 'recon-win',
             '区间 ' + md(r.win_from) + '~' + md(d.day) + '（' + r.win_days + ' 天）'));
         }
@@ -1562,7 +1660,7 @@ function renderRecon() {
             '窗口内 ' + r._gap + ' 天没取到数'));
         }
         // 没填的机台：把上次哪天填的写出来，周填/月填的一看就知道不是漏
-        if (r.status === '今天还没填') {
+        if (r.status === UNFILLED) {
           tdName.appendChild(el('span', 'recon-win recon-win--mute',
             r.last_fill ? '上次 ' + md(r.last_fill) + '（' + r.last_days + ' 天前）' : '还没填过'));
         }
@@ -1572,7 +1670,10 @@ function renderRecon() {
         const chip = el('button', 'pic-chip', n ? (ex ? '照片已过期' : ('照片 ' + n)) : '无照片');
         chip.type = 'button';
         chip.dataset.has = n && !ex ? 'true' : 'false';
-        if (n && !ex) {
+        if (span && n && !ex) {
+          // 区间下照片是整段张数，点开先看这台的逐日表，再从那天翻照片
+          chip.addEventListener('click', () => toggleReconDetail(tr));
+        } else if (n && !ex) {
           chip.addEventListener('click', () => openDayPhotos(r));
         } else {
           chip.disabled = true;
@@ -1616,6 +1717,8 @@ function renderRecon() {
         td.textContent = String(v);
       }
       if (c.bad && c.bad(r)) td.dataset.tone = 'bad';
+      if (c.flag && c.bad && c.bad(r)) td.appendChild(el('span', 'tbl__flag', c.flag));
+      if (c.title) td.title = c.title(r);
       tr.appendChild(td);
     });
     // 手机上每行变卡片，用 data-label 显示列名
@@ -1647,7 +1750,8 @@ function renderRecon() {
     if (t) {
       t.textContent = noKind ? ('这家店没有' + (S.kind === 'pachinko' ? '弹珠机' : '推币机'))
         : (f === 'filled' ? '这次还没有填的机台'
-          : (f === 'empty' ? '没有未填的机台' : '这一天还没有核对结果'));
+          : (f === 'empty' ? '没有未填的机台'
+            : (span ? '这段时间还没有核对结果' : '这一天还没有核对结果')));
     }
     if (dsc) dsc.hidden = noKind;
   }
@@ -1706,8 +1810,12 @@ function reconColumns(rows, pach, mode = 'page') {
   }
   // 页面上的 P 位写在机台格子里（P2：733670），不再单占一列
   if (pach) {
+    // 码表投币：只有玩法里真有投币的品牌才出这一列（勾了「不显示投币数」的不出）
     if (hasF('in_r')) {
       cols.push({ key: 'meter_in', label: '码表投币', cls: 'num', text: (r) => num(r.meter_in) });
+    }
+    // 卡头投币：机器上没有投币框，卡头照样记着上了多少币，这一列不能跟着砍掉
+    if (hasF('in_r') || (rows || []).some((r) => num(r.up) !== null)) {
       cols.push({ key: 'up', label: '卡头投币', cls: 'num', text: (r) => num(r.up) });
     }
     if (hasF('p_tokens')) {
@@ -1731,7 +1839,7 @@ function reconColumns(rows, pach, mode = 'page') {
     if ((rows || []).some((r) => r.meter != null || r.meter_in != null)) {
       cols.push({
         key: 'diff', label: '收币误差', cls: 'num lead', text: (r) => num(r.diff),
-        bad: (r) => r.diff !== null && Math.abs(r.diff) > diffTol(),
+        bad: (r) => r.diff !== null && Math.abs(r.diff) >= diffTol(),
       });
     }
     if (hasF('p_cards') && hasF('p_out')) {
@@ -1762,13 +1870,22 @@ function reconColumns(rows, pach, mode = 'page') {
     cols.push({ key: 'meter', label: '码表收币', cls: 'num', text: (r) => num(r.meter) });
     cols.push({
       key: 'diff', label: '误差', cls: 'num lead', text: (r) => num(r.diff),
-      bad: (r) => r.diff !== null && Math.abs(r.diff) > diffTol(),
+      bad: (r) => r.diff !== null && Math.abs(r.diff) >= diffTol(),
+    });
+    // 返奖率 = 100% − 下票折币÷上币；负数是出奖超过投币。低于 4% 或高于 40% 标「不正常」
+    cols.push({
+      key: 'payout', label: '返奖率', cls: 'num', raw: true,
+      hint: '100% − 下票折币÷上币（负数为出奖超过投币）',
+      text: (r) => pct(r.payout),
+      bad: (r) => payoutBad(r.payout),
+      title: (r) => '返奖率 ' + pct(r.payout) + '，正常区间 '
+        + (payoutBand()[0] * 100).toFixed(0) + '%~' + (payoutBand()[1] * 100).toFixed(0) + '%',
     });
   }
   cols.push({ key: 'status', label: '状态', text: (r) => r.status });
   // 原因列只在真有人要填/已填时出现：全是「正常」时它整列空着，白占一大块
   const needReason = (rows || []).some((r) => r.reason
-    || (r.diff !== null && r.diff !== undefined && Math.abs(r.diff) > diffTol()));
+    || (r.diff !== null && r.diff !== undefined && Math.abs(r.diff) >= diffTol()));
   if (needReason) {
     cols.push({
       key: 'reason', label: '原因', cls: 'reason',
@@ -1783,7 +1900,7 @@ const REASONS = ['换码表或归零重计', '机器故障没走系统', '未下
 
 function reasonCell(r) {
   const td = el('td', 'reason');
-  const hasDiff = r.diff !== null && r.diff !== undefined && Math.abs(r.diff) > diffTol();
+  const hasDiff = r.diff !== null && r.diff !== undefined && Math.abs(r.diff) >= diffTol();
   if (r.reason) {
     const b = el('button', 'reason__chip', r.reason);
     b.type = 'button';
@@ -2141,8 +2258,9 @@ async function loadOverview() {
 const hqNeed = (r) => (r.neg || 0) + (r.pos || 0) > 0;
 const hqTodo = (r) => (r.unfilled || 0) > 0;
 
-function hqStatus(r) {
-  if (!(r.filled > 0)) return { tone: 'warn', text: '今天没填', act: 'nudge' };
+function hqStatus(r, span) {
+  const none = span ? '这段没填' : '今天没填';
+  if (!(r.filled > 0)) return { tone: 'warn', text: none, act: 'nudge' };
   if ((r.neg || 0) > 0) return { tone: 'bad', text: r.neg + ' 台有误差', act: 'open' };
   if ((r.pos || 0) > 0) return { tone: 'warn', text: r.pos + ' 台差得多', act: 'open' };
   if ((r.unfilled || 0) > 0) return { tone: 'warn', text: r.unfilled + ' 台没填', act: 'open' };
@@ -2151,7 +2269,11 @@ function hqStatus(r) {
 
 async function loadHqList() {
   try {
-    const d = await api('/api/overview?day=' + encodeURIComponent(S.day));
+    const rg = rangeOf();
+    const q = rg
+      ? ('?from=' + encodeURIComponent(rg.from) + '&to=' + encodeURIComponent(rg.to))
+      : ('?day=' + encodeURIComponent(S.day));
+    const d = await api('/api/overview' + q);
     paintHq(d);
   } catch (e) {
     toast(String(e.message || e), 'bad');
@@ -2169,7 +2291,10 @@ function paintHq(d) {
   const sum = rows.reduce((t, r) => t + (r.diff_ok || 0), 0);
   const sumDiff = rows.reduce((t, r) => t + (r.diff_all || 0), 0);
 
-  $('hqSub').textContent = d.day + ' · ' + rows.length + ' 家店';
+  const span = !!d.span;
+  S.hqSpan = span;
+  S.hqRange = span ? { from: d.from, to: d.to } : null;
+  $('hqSub').textContent = (span ? d.from + ' ~ ' + d.to : d.day) + ' · ' + rows.length + ' 家店';
   // 「已核对 N / 15」只在 KPI 卡片里说一次，页头不再重复
 
   const kpi = $('hqKpi');
@@ -2184,7 +2309,7 @@ function paintHq(d) {
   addKpi('差异合计（币）', fmt1(sum), Math.abs(sum) >= tol ? 'bad' : '');
   addKpi('有差异的店', String(bad.length), bad.length ? 'bad' : '');
   addKpi('还没填完', String(todo.length), todo.length ? 'warn' : '');
-  addKpi('今天已核对', filledN + ' / ' + rows.length, '');
+  addKpi(span ? '区间内已核对' : '今天已核对', filledN + ' / ' + rows.length, '');
 
   $('hqNbad').textContent = String(bad.length);
   $('hqNtodo').textContent = String(todo.length);
@@ -2203,7 +2328,7 @@ function paintHq(d) {
   const body = $('hqBody');
   body.innerHTML = '';
   $('hqEmpty').hidden = list.length > 0;
-  $('hqEmpty').textContent = filt === 'bad' ? '今天没有对不上的店' : '今天没有没填完的店';
+  $('hqEmpty').textContent = filt === 'bad' ? (span ? '这段时间没有对不上的店' : '今天没有对不上的店') : (span ? '这段时间没有没填完的店' : '今天没有没填完的店');
 
   const dif = (v) => {
     const d2 = el('div', 'hq-dif');
@@ -2214,7 +2339,7 @@ function paintHq(d) {
   };
 
   list.forEach((r, i) => {
-    const st = hqStatus(r);
+    const st = hqStatus(r, span);
     const tr = el('tr');
     tr.dataset.shop = r.shop_id;
     const tdRank = el('td');
@@ -2252,7 +2377,7 @@ function paintHq(d) {
   const cards = $('hqCards');
   cards.innerHTML = '';
   list.forEach((r) => {
-    const st = hqStatus(r);
+    const st = hqStatus(r, span);
     const card = el('article', 'hq-card');
     card.dataset.shop = r.shop_id;
     const top = el('div', 'hq-card__top');
@@ -2333,18 +2458,20 @@ function hqExport() {
     return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
   };
   const lines = [cols.join(',')];
+  const span = !!S.hqSpan;
   (S.hqRows || []).forEach((r) => {
     lines.push([
       r.shop, r.units, r.filled,
       (r.filled || 0) > 0 ? signed(r.diff_ok) : '',
       r.max_diff === null || r.max_diff === undefined ? '' : signed(r.max_diff),
-      hqStatus(r).text,
+      hqStatus(r, span).text,
     ].map(cell).join(','));
   });
   const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = '各店核对_' + S.day + '.csv';
+  const rg = S.hqRange;
+  a.download = '各店核对_' + (rg ? rg.from + '_' + rg.to : S.day) + '.csv';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -4112,6 +4239,10 @@ await loadEntry();
     prevBtn: $('dayPrev'),
     nextBtn: $('dayNext'),
     value: S.day,
+    // 核对页（含总部各店列表）按区间看，其余页面还是单日
+    rangeMode: rangeView,
+    rangeFrom: rangeOf() ? rangeOf().from : '',
+    rangeTo: rangeOf() ? rangeOf().to : '',
     // 门店：填写页只能昨天/今天；核对页可以往前翻任意历史
     min: () => '',  // 门店也能往前翻：更早的日期只读，改不了（服务端 can_edit 兜底）
     max: () => (S.role === 'store' ? S.today : (S.maxDay || S.editDay)),
@@ -4119,10 +4250,18 @@ await loadEntry();
     hint: () => (S.role === 'store' ? '只有今天和昨天能改' : ''),
     onChange: async (v) => {
       S.day = v;
+      S.range = null;
       if (S.view === 'entry') await loadEntry();
       else if (S.view === 'recon') await loadRecon();
       else if (S.view === 'hq') await loadHqList();
       else if (S.view === 'overview') await loadOverview();
+    },
+    // 区间落定：同一天就是单日，等价于点两下选单日
+    onRange: async (a, b) => {
+      S.day = b || a;
+      S.range = (a && b && a !== b) ? { from: a, to: b } : null;
+      if (S.view === 'recon') await loadRecon();
+      else if (S.view === 'hq') await loadHqList();
     },
   });
 
@@ -4449,6 +4588,14 @@ function reconRowDetail(r) {
   head.appendChild(win);
   col.appendChild(head);
 
+  // 没有投币项的机型（投珠玩法 / 品牌勾了「不显示投币数」）：抄的是投珠/出珠/出卡，
+  // 这里就摆这三项，别让「上币/下币」整列都是破折号（2026-12-09）
+  const noCoin = r.kind === 'pachinko' && (r.fields || []).indexOf('in_r') < 0;
+  const metrics = noCoin
+    ? [['投珠', 'p_tokens', 'prev_tokens'], ['中奖出珠', 'p_out', 'prev_out_total'],
+      ['出卡', 'p_cards', 'prev_cards']]
+    : [['上币', 'in_r', 'prev_in'], ['下币', 'out_r', 'prev_out']];
+
   const tbl = el('table', 'detTbl');
   const thead = el('thead');
   const hr = el('tr');
@@ -4456,38 +4603,36 @@ function reconRowDetail(r) {
   thDate.setAttribute('scope', 'col');
   thDate.appendChild(el('span', 'sr-only', '日期'));
   hr.appendChild(thDate);
-  const thIn = el('th', '', '上币');
-  thIn.setAttribute('scope', 'col');
-  hr.appendChild(thIn);
-  const thOut = el('th', '', '下币');
-  thOut.setAttribute('scope', 'col');
-  hr.appendChild(thOut);
+  metrics.forEach((m) => {
+    const th = el('th', '', m[0]);
+    th.setAttribute('scope', 'col');
+    hr.appendChild(th);
+  });
   thead.appendChild(hr);
   tbl.appendChild(thead);
   const tbody = el('tbody');
-  // 每行第一格是行标题（日期/差），读屏时能对上「上次 11-23 的上币是多少」
-  const line = (label, a, b, cls) => {
+  // 每行第一格是行标题（日期/差），读屏时能对上「上次 11-23 的投珠是多少」
+  const line = (label, cells, cls) => {
     const tr = el('tr', cls || '');
     const th = el('th', '', label);
     th.setAttribute('scope', 'row');
     tr.appendChild(th);
-    tr.appendChild(el('td', '', a));
-    tr.appendChild(el('td', '', b));
+    cells.forEach((v) => tr.appendChild(el('td', '', v)));
     tbody.appendChild(tr);
   };
-  line('上次 ' + mmdd(r.last_fill), money(r.prev_in), money(r.prev_out));
-  line('今天 ' + mmdd(S.day), money(r.in_r), money(r.out_r), 'now');
-  const dIn = (r.in_r !== null && r.in_r !== undefined && r.prev_in !== null && r.prev_in !== undefined)
-    ? r.in_r - r.prev_in : null;
-  const dOut = (r.out_r !== null && r.out_r !== undefined && r.prev_out !== null && r.prev_out !== undefined)
-    ? r.out_r - r.prev_out : null;
+  line('上次 ' + mmdd(r.last_fill), metrics.map((m) => money(r[m[2]])));
+  line('今天 ' + mmdd(S.day), metrics.map((m) => money(r[m[1]])), 'now');
   const difTr = el('tr', 'dif');
   const thDif = el('th', '', '差');
   thDif.setAttribute('scope', 'row');
   difTr.appendChild(thDif);
-  difTr.appendChild(el('td', 'ok', sg(dIn)));
-  const tdOut = el('td', dOut !== null && dOut < 0 ? 'bad' : 'ok', sg(dOut));
-  difTr.appendChild(tdOut);
+  metrics.forEach((m) => {
+    const today = r[m[1]];
+    const prev = r[m[2]];
+    const dd = (today !== null && today !== undefined
+      && prev !== null && prev !== undefined) ? today - prev : null;
+    difTr.appendChild(el('td', dd !== null && dd < 0 ? 'bad' : 'ok', sg(dd)));
+  });
   tbody.appendChild(difTr);
   tbl.appendChild(tbody);
   col.appendChild(tbl);
@@ -4504,10 +4649,19 @@ function reconRowDetail(r) {
   const b = el('b');
   const p = el('p');
   const tol = diffTol();
-  if (r.in_r === null || r.in_r === undefined) {
+  if (!hasReading(r)) {
     b.textContent = '这台 ' + mmdd(S.day) + ' 还没填';
     p.textContent = '去填写页把这台码表的读数抄进来，回来就能对上。';
-  } else if (r.diff !== null && r.diff !== undefined && Math.abs(r.diff) > tol) {
+  } else if (r.diff === null || r.diff === undefined) {
+    // 填了但没有可比的数：没有投币项的机型本来就不算收币误差，卡头没取到数则要重取
+    if (noCoin) {
+      b.textContent = '没有投币项，不做收币对比';
+      p.textContent = '这台只抄投珠 / 中奖出珠 / 出卡，左边的数字就是这一天抄的。';
+    } else {
+      b.textContent = '卡头这边还没数';
+      p.textContent = '这天卡头没取到数，点「跨天修正」重取一次再看。';
+    }
+  } else if (Math.abs(r.diff) >= tol) {
     b.textContent = '卡头收币 ' + money(r.head) + '，码表收币 ' + money(r.meter)
       + '，差 ' + sg(r.diff);
     p.textContent = '先看照片对不对得上，多半是抄错了位。';
@@ -4602,6 +4756,7 @@ function toggleReconDetail(tr) {
   // 分段标题（未填·N 台）不是数据行，靠 __row 区分，别按序号猜
   const r = tr.__row;
   if (!r) return;
+  if (S.range && rangeView()) { spanDetail(tr, r); return; }
   const det = el('tr', 'recon-detail');
   const cell = el('td');
   const head = document.querySelectorAll('#reconHead th').length || 1;
@@ -4611,6 +4766,172 @@ function toggleReconDetail(tr) {
   tr.after(det);
   tr.setAttribute('data-open', 'true');
   if (btn) { btn.textContent = '收起'; btn.setAttribute('aria-expanded', 'true'); }
+}
+
+// 区间模式下的「看明细」：这台机在区间里每天各是多少，点一天就切到那天的单日核对
+async function spanDetail(tr, r) {
+  const btn = tr.querySelector('.recon-det');
+  const head = document.querySelectorAll('#reconHead th').length || 1;
+  const det = el('tr', 'recon-detail');
+  const cell = el('td');
+  cell.colSpan = Math.max(1, head);
+  const box = el('div', 'span-det');
+  const wait = el('p', 'detPics__note', '正在按天拆开…');
+  box.appendChild(wait);
+  cell.appendChild(box);
+  det.appendChild(cell);
+  tr.after(det);
+  tr.setAttribute('data-open', 'true');
+  if (btn) { btn.textContent = '收起'; btn.setAttribute('aria-expanded', 'true'); }
+
+  const rg = rangeOf();
+  let d = null;
+  try {
+    d = await api('/api/recon/range?shop_id=' + encodeURIComponent(S.shopId)
+      + '&kind=' + encodeURIComponent(S.kind)
+      + '&from=' + encodeURIComponent(rg.from) + '&to=' + encodeURIComponent(rg.to));
+  } catch (e) {
+    wait.textContent = String(e.message || e);
+    return;
+  }
+  if (!det.isConnected) return;              // 等回来时已经被收起
+  wait.remove();
+  const days = (d.rows || [])
+    .filter((x) => String(x.unit_id) === String(r.unit_id))
+    .sort((a, b) => String(a.day).localeCompare(String(b.day)));
+  const money = (v) => (v === null || v === undefined ? '—' : nf.format(Math.round(v)));
+  const mm = (v) => String(v || '').slice(5);
+  const headOf = (x) => (x.head !== null && x.head !== undefined ? x.head : x.up);
+  const isGap = (x) => (x.meter == null && headOf(x) == null)
+    && /还没填/.test(x.status || '');
+
+  // 连续没填的日子并成一行：区间里 8 天没填就写一行，不铺 8 行破折号
+  const groups = [];
+  let gap = null;
+  days.forEach((x) => {
+    if (isGap(x)) {
+      if (!gap) { gap = { from: x.day, to: x.day, n: 0 }; groups.push(gap); }
+      gap.to = x.day;
+      gap.n += 1;
+    } else {
+      gap = null;
+      groups.push({ day: x });
+    }
+  });
+
+  const totalDays = r.win_days || days.length;
+  box.innerHTML = '';
+  const hd = el('div', 'spanDet__hd');
+  hd.appendChild(el('span', 'spanDet__t', '区间逐日'));
+  hd.appendChild(el('span', 'spanDet__range',
+    mm(r.span_from || r.win_from) + ' – ' + mm(r.span_to || S.day) + ' · ' + totalDays + ' 天'));
+  box.appendChild(hd);
+
+  const meta = el('p', 'spanDet__meta');
+  const addStat = (k, v, cls) => {
+    meta.appendChild(el('span', 'k', k + ' '));
+    meta.appendChild(el('b', cls || '', v));
+  };
+  meta.appendChild(el('span', 'k', '合计 '));
+  addStat('码表', money(r.meter));
+  meta.appendChild(el('span', 'k', ' · '));
+  addStat('卡头', money(headOf(r)));
+  meta.appendChild(el('span', 'k', ' · '));
+  addStat('误差', signed(r.diff) || '—',
+    Math.abs(r.diff || 0) >= diffTol() ? 'isBad' : '');
+  const cov = r.days_covered;
+  if (cov !== null && cov !== undefined && cov < totalDays) {
+    meta.appendChild(el('span', 'spanDet__cov', ' · 覆盖 ' + cov + ' / ' + totalDays + ' 天'));
+  }
+  box.appendChild(meta);
+
+  const openDay = (day) => {
+    S.range = null;
+    S.day = day;
+    if (dayPicker) dayPicker.set(day);
+    loadRecon();
+  };
+
+  const tbl = el('table', 'spanDet__tbl');
+  tbl.appendChild(el('caption', 'sr-only',
+    '区间逐日：' + (r.name || '机台') + ' 每天的码表收币与卡头收币'));
+  const thead = el('thead');
+  const hr = el('tr');
+  (S.kind === 'pachinko'
+    ? ['日期', '码表投币', '卡头投币', '误差', '状态', '']
+    : ['日期', '码表收币', '卡头收币', '误差', '状态', '']).forEach((t) => {
+    const th = el('th', '', t);
+    th.setAttribute('scope', 'col');
+    hr.appendChild(th);
+  });
+  thead.appendChild(hr);
+  tbl.appendChild(thead);
+
+  const tb = el('tbody');
+  if (!groups.length) {
+    const tr0 = el('tr');
+    const td0 = el('td', 'spanEmpty', '这段时间这台没有抄表记录');
+    td0.colSpan = 6;
+    tr0.appendChild(td0);
+    tb.appendChild(tr0);
+  }
+  groups.forEach((g) => {
+    const trx = el('tr');
+    if (g.n) {                                  // 一段连续没填：一行说明，不给按钮
+      trx.className = 'spanGapRow';
+      const td = el('td', 'spanGap');
+      td.colSpan = 6;
+      td.textContent = mm(g.from) + (g.n > 1 ? ' – ' + mm(g.to) : '')
+        + ' · 未填 ' + g.n + ' 天';
+      trx.appendChild(td);
+      tb.appendChild(trx);
+      return;
+    }
+    const x = g.day;
+    trx.className = 'spanDayRow';
+    trx.dataset.day = x.day;
+    trx.tabIndex = 0;
+    trx.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      openDay(x.day);
+    });
+    trx.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDay(x.day); }
+    });
+    const th = el('th', 'spanDay', mm(x.day));
+    th.setAttribute('scope', 'row');
+    trx.appendChild(th);
+    const labIn = S.kind === 'pachinko' ? '码表投币' : '码表收币';
+    const labUp = S.kind === 'pachinko' ? '卡头投币' : '卡头收币';
+    const numCell = (label, value, cls) => {
+      const td = el('td', 'num' + (cls ? ' ' + cls : ''));
+      td.appendChild(el('span', 'spanLbl', label));
+      td.appendChild(document.createTextNode(value));
+      return td;
+    };
+    trx.appendChild(numCell(labIn, money(x.meter)));
+    // 推币机的「卡头收币」是 head（上币−下分折币），弹珠机 head 就等于上币
+    trx.appendChild(numCell(labUp, money(headOf(x))));
+    const tdD = numCell('误差', signed(x.diff) || '—');
+    if (x.diff !== null && x.diff !== undefined) {
+      if (Math.abs(x.diff) >= diffTol()) tdD.dataset.tone = 'bad';
+      else if (!x.diff) tdD.classList.add('isZero');
+    }
+    trx.appendChild(tdD);
+    const st = el('td', 'spanSt');
+    st.appendChild(statusTag(x.status || ''));
+    trx.appendChild(st);
+    const tdA = el('td', 'spanGo');
+    const go = el('button', 'spanGo__b', '看这天');
+    go.type = 'button';
+    go.setAttribute('aria-label', '看 ' + x.day + ' 的单日核对');
+    go.addEventListener('click', () => openDay(x.day));
+    tdA.appendChild(go);
+    trx.appendChild(tdA);
+    tb.appendChild(trx);
+  });
+  tbl.appendChild(tb);
+  box.appendChild(tbl);
 }
 
 document.addEventListener('click', (e) => {

@@ -315,8 +315,12 @@ RATE_BLUE = 10.0                # 蓝彩票 → 币
 RATE_RED = 50.0                 # 红彩票 → 币
 RATE_COIN = 1.0                 # 币 → 币
 RATE = RATE_BLUE                # 兼容旧代码/测试里的单口径引用
-# 误差容忍线：|卡头收币 − 码表收币| ≤ 50 视为正常，不报「有误差」（2026-12-02 用户口径）
-DIFF_TOL = 50.0
+# 误差容忍线：|卡头收币 − 码表收币| < 100 视为正常，≥100 才报「有误差」（2026-12-09 用户口径）
+DIFF_TOL = 100.0
+# 返奖率（推币机）= 100% − 下票折币÷上币（负数是出奖超过投币）；
+# 出 4%~40% 区间时这台机状态写「返奖率异常」（2026-12-09 用户口径）
+PAYOUT_LO = 0.04
+PAYOUT_HI = 0.40
 
 
 # ---------------------------------------------------------------- 类型映射
@@ -706,19 +710,49 @@ def reset_baodian():
 
 
 # ---------------------------------------------------------------- 数据库
-def conn() -> sqlite3.Connection:
-    # 并发写：多线程同时提交时不要立刻抛 database is locked，
-    # 先等锁（busy_timeout），WAL 让读写不互相挡（2026-11-27 修 P0 稳定）
-    c = sqlite3.connect(DB, timeout=20.0)
-    c.row_factory = sqlite3.Row
-    c.execute("PRAGMA busy_timeout=15000")
-    c.execute("PRAGMA foreign_keys=ON")
-    try:
-        c.execute("PRAGMA journal_mode=WAL")
-        c.execute("PRAGMA synchronous=NORMAL")
-    except sqlite3.Error:
-        pass
-    return c
+class _Conn:
+    """`with conn() as c` 的连接包装：退出时提交（出错回滚）**并关闭**。
+
+    原来 conn() 直接返回 sqlite3.Connection，`with` 只提交、从不关闭；
+    WAL 下每个连接占 2~3 个 fd，跑一阵就把 1024 的 ulimit 用光
+    （2026-12-09 stg 报 Errno 24 Too many open files，1023 个 fd 全是 meter.db）。
+    """
+
+    def __init__(self):
+        # 并发写：多线程同时提交时不要立刻抛 database is locked，
+        # 先等锁（busy_timeout），WAL 让读写不互相挡（2026-11-27 修 P0 稳定）
+        c = sqlite3.connect(DB, timeout=20.0)
+        c.row_factory = sqlite3.Row
+        c.execute("PRAGMA busy_timeout=15000")
+        c.execute("PRAGMA foreign_keys=ON")
+        try:
+            c.execute("PRAGMA journal_mode=WAL")
+            c.execute("PRAGMA synchronous=NORMAL")
+        except sqlite3.Error:
+            pass
+        self.c = c
+
+    def __enter__(self) -> sqlite3.Connection:
+        return self.c
+
+    def __exit__(self, exc_type, exc, tb) -> bool:
+        try:
+            if exc_type is None:
+                self.c.commit()
+            else:
+                self.c.rollback()
+        except sqlite3.Error:
+            pass
+        finally:
+            try:
+                self.c.close()
+            except sqlite3.Error:
+                pass
+        return False
+
+
+def conn() -> _Conn:
+    return _Conn()
 
 
 def retry_locked(fn, tries: int = 6, base: float = 0.05):
@@ -1954,7 +1988,33 @@ def in_multi_window(shop_id: str, day: str) -> bool:
             "AND win_from<? LIMIT 1", (shop_id, day, day)).fetchone() is not None
 
 
-def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
+def recon_ctx(shop_id: str) -> dict:
+    """一次取全店不随日期变的数据：读数、卡头台账、机台、取数成败。
+
+    区间核对要对几十天各跑一遍 recon，共享这一份才不会一天一次全表扫（2026-12-09）。
+    """
+    prov = (shop_row(shop_id) or {}).get("provider") or "baodian"
+    with conn() as c:
+        all_reads = [dict(r) for r in c.execute(
+            "SELECT * FROM readings WHERE shop_id=? ORDER BY day", (shop_id,))]
+        # 卡头ID 按 P 位排（P1 在前），和墙上/Excel 的顺序对得上
+        cno = {r["comm_id"]: (r["console_no"] or "") for r in c.execute(
+            "SELECT comm_id, console_no FROM comms")}
+        mach = {r["id"]: dict(r) for r in c.execute("SELECT * FROM machines")}
+        all_units = [dict(r) for r in c.execute(
+            "SELECT id, machine_id FROM units WHERE shop_id=?", (shop_id,))]
+        # 哪天真的拉过数（0 行也算拉过），用来区分「机器没玩」和「这天没取到」
+        fetch_ok, fetch_bad = {}, set()
+        for r in c.execute("SELECT day, ok FROM card_fetch WHERE shop_id=?", (shop_id,)):
+            fetch_ok[r["day"]] = bool(r["ok"])
+            if not r["ok"]:
+                fetch_bad.add(r["day"])
+    return {"prov": prov, "reads": all_reads, "cno": cno, "mach": mach,
+            "all_units": all_units, "fetch_ok": fetch_ok, "fetch_bad": fetch_bad}
+
+
+def recon(shop_id: str, day: str, kind: str | None = None,
+          ctx: dict | None = None) -> dict:
     frz = frozen_info(shop_id, day)
     crossday_ok = not in_multi_window(shop_id, day)
     if frz:
@@ -1964,7 +2024,7 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
                 (shop_id, day))]
         if kind:
             rows = [r for r in rows if (r.get("kind") or "pusher") == kind]
-        ok = [r for r in rows if r["status"] in ("正常", "有误差")]
+        ok = [r for r in rows if r["status"] in ("正常", "有误差", "返奖率异常")]
         return {
             "day": day, "rows": rows, "frozen": frz, "tol": DIFF_TOL, "crossday_ok": crossday_ok,
             "summary": {
@@ -1980,32 +2040,24 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             },
         }
     units = units_of(shop_id, kind=kind, day=day)
-    prov = (shop_row(shop_id) or {}).get("provider") or "baodian"
+    ctx = ctx or recon_ctx(shop_id)
+    prov = ctx["prov"]
+    all_reads = ctx["reads"]
+    cno = ctx["cno"]
+    mach = ctx["mach"]
+    all_units = ctx["all_units"]
+    fetch_ok, fetch_bad = ctx["fetch_ok"], ctx["fetch_bad"]
     with conn() as c:
-        all_reads = [dict(r) for r in c.execute(
-            "SELECT * FROM readings WHERE shop_id=? ORDER BY day", (shop_id,))]
         notes = {}
         for r in c.execute("SELECT * FROM recon_notes WHERE shop_id=? AND day=?", (shop_id, day)):
             notes[r["unit_id"]] = dict(r)
         resets = {r["unit_id"] for r in c.execute(
             "SELECT unit_id FROM unit_resets WHERE day=?", (day,))}
-        # 卡头ID 按 P 位排（P1 在前），和墙上/Excel 的顺序对得上
-        cno = {r["comm_id"]: (r["console_no"] or "") for r in c.execute(
-            "SELECT comm_id, console_no FROM comms")}
         # 当天的照片张数（核对页要能点开看）
         ph = {}
         for r in c.execute("SELECT unit_id, COUNT(*) n, MAX(expired) ex FROM photos "
                            "WHERE shop_id=? AND day=? GROUP BY unit_id", (shop_id, day)):
             ph[r["unit_id"]] = {"n": r["n"], "expired": bool(r["ex"])}
-        mach = {r["id"]: dict(r) for r in c.execute("SELECT * FROM machines")}
-        all_units = [dict(r) for r in c.execute(
-            "SELECT id, machine_id FROM units WHERE shop_id=?", (shop_id,))]
-        # 哪天真的拉过数（0 行也算拉过），用来区分「机器没玩」和「这天没取到」
-        fetch_ok, fetch_bad = {}, set()
-        for r in c.execute("SELECT day, ok FROM card_fetch WHERE shop_id=?", (shop_id,)):
-            fetch_ok[r["day"]] = bool(r["ok"])
-            if not r["ok"]:
-                fetch_bad.add(r["day"])
 
     # 每块码表：今天这次填之前最后一条读数（不是「昨天」——隔几天才填也对得上）
     reads, prev_of, read_at, ever = {}, {}, {}, set()
@@ -2312,14 +2364,25 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             if diff == 0:
                 diff = 0
         # 有误差就不能叫「正常」：超过容忍线才算有差（≤50 不报，2026-12-02）
-        if status == "正常" and diff is not None and abs(diff) > DIFF_TOL:
+        if status == "正常" and diff is not None and abs(diff) >= DIFF_TOL:
             status = "有误差"
         rate = (diff / meter) if (diff is not None and meter) else None
+        # 返奖率 = 100% − 下票折币÷上币（2026-12-09 用户口径）：
+        # 下票按资产折币（蓝票÷10、红票÷50、币÷1），上币取本币+赠币。
+        # 出奖超过投币时是负数（如 −15.9% 表示返 115.9%、店里倒贴 15.9%）。
+        pay_ratio = (down / up) if (not is_p and up and up > 0
+                                    and down is not None) else None
+        payout = (1 - pay_ratio) if pay_ratio is not None else None
+        # 返奖率出区间也是这台机的问题：状态里说清楚，别一边写「不正常」一边写「正常」
+        if status == "正常" and payout is not None and not (PAYOUT_LO <= payout <= PAYOUT_HI):
+            status = "返奖率异常"
 
         rows.append({
             "kind": u.get("kind") or "pusher",
             "brand": u_brand if is_p else None,
-            "fields": MODE_FIELDS[brand_mode(u_brand)] if is_p else None,
+            # 核对页的列跟抄表页用同一份字段：勾了「不显示投币数」的品牌，
+            # 这里也不能再冒出「码表投币」整列（2026-12-09）
+            "fields": brand_flags(u_brand)["fields"] if is_p else None,
             "p": p_metrics,
             "unit_id": u["id"], "name": u["name"], "team": u["team"],
             "shared": bool(u["shared"]), "comm_count": len(comms),
@@ -2329,10 +2392,20 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             "last_fill": last_fill, "last_days": last_days,
             "up": up, "down": down, "head": head, "meter_in": tin, "meter_out": tout,
             "down_blue": d_blue, "down_red": d_red, "down_coin": d_coin,
-            "meter": meter, "diff": diff, "rate": rate, "status": status,
+            "meter": meter, "diff": diff, "rate": rate,
+            "payout": payout, "pay_ratio": pay_ratio,
+            "status": status,
             "meter_factor": mscale,
             "in_r": rd["in_r"] if rd else None, "out_r": rd["out_r"] if rd else None,
+            # 弹珠机的投珠/出珠/出卡也带上：没有投币项的机型（投珠玩法或不显示投币），
+            # 前端靠这几项判断「这一天抄没抄」（2026-12-09）
+            "p_tokens": rd["p_tokens"] if rd else None,
+            "p_out": rd["p_out"] if rd else None,
+            "p_cards": rd["p_cards"] if rd else None,
             "prev_in": pv["in_r"] if pv else None, "prev_out": pv["out_r"] if pv else None,
+            "prev_tokens": pv["p_tokens"] if pv else None,
+            "prev_out_total": pv["p_out"] if pv else None,
+            "prev_cards": pv["p_cards"] if pv else None,
             "note": rd["note"] if rd else None,
             "reset": bool(reset),
             "photos": ph.get(u["id"], {}).get("n", 0),
@@ -2341,24 +2414,253 @@ def recon(shop_id: str, day: str, kind: str | None = None) -> dict:
             "reason_note": (notes.get(u["id"]) or {}).get("note"),
         })
 
-    ok = [r for r in rows if r["status"] in ("正常", "有误差")]
+    ok = [r for r in rows if r["status"] in ("正常", "有误差", "返奖率异常")]
+    # 全店返奖率 = Σ(码表下币÷10) ÷ Σ码表上币（跟单行同口径，不按行平均）
+    pay_rows = [r for r in rows if r["payout"] is not None]
+    pay_in = sum(r["up"] for r in pay_rows)
+    pay_out = sum(r["down"] for r in pay_rows)
     return {
         "day": day,
         "rows": rows,
         "frozen": None,
         "tol": DIFF_TOL,
+        "pay_lo": PAYOUT_LO,
+        "pay_hi": PAYOUT_HI,
         "crossday_ok": crossday_ok,
         "summary": {
             "total": len(rows),
             "ok": len(ok),
             "diff_all": round(sum(r["diff"] for r in rows if r["diff"] is not None), 1),
             "diff_ok": round(sum(r["diff"] for r in ok if r["diff"] is not None), 1),
+            "payout": (1 - pay_out / pay_in) if pay_in > 0 else None,
+            "payout_in": round(pay_in, 1),
+            "payout_out": round(pay_out, 1),
+            "payout_bad": len([r for r in pay_rows
+                               if r["payout"] < PAYOUT_LO or r["payout"] > PAYOUT_HI]),
             "warn": len([r for r in rows if r["status"] in
                          ("码表比昨天小", "第一次填", "今天还没填", "卡头窗口内没有数据",
                           "卡头取数失败")
                          or r["status"].startswith("窗口内有")]),
             "unfilled": len([r for r in rows if r["status"] == "今天还没填"]),
             "fetch_failed": len([r for r in rows if r["status"] == "卡头取数失败"]),
+            "big": len([r for r in rows if r["diff"] is not None and abs(r["diff"]) >= 1000]),
+        },
+    }
+
+
+def _span_agg(tpl: dict, parts: list, days: list, photos: int = 0,
+              shop: dict | None = None) -> dict:
+    """一台机在整段区间上的合计行：parts 是这段时间里每次填报的那一行。"""
+    n = len(days)
+    row = dict(tpl)
+    row["win_from"] = days[0]
+    row["win_days"] = n
+    row["span_from"] = days[0]
+    row["span_to"] = days[-1]
+    row["photos"] = photos
+    row["photos_expired"] = False
+    # 区间行不是某一天的读数，读数对比/明细走「按天展开」，这里不留单日字段
+    row["in_r"] = row["out_r"] = None
+    row["p_tokens"] = row["p_out"] = row["p_cards"] = None
+    row["prev_in"] = row["prev_out"] = None
+    row["prev_tokens"] = row["prev_out_total"] = row["prev_cards"] = None
+    if not parts:
+        row.update({"up": None, "down": None, "head": None, "meter": None,
+                    "meter_in": None, "meter_out": None, "down_blue": None,
+                    "down_red": None, "down_coin": None, "diff": None, "rate": None,
+                    "payout": None, "pay_ratio": None, "p": None, "win_missing": 0,
+                    "days_covered": 0, "status": "区间内还没填"})
+        return row
+
+    def acc(key, src=None):
+        vals = []
+        for p in parts:
+            box = p if src is None else (p.get(src) or {})
+            vals.append(box.get(key))
+        if any(v is None for v in vals):
+            return None
+        return sum(vals)
+
+    # 卡头：那一天真的取过数、只是机器没玩 → 记 0；没取到 → 整段不给数（跟单日一个规矩）
+    def acc_money(key):
+        if not any(p.get(key) is not None for p in parts):
+            return None
+        total = 0.0
+        for p in parts:
+            v = p.get(key)
+            if v is None:
+                if not p.get("_zero_ok"):
+                    return None
+                v = 0.0
+            total += v
+        return total
+
+    covered = min(n, sum(int(p.get("win_days") or 1) for p in parts))
+    missing = sum(int(p.get("win_missing") or 0) for p in parts)
+    # 这几天压根没取过数（老数据没登记取数）：和「取到数但没流水」分开说
+    no_fetch = min(n, sum(int(p.get("win_days") or 1) for p in parts
+                          if not p.get("_zero_ok")))
+    up, down = acc_money("up"), acc_money("down")
+    meter, meter_in, meter_out = acc("meter"), acc("meter_in"), acc("meter_out")
+    is_p = (row.get("kind") or "") == "pachinko"
+    head = None
+    if up is not None and (down is not None or is_p):
+        head = up - (0 if is_p else (down or 0))
+    diff = (head - meter) if (head is not None and meter is not None) else None
+    if missing:
+        # 和单日一个规矩：窗口里有日子没取到数，宁可不给数，也不拿半截数比
+        up = down = head = diff = None
+    row["up"], row["down"], row["head"] = up, down, head
+    row["meter"], row["meter_in"], row["meter_out"] = meter, meter_in, meter_out
+    row["down_blue"], row["down_red"], row["down_coin"] = (
+        acc("down_blue"), acc("down_red"), acc("down_coin"))
+    row["diff"] = None if diff is None else (round(diff) or 0)
+    row["win_missing"] = missing
+    row["days_covered"] = covered
+    row["rate"] = (row["diff"] / meter) if (row["diff"] is not None and meter) else None
+    row["pay_ratio"] = (down / up) if (not is_p and up and down is not None
+                                       and up > 0) else None
+    row["payout"] = (1 - row["pay_ratio"]) if row["pay_ratio"] is not None else None
+
+    p0 = parts[0].get("p")
+    if p0:
+        pm = dict(p0)
+        for k in ("coins", "coins_norm", "tokens", "out", "cards", "win",
+                  "keep", "paid", "profit"):
+            pm[k] = acc(k, src="p")
+        t, w, c = pm.get("tokens"), pm.get("win"), pm.get("cards")
+        keep = pm.get("keep")
+        # 比率一律用合计重算；平均每天的率会把大日子和小日子算成一样重
+        pm["rate"] = (w / t) if (w is not None and t) else None
+        pm["card_rate"] = (c / w) if (c is not None and w) else None
+        bead = (shop or {}).get("bead_value")
+        cardv = (shop or {}).get("card_value")
+        pm["cost_rate"] = ((c * cardv) / (keep * bead)
+                           if (c is not None and cardv and keep and bead and keep > 0) else None)
+        row["p"] = pm
+    else:
+        row["p"] = None
+
+    st = [p.get("status") or "" for p in parts]
+    if "码表比昨天小" in st:
+        status = "码表比昨天小"
+    elif missing:
+        status = "区间内有 %d 天没取到数" % missing
+    elif "第一次填" in st and meter is None:
+        status = "第一次填"
+    elif st and st[0] == "只抄表（无卡头）":
+        status = "只抄表（无卡头）"
+    elif up is None and no_fetch:
+        status = "区间内有 %d 天卡头没取到数" % no_fetch
+    elif up is None:
+        status = "卡头区间内没有数据"
+    elif row["diff"] is not None and abs(row["diff"]) >= DIFF_TOL:
+        status = "有误差"
+    elif covered < n:
+        status = "区间内 %d 天没填" % (n - covered)
+    else:
+        status = "正常"
+    # 返奖率出区间也记成这台机的问题，别跟「正常」并排
+    if status == "正常" and row["payout"] is not None \
+            and not (PAYOUT_LO <= row["payout"] <= PAYOUT_HI):
+        status = "返奖率异常"
+    row["status"] = status
+    return row
+
+
+def recon_span(shop_id: str, day_from: str, day_to: str,
+               kind: str | None = None) -> dict:
+    """区间核对：区间里每次填报整段相加，一台机一行（2026-12-09）。
+
+    口径（页面、导出、总部列表都按这一份）：
+      · 码表 = 区间内每次填报的「本次读数 − 上次读数」相加
+      · 卡头 = 每次填报窗口里的卡头数相加；窗口跨到区间外时整段计入，
+        from/to 标出实际覆盖，别让人以为正好是自然日
+      · 比率用合计重算，不平均每天的比率
+    单日调用直接走 recon()，保证和核对页单日逐字段一致。
+    """
+    d0 = date.fromisoformat(day_from)
+    d1 = date.fromisoformat(day_to)
+    if d1 < d0:
+        d0, d1 = d1, d0
+    if d0 == d1:
+        out = recon(shop_id, d0.isoformat(), kind)
+        out["from"] = out["to"] = d0.isoformat()
+        out["span"] = False
+        return out
+
+    days = []
+    cur = d0
+    while cur <= d1:
+        days.append(cur.isoformat())
+        cur += timedelta(days=1)
+    ctx = recon_ctx(shop_id)
+    with conn() as c:
+        fill_days = [r["day"] for r in c.execute(
+            "SELECT DISTINCT day FROM readings WHERE shop_id=? AND day BETWEEN ? AND ? "
+            "AND (in_r IS NOT NULL OR out_r IS NOT NULL OR p_tokens IS NOT NULL "
+            "OR p_out IS NOT NULL OR p_cards IS NOT NULL) ORDER BY day",
+            (shop_id, days[0], days[-1]))]
+        ph = {r["unit_id"]: r["n"] for r in c.execute(
+            "SELECT unit_id, COUNT(*) n FROM photos WHERE shop_id=? AND day BETWEEN ? AND ? "
+            "GROUP BY unit_id", (shop_id, days[0], days[-1]))}
+        frz_days = [r["day"] for r in c.execute(
+            "SELECT day FROM recon_frozen WHERE shop_id=? AND day BETWEEN ? AND ?",
+            (shop_id, days[0], days[-1]))]
+
+    # 按「有读数的那些天」各跑一次 recon，再整段相加：
+    # 周填的那一笔只在提交那天有一行，跨到区间外也整段计入（约定好的口径）
+    per = {}
+    for fd in fill_days:
+        for row in recon(shop_id, fd, kind, ctx=ctx)["rows"]:
+            if row.get("status") == "今天还没填":
+                continue                      # 那天这台没填，不算进这一行
+            # 这一笔覆盖的每一天都真的取过数？取过而没流水 = 机器没玩（记 0），没取 = 整段不给数
+            wf = row.get("win_from") or fd
+            d1_, d2_ = date.fromisoformat(wf), date.fromisoformat(fd)
+            row["_zero_ok"] = all(
+                ctx["fetch_ok"].get((d1_ + timedelta(days=i)).isoformat())
+                for i in range((d2_ - d1_).days + 1))
+            per.setdefault(row["unit_id"], []).append(row)
+
+    base = recon(shop_id, days[-1], kind, ctx=ctx)
+    shop = shop_row(shop_id) or {}
+    order, tpl = [], {}
+    for b in base["rows"]:
+        order.append(b["unit_id"])
+        tpl[b["unit_id"]] = b
+    for uid, ps in per.items():
+        if uid not in tpl:
+            order.append(uid)
+            tpl[uid] = ps[-1]
+
+    rows = [_span_agg(tpl[uid], per.get(uid) or [], days,
+                      photos=ph.get(uid, 0), shop=shop) for uid in order]
+    ok = [r for r in rows if r["status"] in ("正常", "有误差", "返奖率异常")]
+    pay_rows = [r for r in rows if r["payout"] is not None]
+    pay_in = sum(r["up"] for r in pay_rows)
+    pay_out = sum(r["down"] for r in pay_rows)
+    return {
+        "day": days[-1], "from": days[0], "to": days[-1], "span": True,
+        "rows": rows, "frozen": None, "tol": DIFF_TOL,
+        "pay_lo": PAYOUT_LO, "pay_hi": PAYOUT_HI, "crossday_ok": False,
+        "frozen_days": len(frz_days),
+        "summary": {
+            "total": len(rows),
+            "ok": len(ok),
+            "diff_all": round(sum(r["diff"] for r in rows if r["diff"] is not None), 1),
+            "diff_ok": round(sum(r["diff"] for r in ok if r["diff"] is not None), 1),
+            "payout": (1 - pay_out / pay_in) if pay_in > 0 else None,
+            "payout_in": round(pay_in, 1),
+            "payout_out": round(pay_out, 1),
+            "payout_bad": len([r for r in pay_rows
+                               if r["payout"] < PAYOUT_LO or r["payout"] > PAYOUT_HI]),
+            "warn": len([r for r in rows if r["status"] in
+                         ("码表比昨天小", "第一次填", "区间内还没填",
+                          "卡头区间内没有数据", "卡头取数失败", "区间内没取到数")
+                         or r["status"].startswith("区间内")]),
+            "unfilled": len([r for r in rows if r["status"] == "区间内还没填"]),
+            "fetch_failed": 0,
             "big": len([r for r in rows if r["diff"] is not None and abs(r["diff"]) >= 1000]),
         },
     }
@@ -2918,6 +3220,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, api_brand_list(q))
             if p == "/api/brand/flags":
                 return self._send(200, api_brand_flags(q))
+            if p == "/api/recon/span":
+                return self._send(200, api_recon_span(q))
             if p == "/api/recon/range":
                 return self._send(200, api_recon_range(q))
             if p == "/api/recon":
@@ -2945,7 +3249,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, api_setup())
             if p == "/api/overview":
                 return self._send(200, api_overview(
-                    (q.get("day") or [date.today().isoformat()])[0]))
+                    (q.get("day") or [date.today().isoformat()])[0],
+                    (q.get("from") or [""])[0], (q.get("to") or [""])[0]))
             if p == "/api/job":
                 return self._send(200, JOB)
             if p == "/api/audit":
@@ -3114,8 +3419,9 @@ class Handler(BaseHTTPRequestHandler):
                 r = sync_all_shops()
                 return self._send(200, {"ok": True, **r})
             if p == "/api/setup/units":
-                todo = [r["name"] for r in conn().execute(
-                    "SELECT name FROM shops WHERE units_checked IS NULL ORDER BY name")]
+                with conn() as _c:
+                    todo = [r["name"] for r in _c.execute(
+                        "SELECT name FROM shops WHERE units_checked IS NULL ORDER BY name")]
                 run_job("units", todo,
                         lambda name: sync_units_best(shop_row_by_name(name)["id"]), sleep=0.8)
                 return self._send(200, {"ok": True, "task": len(todo)})
@@ -3194,13 +3500,16 @@ def api_setup() -> dict:
     }
 
 
-def api_overview(day: str) -> dict:
+def api_overview(day: str, day_from: str = "", day_to: str = "") -> dict:
     require_hq()
+    span = bool(day_from and day_to and day_from != day_to)
+    if span:
+        day = day_to
     rows = []
     for sh in shops_with_units():
         if not sh["units"]:
             continue
-        r = recon(sh["id"], day)
+        r = recon_span(sh["id"], day_from, day_to) if span else recon(sh["id"], day)
         s = r["summary"]
         # 「填了但算不出误差」有四种原因，概览要能说清是哪一种，
         # 不能一律写「等卡头」（第一次填、只抄表的店也被这么写，2026-12-01 改）
@@ -3223,8 +3532,8 @@ def api_overview(day: str) -> dict:
             "back": st.get("码表比昨天小", 0),
             "manual": st.get("只抄表（无卡头）", 0),
             "max_diff": max(diffs, key=abs) if diffs else None,
-            "neg": len([d for d in diffs if d < -DIFF_TOL]),
-            "pos": len([d for d in diffs if d > DIFF_TOL]),
+            "neg": len([d for d in diffs if d <= -DIFF_TOL]),
+            "pos": len([d for d in diffs if d >= DIFF_TOL]),
         })
     tot = {
         "shops": len(rows),
@@ -3234,7 +3543,8 @@ def api_overview(day: str) -> dict:
         "diff_all": round(sum(x["diff_all"] for x in rows), 1),
         "big": sum(x["big"] for x in rows),
     }
-    return {"day": day, "rows": rows, "total": tot}
+    return {"day": day, "from": day_from if span else day, "to": day,
+            "span": span, "rows": rows, "total": tot}
 
 
 def fill_group_names():
@@ -4025,9 +4335,10 @@ def save_brand_flags(b: dict) -> dict:
     # 门店只能改自己店里有的品牌
     if is_store():
         own = resolve_shop(actor())
-        rows = [dict(r) for r in conn().execute(
-            "SELECT name, brand FROM units WHERE shop_id=? AND kind='pachinko' AND active=1",
-            (own,))]
+        with conn() as _c:
+            rows = [dict(r) for r in _c.execute(
+                "SELECT name, brand FROM units WHERE shop_id=? AND kind='pachinko' AND active=1",
+                (own,))]
         if brand not in {brand_of(x) for x in rows}:
             raise AuthError("这家店没有「%s」这个品牌，只能改本店有的品牌" % brand)
     label = (b.get("label") or "").strip()
@@ -4069,11 +4380,12 @@ def api_bootstrap():
             sid = None
     fill_group_names()
     # 隐藏集团只是不给看空壳店；一旦这家店有了机台，就该出现在列表里
-    shops = [dict(r) for r in conn().execute(
-        "SELECT s.* FROM shops s WHERE COALESCE(s.group_name,'') NOT IN (%s) "
-        "OR EXISTS (SELECT 1 FROM units u WHERE u.shop_id=s.id AND u.active=1) "
-        "ORDER BY s.group_name, s.name" % ",".join("?" * len(HIDDEN_GROUPS)),
-        tuple(HIDDEN_GROUPS))]
+    with conn() as _c:
+        shops = [dict(r) for r in _c.execute(
+            "SELECT s.* FROM shops s WHERE COALESCE(s.group_name,'') NOT IN (%s) "
+            "OR EXISTS (SELECT 1 FROM units u WHERE u.shop_id=s.id AND u.active=1) "
+            "ORDER BY s.group_name, s.name" % ",".join("?" * len(HIDDEN_GROUPS)),
+            tuple(HIDDEN_GROUPS))]
     shops = [x for x in shops if (x.get("name") or "") not in HIDDEN_SHOPS]
     # 门店身份：只看得见自己这一家
     if is_store():
@@ -4838,8 +5150,8 @@ def api_recon_note(b) -> dict:
                       (b.get("reason") or "").strip(), (b.get("note") or "").strip())
 
 
-def api_recon_range(q) -> dict:
-    """区间核对：一次取多天的行，给导出用。最多 62 天。"""
+def api_recon_span(q) -> dict:
+    """区间合计：一台机一行，最多 92 天。"""
     sid = guard_shop((q.get("shop_id") or [meta_get("shop_id")])[0])
     kind = (q.get("kind") or ["pusher"])[0]
     start = (q.get("from") or [edit_day()])[0]
@@ -4848,8 +5160,23 @@ def api_recon_range(q) -> dict:
     d1 = date.fromisoformat(end)
     if d1 < d0:
         d0, d1 = d1, d0
-    if (d1 - d0).days > 62:
-        raise RuntimeError("一次最多导 62 天")
+    if (d1 - d0).days > 92:
+        raise RuntimeError("一次最多看 92 天")
+    return recon_span(sid, d0.isoformat(), d1.isoformat(), kind)
+
+
+def api_recon_range(q) -> dict:
+    """区间核对：一次取多天的行，给导出和「按天展开」用。最多 92 天。"""
+    sid = guard_shop((q.get("shop_id") or [meta_get("shop_id")])[0])
+    kind = (q.get("kind") or ["pusher"])[0]
+    start = (q.get("from") or [edit_day()])[0]
+    end = (q.get("to") or [start])[0]
+    d0 = date.fromisoformat(start)
+    d1 = date.fromisoformat(end)
+    if d1 < d0:
+        d0, d1 = d1, d0
+    if (d1 - d0).days > 92:
+        raise RuntimeError("一次最多 92 天")
     rows = []
     d = d0
     while d <= d1:
@@ -4859,6 +5186,7 @@ def api_recon_range(q) -> dict:
             rows.append({
                 "day": day,
                 "kind": row.get("kind") or kind,
+                "unit_id": row.get("unit_id"),
                 "name": row["name"],
                 "comms": row.get("comms") or [],   # 卡头ID：共用码表时是多个
                 "poss": row.get("poss") or [],     # 对应的 P 位，和 comms 一一对齐
@@ -4875,6 +5203,7 @@ def api_recon_range(q) -> dict:
                 "win_missing": row.get("win_missing") or 0,
                 "diff": row["diff"],
                 "rate": row["rate"],
+                "payout": row.get("payout"),
                 "status": row["status"],
                 "photos": row.get("photos", 0),
                 "photos_expired": row.get("photos_expired", False),

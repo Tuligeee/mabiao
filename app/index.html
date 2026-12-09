@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>码表核对</title>
 <link rel="stylesheet" href="theme.css?v=189">
-<link rel="stylesheet" href="app.css?v=226">
+<link rel="stylesheet" href="app.css?v=230">
 </head>
 <body>
 <a class="skip" href="#main">跳到主内容</a>
@@ -181,16 +181,22 @@
       <div class="card recon-sum">
         <div class="figure-wrap">
         <div class="figure">
-        <span class="figure__k">误差合计 · 可核对行</span>
+        <span class="figure__k" id="fDiffK">误差合计 · 可核对行</span>
         <span class="figure__v" id="fDiff">0</span>
           <span class="figure__meta" id="fMeta">-</span>
         </div>
-        <div class="vbar" id="reconBar" aria-hidden="true"><i data-t="ok"></i><i data-t="bad"></i><i data-t="warn"></i></div>
+        <div class="vbar" id="reconBar" aria-hidden="true"><i data-t="ok"></i><i data-t="bad"></i><i data-t="warn"></i><i data-t="na"></i></div>
         <div class="vlegend" id="reconLegend">
           <span data-t="ok"><b id="nOk">0</b> 一致</span>
-          <span data-t="bad"><b id="nBad">0</b> 有误差</span>
+          <span data-t="bad"><b id="nBad">0</b> 有异常</span>
           <span data-t="warn"><b id="nWarn">0</b> 没填</span>
+          <span data-t="na" hidden title="填了但比不了：没有投币项、卡头没取到数、第一次填"><b id="nNa">0</b> 不可比</span>
         </div>
+        </div>
+        <div class="figure figure--pay" id="fPayWrap" hidden>
+          <span class="figure__k">返奖率</span>
+          <span class="figure__v" id="fPay">-</span>
+          <span class="figure__meta" id="fPayMeta"></span>
         </div>
         <div class="seg recon-filter" id="reconFilter" role="tablist" aria-label="显示范围">
           <button class="seg__b" type="button" role="tab" data-f="filled" aria-selected="true">本次已填 <span id="nFilled">0</span></button>
@@ -292,8 +298,8 @@
 
 </div>
 
-  <script src="ui.js?v=121"></script>
-<script src="app.js?v=245"></script>
+  <script src="ui.js?v=122"></script>
+<script src="app.js?v=249"></script>
 
   <nav class="tabbar" id="tabbar" aria-label="底部导航">
     <button class="tabbar__b" type="button" data-view="entry" aria-current="page">

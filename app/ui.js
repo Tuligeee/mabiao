@@ -222,11 +222,23 @@ const UI = (() => {
   /* ------------------------------------------------ 顶栏日期条 + 月历 */
   // 填写/核对共用一个「营业日」：‹ 2026年12月2日 周三 ›，点日期出月历。
   // 能改哪几天由服务端 can_edit 决定（门店只有今天/昨天，总部不限），这里只管选。
+  // 核对页要按区间看：rangeMode() 为真时出一屏两月 + 左侧快捷，点一下起、点两下收
+  // （同一天点两下就是单日），松手即生效，不再要一个「确定」按钮（2026-12-09）。
   const WEEK_SUN = ['日', '一', '二', '三', '四', '五', '六'];
+  const QUICK = [
+    ['today', '今天'], ['yesterday', '昨天'], ['week', '本周'],
+    ['month', '本月'], ['lastmonth', '上月'], ['7d', '近 7 天'], ['30d', '近 30 天'],
+  ];
 
-  function dayBar({ btn, pop, valueEl, prevBtn, nextBtn, value, onChange, max, min, hint }) {
+  function dayBar({ btn, pop, valueEl, prevBtn, nextBtn, value, onChange, max, min, hint,
+                    rangeMode, rangeFrom, rangeTo, onRange }) {
     let sel = value || '';
     let view = sel ? new Date(sel + 'T00:00:00') : new Date();
+    let selFrom = rangeFrom || '';
+    let selTo = rangeTo || '';
+    let phase = 'start';                    // start = 等起点；end = 已选起点，等终点
+    let hover = '';
+    let hintEl = null;
 
     const isoOf = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
     const parse = (v) => new Date(v + 'T00:00:00');
@@ -236,13 +248,40 @@ const UI = (() => {
       return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + WEEK_SUN[d.getDay()];
     };
     const shortOf = (v) => v.slice(5) + ' 周' + WEEK_SUN[parse(v).getDay()];
+    const rangeTxt = (a, b) => {
+      const narrow = window.matchMedia('(max-width: 767px)').matches;
+      if (narrow) return a.slice(5) + ' ~ ' + b.slice(5);
+      return a.slice(0, 4) === b.slice(0, 4) ? a + ' ~ ' + b.slice(5) : a + ' ~ ' + b;
+    };
     const bounds = () => ({
       lo: typeof min === 'function' ? min() : (min || ''),
       hi: typeof max === 'function' ? max() : (max || ''),
     });
     const hintText = () => (typeof hint === 'function' ? hint() : (hint || ''));
+    const inRange = () => (typeof rangeMode === 'function' ? !!rangeMode() : !!rangeMode);
 
     function paint() {
+      if (inRange()) {
+        const a = selFrom, b = selTo || selFrom;
+        if (!a) {
+          valueEl.textContent = '选择区间';
+          btn.setAttribute('aria-label', '选择日期区间');
+          return;
+        }
+        if (!selTo || selTo === selFrom) {
+          // 没选区间（或同一天点两下）就是单日，别显示成 12-09 ~ 12-09
+          valueEl.innerHTML = '<span class="d-long">' + longOf(a) + '</span>'
+            + '<span class="d-short" aria-hidden="true">' + shortOf(a) + '</span>';
+          btn.setAttribute('aria-label', '选择日期区间，当前 ' + longOf(a));
+        } else {
+          valueEl.textContent = rangeTxt(a, b);
+          btn.setAttribute('aria-label', '选择日期区间，当前 ' + longOf(a) + ' 至 ' + longOf(b));
+        }
+        const bd = bounds();
+        if (prevBtn) prevBtn.disabled = false;
+        if (nextBtn) nextBtn.disabled = !!bd.hi && shift(b, 1) > bd.hi;
+        return;
+      }
       if (!sel) return;
       // 桌面读完整日期，手机只读 12-02 周三；屏幕阅读器只读长的那份
       valueEl.innerHTML = '<span class="d-long">' + longOf(sel) + '</span>'
@@ -274,6 +313,23 @@ const UI = (() => {
     }
     function step(n) {
       const b = bounds();
+      if (inRange()) {
+        // 区间模式：整段平移（单日时还是前后一天）
+        const a = selFrom || sel || isoOf(new Date());
+        const z = selTo || a;
+        const len = daysBetween(a, z) + 1;
+        let na = shift(a, n * len);
+        let nz = shift(z, n * len);
+        if (b.hi && nz > b.hi) { nz = b.hi; na = shift(nz, -(len - 1)); }
+        if (b.lo && na < b.lo) { na = b.lo; nz = shift(na, len - 1); }
+        if (na !== selFrom || nz !== selTo) {
+          selFrom = na; selTo = nz;
+          if (!pop.hidden) close();
+          paint();
+          if (onRange) onRange(na, nz);
+        }
+        return;
+      }
       let v = shift(sel, n);
       if (b.lo && v < b.lo) v = b.lo;
       if (b.hi && v > b.hi) v = b.hi;
@@ -285,7 +341,183 @@ const UI = (() => {
       }
     }
 
+    function daysBetween(a, z) {
+      return Math.round((parse(z) - parse(a)) / 86400000);
+    }
+
+    // 一天的格子：单日和区间共用，选中/区间中段的样式靠 data-* 标
+    function dayCell(y, m, d, { from, to, hi, lo }) {
+      const v = isoOf(new Date(y, m, d));
+      const day = el('button', 'cal__d', String(d));
+      day.type = 'button';
+      day.dataset.iso = v;
+      if (v === isoOf(new Date())) day.dataset.today = '1';
+      if ((hi && v > hi) || (lo && v < lo)) {
+        day.disabled = true;
+        day.dataset.off = '1';
+        return day;
+      }
+      day.setAttribute('aria-label', longOf(v));
+      if (from && v === from) { day.dataset.on = '1'; day.setAttribute('aria-current', 'date'); }
+      if (to && v === to) day.dataset.on = '1';
+      if (from && to && v > from && v < to) day.dataset.in = '1';
+      return day;
+    }
+
+    function monthGrid(y, m, marks) {
+      const grid = el('div', 'cal__g');
+      WEEK_SUN.forEach((w) => grid.appendChild(el('span', 'cal__w', w)));
+      const lead = new Date(y, m, 1).getDay();
+      for (let i = 0; i < lead; i++) grid.appendChild(el('span', 'cal__blank', ''));
+      const dim = new Date(y, m + 1, 0).getDate();
+      for (let d = 1; d <= dim; d++) grid.appendChild(dayCell(y, m, d, marks));
+      return grid;
+    }
+
+    // 双月 + 左快捷（核对页）
+    function renderRange() {
+      const b = bounds();
+      pop.innerHTML = '';
+      pop.classList.add('cal--range');
+
+      const rail = el('div', 'cal__rail');
+      QUICK.forEach(([key, label]) => {
+        const q = el('button', 'cal__q', label);
+        q.type = 'button';
+        q.dataset.q = key;
+        q.addEventListener('click', () => applyQuick(key));
+        rail.appendChild(q);
+      });
+      pop.appendChild(rail);
+
+      const body = el('div', 'cal__body');
+      const top = el('div', 'cal__rtop');
+      const nav = (k, text, label) => {
+        const nb = el('button', 'cal__nav', text);
+        nb.type = 'button';
+        nb.setAttribute('aria-label', label);
+        nb.addEventListener('click', () => {
+          let y2 = view.getFullYear();
+          let m2 = view.getMonth();
+          if (k === 'm-1') m2 -= 1;
+          if (k === 'm1') m2 += 1;
+          if (k === 'y-1') y2 -= 1;
+          if (k === 'y1') y2 += 1;
+          view = new Date(y2, m2, 1);
+          renderRange();
+        });
+        top.appendChild(nb);
+      };
+      nav('y-1', '«', '上一年');
+      nav('m-1', '‹', '上一月');
+      top.appendChild(el('span', 'cal__sp', ''));   // 把「下一月/下一年」推到右边
+      const y0 = view.getFullYear(), m0 = view.getMonth();
+      const m1 = new Date(y0, m0 + 1, 1);
+      nav('m1', '›', '下一月');
+      nav('y1', '»', '下一年');
+      body.appendChild(top);
+
+      const cols = el('div', 'cal__cols');
+      const marks = { from: selFrom, to: selTo || (phase === 'end' ? hover : ''), hi: b.hi, lo: b.lo };
+      [[y0, m0], [m1.getFullYear(), m1.getMonth()]].forEach(([y, m]) => {
+        const col = el('div', 'cal__m');
+        col.appendChild(el('div', 'cal__mt', y + '年' + (m + 1) + '月'));
+        col.appendChild(monthGrid(y, m, marks));
+        cols.appendChild(col);
+      });
+      body.appendChild(cols);
+
+      const foot = el('div', 'cal__rf');
+      hintEl = el('span', 'cal__n',
+        phase === 'end' && selFrom ? '再点一天作为结束；同一天点两下就是单日' : '点一天开始，点第二天下结束');
+      foot.appendChild(hintEl);
+      body.appendChild(foot);
+      pop.appendChild(body);
+
+      cols.addEventListener('click', (e) => {
+        const d = e.target.closest('.cal__d[data-iso]');
+        if (!d || d.disabled) return;
+        pickRange(d.dataset.iso);
+      });
+      // 划过去先看区间有多长：只改属性不重建，免得鼠标下的格子被换掉
+      cols.addEventListener('mouseover', (e) => {
+        if (phase !== 'end' || !selFrom) return;
+        const d = e.target.closest('.cal__d[data-iso]');
+        if (!d || d.disabled) return;
+        if (hover === d.dataset.iso) return;
+        hover = d.dataset.iso;
+        paintRangeMarks();
+      });
+    }
+
+    function paintRangeMarks() {
+      const a = selFrom;
+      const z = selTo || (phase === 'end' ? hover : '');
+      pop.querySelectorAll('.cal__d[data-iso]').forEach((d) => {
+        const v = d.dataset.iso;
+        const on = (a && v === a) || (z && v === z);
+        const mid = a && z && v > a && v < z;
+        if (on) d.dataset.on = '1'; else d.removeAttribute('data-on');
+        if (mid) d.dataset.in = '1'; else d.removeAttribute('data-in');
+      });
+    }
+
+    function pickRange(v) {
+      if (phase === 'start' || !selFrom) {
+        selFrom = v;
+        selTo = '';
+        hover = v;
+        phase = 'end';
+        paintRangeMarks();
+        if (hintEl) hintEl.textContent = '再点一天作为结束；同一天点两下就是单日';
+        return;
+      }
+      let a = selFrom, z = v;
+      if (z < a) { const t = a; a = z; z = t; }
+      selFrom = a;
+      selTo = z;
+      phase = 'start';
+      hover = '';
+      paint();
+      close();
+      btn.focus();
+      if (onRange) onRange(a, z);
+    }
+
+    function quickSpan(key) {
+      const b = bounds();
+      const todayIso = isoOf(new Date());
+      const base = b.hi && b.hi < todayIso ? parse(b.hi) : new Date();
+      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+      const add = (dt, n) => { const x = new Date(dt); x.setDate(x.getDate() + n); return x; };
+      if (key === 'today') return [isoOf(d), isoOf(d)];
+      if (key === 'yesterday') { const y = add(d, -1); return [isoOf(y), isoOf(y)]; }
+      if (key === 'week') return [isoOf(add(d, -((d.getDay() + 6) % 7))), isoOf(d)];
+      if (key === 'month') return [isoOf(new Date(d.getFullYear(), d.getMonth(), 1)), isoOf(d)];
+      if (key === 'lastmonth') {
+        return [isoOf(new Date(d.getFullYear(), d.getMonth() - 1, 1)),
+          isoOf(new Date(d.getFullYear(), d.getMonth(), 0))];
+      }
+      if (key === '7d') return [isoOf(add(d, -6)), isoOf(d)];
+      if (key === '30d') return [isoOf(add(d, -29)), isoOf(d)];
+      return [isoOf(d), isoOf(d)];
+    }
+
+    function applyQuick(key) {
+      const [a, z] = quickSpan(key);
+      selFrom = a;
+      selTo = z;
+      phase = 'start';
+      hover = '';
+      paint();
+      close();
+      btn.focus();
+      if (onRange) onRange(a, z);
+    }
+
     function render() {
+      if (inRange()) { renderRange(); return; }
+      pop.classList.remove('cal--range');
       const b = bounds();
       const todayIso = isoOf(new Date());
       const y = view.getFullYear();
@@ -353,6 +585,21 @@ const UI = (() => {
     }
 
     function open() {
+      if (inRange()) {
+        const anchor = selFrom || selTo || sel || isoOf(new Date());
+        const d = parse(anchor);
+        view = new Date(d.getFullYear(), d.getMonth(), 1);
+        phase = 'start';
+        hover = '';
+        paint();
+        render();
+        pop.hidden = false;
+        btn.setAttribute('aria-expanded', 'true');
+        setTimeout(() => document.addEventListener('click', outside, true), 0);
+        const f = pop.querySelector('.cal__d:not([disabled])');
+        if (f) f.focus();
+        return;
+      }
       if (sel) {
         const d = parse(sel);
         view = new Date(d.getFullYear(), d.getMonth(), 1);
@@ -379,13 +626,16 @@ const UI = (() => {
       if (e.key === 'ArrowLeft') { e.preventDefault(); days[Math.max(0, i - 1)].focus(); }
       if (e.key === 'ArrowDown') { e.preventDefault(); days[Math.min(days.length - 1, i + 7)].focus(); }
       if (e.key === 'ArrowUp') { e.preventDefault(); days[Math.max(0, i - 7)].focus(); }
+      if (e.key === 'Enter') { e.preventDefault(); document.activeElement.click(); }
     });
     if (prevBtn) prevBtn.addEventListener('click', () => step(-1));
     if (nextBtn) nextBtn.addEventListener('click', () => step(1));
 
     paint();
     return {
-      set(v) { sel = v; paint(); },
+      set(v) { sel = v; selFrom = v; selTo = v; phase = 'start'; paint(); },
+      setRange(a, b) { selFrom = a; selTo = b || a; sel = b || a; phase = 'start'; paint(); },
+      refresh() { paint(); },
       close,
     };
   }

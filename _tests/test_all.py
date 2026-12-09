@@ -777,26 +777,38 @@ def t_summary_error_rows():
     eq(d["summary"]["ok"], 1, "可核对台数要包含有误差行")
 
 
+def t_conn_closes():
+    """with conn() 退出时连接必须真的关闭，否则每请求漏 2~3 个 fd（2026-12-09 stg Errno 24）。"""
+    with S.conn() as c:
+        c.execute("SELECT 1")
+    try:
+        c.execute("SELECT 1")
+    except Exception as e:                     # sqlite3.ProgrammingError: closed database
+        assert "closed" in str(e).lower(), "关掉以后的报错不对：%r" % (e,)
+    else:
+        raise AssertionError("with conn() 退出后连接还开着")
+
+
 def t_diff_tolerance():
-    """误差 ≤50 不报「有误差」，>50 才报（2026-12-02 用户口径）。"""
+    """误差 <100 不报「有误差」，≥100 才报（2026-12-09 用户口径）。"""
     sid = mk_shop("测试店-误差容忍")
     uid = mk_unit(sid, "凤凰城", "pusher")
     attach_comm(sid, uid, "C971")
     put_reading(sid, uid, "2026-11-23", in_r=0, out_r=0)
-    # 差正好 50：算正常，但仍计入误差合计
-    put_reading(sid, uid, "2026-11-24", in_r=150, out_r=0)
-    card3(sid, "2026-11-24", "C971", up_native=100)
+    # 差 99：算正常，但仍计入误差合计
+    put_reading(sid, uid, "2026-11-24", in_r=119, out_r=0)
+    card3(sid, "2026-11-24", "C971", up_native=100, blue=800)
     d = S.recon(sid, "2026-11-24", "pusher")
     r = d["rows"][0]
-    eq(r["diff"], -50, "100 − 150")
-    eq(r["status"], "正常", "差 50 在容忍线内，应为正常")
-    eq(d["summary"]["diff_ok"], -50, "容忍线内的差仍计入合计")
-    eq(d["tol"], 50, "核对接口要下发容忍线")
-    # 差 51：报有误差
-    put_reading(sid, uid, "2026-11-24", in_r=151, out_r=0)
+    eq(r["diff"], -99, "20 − 119")
+    eq(r["status"], "正常", "差 99 在容忍线内，应为正常")
+    eq(d["summary"]["diff_ok"], -99, "容忍线内的差仍计入合计")
+    eq(d["tol"], 100, "核对接口要下发容忍线")
+    # 差正好 100：报有误差
+    put_reading(sid, uid, "2026-11-24", in_r=120, out_r=0)
     d2 = S.recon(sid, "2026-11-24", "pusher")
-    eq(d2["rows"][0]["diff"], -51, "100 − 151")
-    eq(d2["rows"][0]["status"], "有误差", "超过 50 要报")
+    eq(d2["rows"][0]["diff"], -100, "20 − 120")
+    eq(d2["rows"][0]["status"], "有误差", "到 100 就要报")
 
 
 def t_inactive_unused_hidden():
@@ -1452,7 +1464,8 @@ CASES = [
     ("宝点门店仍走宝点", t_baodian_routing),
     ("推币机三路下分折币", t_recon_asset_mix),
     ("有误差也进误差合计", t_summary_error_rows),
-    ("误差 50 以内不报", t_diff_tolerance),
+    ("误差 100 以内不报", t_diff_tolerance),
+    ("连接用完就关", t_conn_closes),
     ("停用空壳不再出现", t_inactive_unused_hidden),
     ("停用机台仍在设置里", t_machine_retire_visible),
     ("跨天修正四路重取", t_crossday_fetch),

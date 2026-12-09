@@ -10,6 +10,7 @@ PY = sys.executable
 
 SUITES = [
     ("后端逻辑", "test_all.py"),
+    ("区间合计", "test_range.py"),
     ("管理接口", "test_api.py"),
     ("前端返回", "test_history.py"),
 ]
