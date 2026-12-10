@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import io
 import json
@@ -20,6 +21,7 @@ import sys
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -1699,6 +1701,7 @@ def fetch_day(shop_id: str, day: str, day_to: str = "") -> dict:
             if row:
                 pass  # P 位以设置页为准，取数不覆盖
     card_fetch_set(shop_id, dst, 1, len(set(U) | set(B) | set(R) | set(C)))
+    ov_cache_clear()
     return {"up_rows": len(U), "down_rows": len(set(B) | set(R) | set(C)),
             "_up": up, "_down": blue + red + coin}
 
@@ -2081,6 +2084,7 @@ def recon_note(shop_id: str, day: str, unit_id: int, reason: str, note: str) -> 
                   "updated_at=excluded.updated_at, updated_by=excluded.updated_by",
                   (shop_id, day, unit_id, reason, note, now(),
                    (actor() or {}).get("name") or "?"))
+    ov_cache_clear()
     return {"ok": True}
 
 
@@ -2145,6 +2149,21 @@ def recon_ctx(shop_id: str) -> dict:
 
 def recon(shop_id: str, day: str, kind: str | None = None,
           ctx: dict | None = None) -> dict:
+    ck = (shop_id, day, kind or "")
+    with _OV_LOCK:
+        hit = _RECON_CACHE.get(ck)
+        if hit and time.time() - hit[0] < _RECON_TTL:
+            return copy.deepcopy(hit[1])
+    out = _recon(shop_id, day, kind, ctx)
+    with _OV_LOCK:
+        if len(_RECON_CACHE) > 600:
+            _RECON_CACHE.clear()
+        _RECON_CACHE[ck] = (time.time(), copy.deepcopy(out))
+    return out
+
+
+def _recon(shop_id: str, day: str, kind: str | None = None,
+           ctx: dict | None = None) -> dict:
     crossday_ok = not in_multi_window(shop_id, day)
     units = units_of(shop_id, kind=kind, day=day)
     ctx = ctx or recon_ctx(shop_id)
@@ -2801,6 +2820,7 @@ def recon_span(shop_id: str, day_from: str, day_to: str,
 
 def save_readings(shop_id: str, day: str, items: list) -> dict:
     """items: [{unit_id, in_r, out_r, note}] → 保存 + 留痕 + 返回读数下降告警"""
+    ov_cache_clear()
     if not can_edit(day):
         raise RuntimeError("门店只能填今天和昨天的码表，%s 不能改了" % day)
     warns = []
@@ -3148,7 +3168,26 @@ def run_job(kind: str, items: list, fn, sleep=1.0):
             time.sleep(sleep)
         JOB["running"] = False
         JOB["msg"] = "结束"
+        if kind == "fetch":
+            threading.Thread(target=warm_recon, daemon=True).start()
     threading.Thread(target=_run, daemon=True).start()
+
+
+def warm_recon(days: int = 10):
+    """预热：把最近几天各店的核对结果先算一遍放缓存，用户点开列表不用等。"""
+    try:
+        for i in range(days):
+            day = (date.today() - timedelta(days=i)).isoformat()
+            for sh in shops_with_units():
+                if not sh["units"]:
+                    continue
+                for kind in (None, "pusher", "pachinko"):
+                    try:
+                        recon(sh["id"], day, kind)
+                    except Exception:
+                        pass
+    except Exception:
+        pass
 
 
 # ---------------------------------------------------------------- 历史回填
@@ -3636,11 +3675,27 @@ def api_overview(day: str, day_from: str = "", day_to: str = "") -> dict:
     span = bool(day_from and day_to and day_from != day_to)
     if span:
         day = day_to
+    ck = (day, day_from, day_to)
+    with _OV_LOCK:
+        hit = _OV_CACHE.get(ck)
+        if hit and time.time() - hit[0] < _OV_TTL:
+            return hit[1]
+    shops = [sh for sh in shops_with_units() if sh["units"]]
+
+    def _one(sh):
+        try:
+            return recon_span(sh["id"], day_from, day_to) if span else recon(sh["id"], day)
+        except Exception:
+            return None
+
+    # 一家店要跑一遍 recon（0.1~0.7s），20 家串着跑就是 8 秒；并行 6 路降到 2 秒内
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        results = list(ex.map(_one, shops))
+
     rows = []
-    for sh in shops_with_units():
-        if not sh["units"]:
+    for sh, r in zip(shops, results):
+        if not r:
             continue
-        r = recon_span(sh["id"], day_from, day_to) if span else recon(sh["id"], day)
         s = r["summary"]
         # 「填了但算不出误差」有四种原因，概览要能说清是哪一种，
         # 不能一律写「等卡头」（第一次填、只抄表的店也被这么写，2026-12-01 改）
@@ -3691,9 +3746,27 @@ def api_overview(day: str, day_from: str = "", day_to: str = "") -> dict:
         "abn_n": sum(x["abn_n"] for x in rows),
         "down_sum": round(sum(x["down_sum"] for x in rows), 1),
     }
-    return {"day": day, "from": day_from if span else day, "to": day,
-            "span": span, "rows": rows, "total": tot,
-            "pay_lo": PAYOUT_LO, "pay_hi": PAYOUT_HI}
+    out = {"day": day, "from": day_from if span else day, "to": day,
+           "span": span, "rows": rows, "total": tot,
+           "pay_lo": PAYOUT_LO, "pay_hi": PAYOUT_HI}
+    with _OV_LOCK:
+        if len(_OV_CACHE) > 32:
+            _OV_CACHE.clear()
+        _OV_CACHE[ck] = (time.time(), out)
+    return out
+
+
+# 各店列表 30 秒内的重复请求直接给缓存：改数据时清掉
+_OV_CACHE = {}
+_OV_LOCK = threading.Lock()
+_OV_TTL = 30.0
+
+
+def ov_cache_clear():
+    with _OV_LOCK:
+        _OV_CACHE.clear()
+    with _OV_LOCK:
+        _RECON_CACHE.clear()
 
 
 def fill_group_names():
@@ -4308,17 +4381,38 @@ def brand_unit(brand: str) -> str:
     return DEFAULT_UNIT
 
 
+_BRAND_CACHE = {}
+_FLAGS_CACHE = {}
+_BRAND_LOCK = threading.Lock()
+_RECON_CACHE = {}
+_RECON_TTL = 3600.0
+
+
+def brand_cache_clear():
+    with _BRAND_LOCK:
+        _BRAND_CACHE.clear()
+        _FLAGS_CACHE.clear()
+
+
 def _brand_json(brand: str) -> dict:
+    """品牌玩法（模式/字段/隐藏投币…）。每次 recon 都要读，缓存起来，
+    改设置时 clear，不然一个列表页能读上百次库（2026-12-10）。"""
     if not brand:
         return {}
+    with _BRAND_LOCK:
+        if brand in _BRAND_CACHE:
+            return _BRAND_CACHE[brand]
+    data = {}
     with conn() as c:
         r = c.execute("SELECT flags FROM brand_flags WHERE brand=?", (brand,)).fetchone()
     if r and r["flags"]:
         try:
-            return json.loads(r["flags"]) or {}
+            data = json.loads(r["flags"]) or {}
         except Exception:
-            pass
-    return {}
+            data = {}
+    with _BRAND_LOCK:
+        _BRAND_CACHE[brand] = data
+    return data
 
 
 def brand_out_incl(brand: str) -> bool:
@@ -4342,12 +4436,21 @@ def brand_hide_in(brand: str) -> bool:
 
 
 def brand_flags(brand: str) -> dict:
+    """品牌玩法（模式/字段/隐藏投币/出奖口径）。列表页按机台要调几百次，缓存住；
+    改设置时 brand_cache_clear()。"""
+    key = str(brand or "")
+    with _BRAND_LOCK:
+        hit = _FLAGS_CACHE.get(key)
+        if hit is not None:
+            return hit
     m = brand_mode(brand)
     hide = brand_hide_in(brand)
-    # 不显示投币数：玩法里本来有 in_r 的，也砍掉，只留剩下那几个框
     fields = [f for f in MODE_FIELDS[m] if not (hide and f == "in_r")]
-    return {"mode": m, "fields": fields, "unit": DEFAULT_UNIT, "hide_in": hide,
-            "out_incl": brand_out_incl(brand), "per_coin": brand_per_coin(brand)}
+    out = {"mode": m, "fields": fields, "unit": DEFAULT_UNIT, "hide_in": hide,
+           "out_incl": brand_out_incl(brand), "per_coin": brand_per_coin(brand)}
+    with _BRAND_LOCK:
+        _FLAGS_CACHE[key] = out
+    return out
 
 
 def api_bd_status(q) -> dict:
@@ -4477,6 +4580,7 @@ def save_brand_flags(b: dict) -> dict:
                   "ON CONFLICT(brand) DO UPDATE SET flags=excluded.flags",
                   (brand, json.dumps({"mode": mode, "out_incl": out_incl,
                                       "hide_in": hide_in, "per_coin": per})))
+    brand_cache_clear()
     return {"ok": True, "brand": brand, "flags": brand_flags(brand)}
 
 
@@ -4667,6 +4771,7 @@ def save_shop_values(b: dict) -> dict:
 
 
 def save_shop(b: dict) -> dict:
+    ov_cache_clear()
     require_hq()
     sid = b.get("id")
     name = (b.get("name") or "").strip()
@@ -4821,6 +4926,7 @@ def plan_explicit(c, slots, pairs, comms) -> list:
 
 
 def save_unit(b: dict, pos_map: dict | None = None) -> dict:
+    ov_cache_clear()
     shop_id = guard_shop(b["shop_id"])
     name = (b.get("name") or "").strip()
     if not name:
@@ -4960,6 +5066,7 @@ def save_unit(b: dict, pos_map: dict | None = None) -> dict:
 
 
 def merge_units(shop_id: str, ids: list, name: str = "", lock: bool = True) -> dict:
+    ov_cache_clear()
     """把多台合成一台：通讯ID 合并，码表改成共用，其余单元删掉。"""
     import re as _re
     shop_id = guard_shop(shop_id)
@@ -5106,6 +5213,8 @@ def save_machine(b: dict) -> dict:
 
 def split_unit(uid: int) -> dict:
     """把一个共用码表的单元拆回每卡头一个单元。"""
+    ov_cache_clear()
+
     import re as _re
     with conn() as c:
         u = c.execute("SELECT * FROM units WHERE id=?", (uid,)).fetchone()
@@ -5137,6 +5246,8 @@ def split_unit(uid: int) -> dict:
 
 def retire_unit(uid: int, day: str | None = None) -> dict:
     """机台卖掉/撤掉：停用并记下停用日，历史那天仍能查到。"""
+    ov_cache_clear()
+
     with conn() as c:
         row = c.execute("SELECT shop_id FROM units WHERE id=?", (uid,)).fetchone()
         if row:
@@ -5416,6 +5527,7 @@ def main():
     except Exception as e:
         print("清理照片失败：", e)
     threading.Thread(target=photo_gc_loop, daemon=True).start()
+    threading.Thread(target=warm_recon, daemon=True).start()   # 先算一遍，打开列表不用等
     host = os.environ.get("METER_HOST", "0.0.0.0")
     srv = ThreadingHTTPServer((host, port), Handler)
     print(f"码表核对 · http://127.0.0.1:{port}")
