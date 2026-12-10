@@ -2384,6 +2384,20 @@ function paintHq(d) {
     const tdNeg = el('td', 'num');
     tdNeg.appendChild(dif(filledN && r.neg_sum ? r.neg_sum : null));
     tr.appendChild(tdNeg);
+    // 店级返奖率：跟核对页那一列同一个口径（100% − 下票折币 ÷ 上币）
+    const tdPay = el('td', 'num');
+    const pv = r.payout;
+    if (pv !== null && pv !== undefined) {
+      const dPay = el('div', 'hq-pay', (pv * 100).toFixed(1) + '%');
+      const lo = d.pay_lo != null ? d.pay_lo : 0.04;
+      const hi = d.pay_hi != null ? d.pay_hi : 0.40;
+      if (pv < lo || pv > hi) dPay.dataset.tone = 'bad';
+      dPay.title = '正常区间 ' + (lo * 100).toFixed(0) + '%~' + (hi * 100).toFixed(0) + '%';
+      tdPay.appendChild(dPay);
+    } else {
+      tdPay.appendChild(dif(null));
+    }
+    tr.appendChild(tdPay);
     const tdAbn = el('td', 'num');
     if (r.abn) {                    // 异常币只看卡头流水，跟码表填没填无关
       const p = abnRatio(r.abn, r.down_sum);
@@ -2439,6 +2453,8 @@ function paintHq(d) {
       };
       cell('正差', r.pos_sum ? signed(r.pos_sum) : '—');
       cell('负差', r.neg_sum ? signed(r.neg_sum) : '—');
+      cell('返奖率', r.payout !== null && r.payout !== undefined
+        ? (r.payout * 100).toFixed(1) + '%' : '—');
       cell('异常币', r.abn && abnRatio(r.abn, r.down_sum) !== null
         ? (abnRatio(r.abn, r.down_sum) * 100).toFixed(1) + '%' : '—');
       card.appendChild(grid);
@@ -2698,7 +2714,7 @@ async function openAbnList(shopId, shopName) {
 }
 
 function hqExport() {
-  const cols = ['门店', '机台', '已填', '正差', '负差', '异常币', '异常占比', '状态'];
+  const cols = ['门店', '机台', '已填', '正差', '负差', '返奖率', '异常币', '异常占比', '状态'];
   const cell = (v) => {
     const t = String(v === null || v === undefined ? '' : v);
     return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
@@ -2710,6 +2726,7 @@ function hqExport() {
       r.shop, r.units, r.filled,
       (r.filled || 0) > 0 && r.pos_sum ? signed(r.pos_sum) : '',
       (r.filled || 0) > 0 && r.neg_sum ? signed(r.neg_sum) : '',
+      r.payout !== null && r.payout !== undefined ? (r.payout * 100).toFixed(1) + '%' : '',
       (r.filled || 0) > 0 && r.abn ? fmt1(r.abn) : '',
       abnRatio(r.abn, r.down_sum) !== null
         ? (abnRatio(r.abn, r.down_sum) * 100).toFixed(1) + '%' : '',

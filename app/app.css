@@ -3464,3 +3464,7 @@ body[data-gate="1"] .tabbar { display: none; }
 /* 各店列表：整行都能点开（展开看哪台不对） */
 #view-hq #hqBody tr[data-shop] { cursor: pointer; }
 #view-hq #hqBody tr[data-shop] td { user-select: none; }
+
+/* 各店核对：店级返奖率 */
+.hq-pay { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.hq-pay[data-tone="bad"] { color: var(--bad); }

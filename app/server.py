@@ -3656,6 +3656,10 @@ def api_overview(day: str, day_from: str = "", day_to: str = "") -> dict:
             # down_sum = 本店下分折币合计；正常币 = down_sum − abn，占比 = abn ÷ 正常币
             "abn": round(s.get("abn") or 0, 1), "abn_n": s.get("abn_n") or 0,
             "down_sum": round(s.get("payout_out") or 0, 1),
+            # 店级返奖率 = 100% − 下票折币 ÷ 上币；没上币或没下票（比如抓娃娃机）
+            # 算出来是 100%，没意义，一律留空，别在列表里刷一片红
+            "payout": (s.get("payout") if (s.get("payout_in") or 0) > 0
+                       and (s.get("payout_out") or 0) > 0 else None),
         })
     tot = {
         "shops": len(rows),
@@ -3671,7 +3675,8 @@ def api_overview(day: str, day_from: str = "", day_to: str = "") -> dict:
         "down_sum": round(sum(x["down_sum"] for x in rows), 1),
     }
     return {"day": day, "from": day_from if span else day, "to": day,
-            "span": span, "rows": rows, "total": tot}
+            "span": span, "rows": rows, "total": tot,
+            "pay_lo": PAYOUT_LO, "pay_hi": PAYOUT_HI}
 
 
 def fill_group_names():
