@@ -426,6 +426,53 @@ def t_abn_flow_rule():
     eq(by["P6"]["tier"], "B", "B 只在 P5 投过 → B")
     eq(by["P5"]["tier"], "C", "A 在本机台投过 → C")
 
+def t_abn_per_machine_sum():
+    """一台机 4 个 P 位：判按 P 位，统计按机台加总。"""
+    sid = mk_shop("接口店-按机台汇总")
+    uid = mk_unit(sid, "四P位机", kind="pusher", comm="M1A")
+    with S.conn() as c:
+        for comm in ("M1B", "M1C", "M1D"):
+            c.execute("INSERT OR REPLACE INTO comms(comm_id,unit_id,updated_at) VALUES(?,?,?)",
+                      (comm, uid, S.now()))
+            S.comm_owner_set(c, comm, uid, sid, "1970-01-01")
+    ups = [{"commId": "M1A", "createTime": "2026-12-09T10:00:00", "memberPhone": "A",
+            "actualNativeCoinNum": 100}]
+    downs = [
+        {"commId": "M1B", "createTime": "2026-12-09T10:05:00", "memberPhone": "X",
+         "integralQuantity": 300},
+        {"commId": "M1C", "createTime": "2026-12-09T10:06:00", "memberPhone": "Y",
+         "integralQuantity": 500},
+    ]
+    m = S.day_abn(sid, "2026-12-09", ups, downs)
+    eq(m["M1B"], 30, "按 P 位判：M1B 没人上分 → 30")
+    eq(m["M1C"], 50, "按 P 位判：M1C 没人上分 → 50")
+    d = S.api_recon_abn({"shop_id": [sid], "day": ["2026-12-09"]})
+    eq(d["total"]["amount"], 80, "按机台汇总：同一台机的两段加一起 80")
+    eq(len(d["rows"]), 2, "两个不同会员 → 两行")
+    eq(d["rows"][0]["name"], "四P位机", "行里带机台名")
+
+
+def t_abn_merge_by_machine_name():
+    """「幸运财神」和「幸运财神 P3」是分开登记的两台机，异常币要合成一台机统计。"""
+    sid = mk_shop("接口店-同名机台")
+    mk_unit(sid, "幸运财神", kind="pusher", comm="N1A")
+    mk_unit(sid, "幸运财神 P3", kind="pusher", comm="N1C")
+    S.day_abn(sid, "2026-12-11",
+              [{"commId": "N1A", "createTime": "2026-12-11T10:00:00", "memberPhone": "A",
+                "actualNativeCoinNum": 100},
+               {"commId": "N1C", "createTime": "2026-12-11T10:00:00", "memberPhone": "A",
+                "actualNativeCoinNum": 100}],
+              [{"commId": "N1A", "createTime": "2026-12-11T10:05:00", "memberPhone": "Z",
+                "integralQuantity": 300},
+               {"commId": "N1C", "createTime": "2026-12-11T10:06:00", "memberPhone": "Z",
+                "integralQuantity": 500}])
+    d = S.api_recon_abn({"shop_id": [sid], "day": ["2026-12-11"]})
+    eq(len(d["rows"]), 1, "同名两台（差 P 后缀）→ 合成一行")
+    eq(d["rows"][0]["name"], "幸运财神", "名字取去掉后缀的")
+    eq(d["rows"][0]["amount"], 80, "两台的异常币相加 30+50")
+    eq(d["rows"][0]["units"], 2, "合了 2 个 P 位")
+
+
 def t_abn_reads_card_daily():
     """核对行/汇总的异常币来自 card_daily.abn（取数时按流水算好）。"""
     sid = mk_shop("接口店-异常币汇总")
@@ -550,6 +597,8 @@ CASES = [
     ("门店不能看全链", t_store_cannot_overview),
     ("各店正负差分开合计", t_overview_split),
     ("异常币按流水判串卡", t_abn_flow_rule),
+    ("异常币按 P 位判、按机台汇总", t_abn_per_machine_sum),
+    ("异常币同名机台合并", t_abn_merge_by_machine_name),
     ("异常币进汇总", t_abn_reads_card_daily),
     ("引导数据结构", t_bootstrap_shape),
     ("切店写 meta", t_switch_shop),

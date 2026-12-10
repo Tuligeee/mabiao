@@ -799,17 +799,17 @@ CREATE TABLE IF NOT EXISTS machine_daily(
   shop_id TEXT, day TEXT, machine_name TEXT,
   coins REAL, play_count REAL, raw TEXT, fetched_at TEXT,
   PRIMARY KEY(shop_id, day, machine_name));
--- 卡头最后一次上分：谁、什么时候（判串卡只认这个；不存全量流水）
+-- 卡头最后一次上分：谁、什么时候（判异常币按 P 位/卡头判；不存全量流水）
 CREATE TABLE IF NOT EXISTS card_last_up(
   shop_id TEXT, comm_id TEXT, member TEXT, ts TEXT,
   PRIMARY KEY(shop_id, comm_id));
--- 谁在哪个卡头上过（首次时间）：异常币分层要用（本机台投过 / 只在别处投过 / 没投过）
+-- 谁在哪个卡头上过分（首次时间）：异常币分层要用（本卡头投过 / 只在别处投过 / 没投过）
 CREATE TABLE IF NOT EXISTS card_member(
   shop_id TEXT, comm_id TEXT, member TEXT, first_ts TEXT,
   PRIMARY KEY(shop_id, comm_id, member));
--- 异常币名单：一笔出票拆多行合成一段，带分层 A/B/C
+-- 异常币名单：一笔出票拆多行合成一段；unit_id 用来按机台合并（4 个 P 位加一起）
 CREATE TABLE IF NOT EXISTS abn_seg(
-  shop_id TEXT, day TEXT, comm_id TEXT, ts TEXT, ts_to TEXT, member TEXT,
+  shop_id TEXT, day TEXT, unit_id TEXT, comm_id TEXT, ts TEXT, ts_to TEXT, member TEXT,
   amount REAL, tier TEXT, n INTEGER,
   PRIMARY KEY(shop_id, day, comm_id, ts, member));
 -- 码表归零：这天起读数从 0 算，不再减前一天
@@ -930,6 +930,13 @@ def init_db():
         # 2026-12-09：只留「这个卡头最后一次上分是谁」，判串卡用；老表顺手清掉
         tables = [r["name"] for r in c.execute(
             "SELECT name FROM sqlite_master WHERE type='table'")]
+        # 异常币名单按机台合并（2026-12-10）：老库 abn_seg 缺 unit_id 就补上，并回填
+        seg_cols = [r["name"] for r in c.execute("PRAGMA table_info(abn_seg)")]
+        if seg_cols and "unit_id" not in seg_cols:
+            c.execute("ALTER TABLE abn_seg ADD COLUMN unit_id TEXT")
+            c.execute("UPDATE abn_seg SET unit_id = COALESCE(("
+                      "SELECT CAST(m.unit_id AS TEXT) FROM comms m "
+                      "WHERE m.comm_id = abn_seg.comm_id), '') WHERE unit_id IS NULL")
         for old in ("card_flow",):
             if old in tables:
                 c.execute("DROP TABLE %s" % old)
@@ -1717,17 +1724,28 @@ def _bd_page(bd, shop: dict, path: str, body: dict, limit: int = 20000) -> list:
 
 
 def day_abn(shop_id: str, day: str, up_events: list, down_events: list) -> dict:
-    """按卡头算异常币，并把「异常名单」按段、按层落库。
+    """按 P 位（卡头）判异常币，段里带机台号，页面/名单按机台汇总。
 
-    判据：一个 P 位同一时间只有一个人玩；下分的人必须是「这个卡头最近一次上分」的人。
-    上次上分是别人、这次下分却落到你头上，整笔算异常（2026-12-09 用户口径）。
-    跨天也算：早上上过分、下午没再上就下分，同样算。
+    判据（2026-12-09 用户口径，2026-12-10 确认）：一个 P 位同一时间只有一个人玩；
+    下分的人必须是「这个卡头最近一次上分」的人。上次上分是别人、这次下分却落到
+    你头上，整笔算异常；跨天也算。
 
-    分层（对着 Excel 版那三档）：
+    统计口径（2026-12-10 用户口径）：一台机 4 个 P 位，异常币按机台加总，
+    所以 abn_seg 除了 comm_id 还存 unit_id；card_daily.abn 仍按卡头记，
+    recon 算行时把同一台机的几个卡头加起来就是机台口径。
+
+    分层：
       A 全店都没投过币 —— 最可疑
       B 只在别的机台投过 —— 跨机台出分
       C 本机台此前投过 —— 多是延迟出分，误报为主
     """
+    with conn() as c:
+        cmap = {str(r["comm_id"]): str(r["unit_id"]) for r in c.execute(
+            "SELECT comm_id, unit_id FROM comms")}
+
+    def unit_of(comm: str) -> str:
+        return cmap.get(str(comm)) or ""
+
     ev = {}
     ups = []
     for r in up_events:
@@ -1747,12 +1765,11 @@ def day_abn(shop_id: str, day: str, up_events: list, down_events: list) -> dict:
             ev.setdefault(cid, []).append((ts, 0, mem, float(q)))
 
     with conn() as c:
-        prev = {r["comm_id"]: (r["member"], r["ts"]) for r in c.execute(
+        prev = {str(r["comm_id"]): (r["member"], r["ts"]) for r in c.execute(
             "SELECT comm_id, member, ts FROM card_last_up WHERE shop_id=?", (shop_id,))}
-        member_comm = {(r["comm_id"], r["member"]): r["first_ts"] for r in c.execute(
+        member_comm = {(str(r["comm_id"]), r["member"]): r["first_ts"] for r in c.execute(
             "SELECT comm_id, member, first_ts FROM card_member WHERE shop_id=?", (shop_id,))}
-    # 今天上过分的也并进来，分层才判得准
-    for cid, mem, ts in ups:
+    for cid, mem, ts in ups:                    # 今天上过分的也并进来，分层才判得准
         k = (cid, mem)
         if k not in member_comm or ts < member_comm[k]:
             member_comm[k] = ts
@@ -1764,14 +1781,15 @@ def day_abn(shop_id: str, day: str, up_events: list, down_events: list) -> dict:
     out, segs, last = {}, [], {}
     for cid, items in ev.items():
         items.sort(key=lambda x: x[0])
-        cur = prev.get(cid)                 # 今天之前最后一次上分的人
-        seg = None                          # 正在累积的异常段（同卡头同会员、中间没人上分）
+        uid = unit_of(cid)
+        cur = prev.get(cid)                     # 今天之前这个卡头最后一次上分的人
+        seg = None                              # 正在累积的异常段（同卡头同会员、中间没人上分）
         for ts, kind, mem, q in items:
             if kind:
                 cur = (mem, ts)
                 seg = None
                 continue
-            if cur and cur[0] == mem:       # 自己上分自己下分（赢了）
+            if cur and cur[0] == mem:           # 自己上分自己下分（赢了）
                 seg = None
                 continue
             out[cid] = round(out.get(cid, 0.0) + q, 1)
@@ -1780,14 +1798,13 @@ def day_abn(shop_id: str, day: str, up_events: list, down_events: list) -> dict:
                 seg["n"] += 1
                 seg["ts_to"] = ts
                 continue
-            # 分层按整个区间看这个人投没投过（不是只看这一笔之前）
             if member_comm.get((cid, mem)):
-                tier = "C"                  # 本机台投过
+                tier = "C"                      # 这个卡头投过
             elif member_first.get(mem):
-                tier = "B"                  # 只在别的机台投过
+                tier = "B"                      # 只在别的卡头投过
             else:
-                tier = "A"                  # 全店都没投过
-            seg = {"comm_id": cid, "ts": ts, "ts_to": ts, "member": mem,
+                tier = "A"                      # 全店都没投过
+            seg = {"unit_id": uid, "comm_id": cid, "ts": ts, "ts_to": ts, "member": mem,
                    "amount": round(q, 1), "n": 1, "tier": tier}
             segs.append(seg)
         if cur:
@@ -1797,9 +1814,9 @@ def day_abn(shop_id: str, day: str, up_events: list, down_events: list) -> dict:
         c.execute("DELETE FROM abn_seg WHERE shop_id=? AND day=?", (shop_id, day))
         if segs:
             c.executemany(
-                "INSERT OR REPLACE INTO abn_seg(shop_id,day,comm_id,ts,ts_to,member,amount,tier,n) "
-                "VALUES(?,?,?,?,?,?,?,?,?)",
-                [(shop_id, day, x["comm_id"], x["ts"], x["ts_to"], x["member"],
+                "INSERT OR REPLACE INTO abn_seg(shop_id,day,unit_id,comm_id,ts,ts_to,member,"
+                "amount,tier,n) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                [(shop_id, day, x["unit_id"], x["comm_id"], x["ts"], x["ts_to"], x["member"],
                   x["amount"], x["tier"], x["n"]) for x in segs])
         for cid, mem, ts in ups:
             c.execute(
@@ -5300,22 +5317,51 @@ def api_recon_range(q) -> dict:
 
 
 def api_recon_abn(q) -> dict:
-    """异常币名单：按段列出（同一笔出票拆多行合成一段），并按 A/B/C 分层。"""
+    """异常币名单：按机台合并（同一台机的几个 P 位加一起），再分 A/B/C。"""
     sid = guard_shop((q.get("shop_id") or [""])[0])
     d1 = (q.get("from") or [""])[0] or (q.get("day") or [date.today().isoformat()])[0]
     d2 = (q.get("to") or [""])[0] or d1
     with conn() as c:
-        names = {r["comm_id"]: r["name"] for r in c.execute(
-            "SELECT c.comm_id, u.name FROM comms c JOIN units u ON u.id=c.unit_id "
-            "WHERE u.shop_id=?", (sid,))}
-        rows = [dict(r) for r in c.execute(
-            "SELECT comm_id, ts, ts_to, member, amount, tier, n FROM abn_seg "
-            "WHERE shop_id=? AND day BETWEEN ? AND ? ORDER BY ts DESC", (sid, d1, d2))]
-    for r in rows:
-        r["name"] = names.get(r["comm_id"], "")
+        names = {str(r["id"]): r["name"] for r in c.execute(
+            "SELECT id, name FROM units WHERE shop_id=?", (sid,))}
+        raw = [dict(r) for r in c.execute(
+            "SELECT unit_id, comm_id, ts, ts_to, member, amount, tier, n FROM abn_seg "
+            "WHERE shop_id=? AND day BETWEEN ? AND ? ORDER BY ts", (sid, d1, d2))]
+
+    # 一台机 4 个 P 位：判按 P 位，统计按机台 ——
+    # 机台名去掉尾部「 P2/P3…」当同一台机（幸运财神 + P2+P3+P4 = 幸运财神），
+    # 同机台 + 同会员 + 同档 的段合并成一行，金额相加
+    def base_of(uid: str) -> str:
+        nm = names.get(uid) or ""
+        return re.sub(r"\s*P\d+\s*$", "", nm).strip() or nm
+
+    merged = {}
+    for r in raw:
+        uid = str(r["unit_id"])
+        key = (base_of(uid), r["member"], r["tier"])
+        it = merged.get(key)
+        if not it:
+            it = {"name": key[0], "member": r["member"], "tier": r["tier"],
+                  "amount": 0.0, "segs": 0, "n": 0, "ts": r["ts"], "ts_to": r["ts_to"],
+                  "units": set(), "comms": set()}
+            merged[key] = it
+        it["amount"] = round(it["amount"] + (r["amount"] or 0), 1)
+        it["segs"] += 1
+        it["n"] += r["n"] or 0
+        it["ts"] = min(it["ts"], r["ts"])
+        it["ts_to"] = max(it["ts_to"], r["ts_to"] or r["ts"])
+        it["units"].add(uid)
+        if r["comm_id"]:
+            it["comms"].add(str(r["comm_id"]))
+    rows = []
+    for it in merged.values():
+        it["units"] = len(it["units"])
+        it["comms"] = len(it["comms"])
+        rows.append(it)
+    rows.sort(key=lambda x: (-(x["amount"] or 0), x["name"]))
 
     def box(items):
-        return {"segs": len(items),
+        return {"segs": sum(x["segs"] for x in items),
                 "amount": round(sum(x["amount"] or 0 for x in items), 1),
                 "members": len({x["member"] for x in items if x["member"]})}
 

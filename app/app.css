@@ -3468,3 +3468,6 @@ body[data-gate="1"] .tabbar { display: none; }
 /* 各店核对：店级返奖率 */
 .hq-pay { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 .hq-pay[data-tone="bad"] { color: var(--bad); }
+
+/* 异常币名单：合并了几个 P 位 */
+.abnComms { color: var(--ink-3); font-size: 11px; }

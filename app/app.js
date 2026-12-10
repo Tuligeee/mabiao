@@ -2665,7 +2665,7 @@ async function openAbnList(shopId, shopName) {
     }
     const tbl = el('table', 'abnTbl');
     const hd = el('tr');
-    ['会员', '机台 · 卡头', '时间', '金额（币）'].forEach((t) => {
+    ['会员', '机台', '时间', '金额（币）'].forEach((t) => {
       const th = el('th', '', t);
       th.setAttribute('scope', 'col');
       hd.appendChild(th);
@@ -2677,8 +2677,16 @@ async function openAbnList(shopId, shopName) {
     rows.forEach((x) => {
       const tr = el('tr');
       tr.appendChild(el('td', 'abnTierCell', x.member || '—'));
-      tr.appendChild(el('td', '', (x.name || '') + (x.comm_id ? ' · ' + x.comm_id : '')));
-      tr.appendChild(el('td', 'abnTime', String(x.ts || '').replace('T', ' ').slice(5, 16)));
+      const tdName = el('td', '', x.name || '');
+      const nP = Math.max(x.units || 0, x.comms || 0);
+      if (nP > 1) {
+        tdName.appendChild(el('span', 'abnComms', ' · 合了 ' + nP + ' 个 P 位'));
+      }
+      tr.appendChild(tdName);
+      const t1 = String(x.ts || '').replace('T', ' ').slice(5, 16);
+      const t2 = x.ts_to && x.ts_to !== x.ts
+        ? String(x.ts_to).replace('T', ' ').slice(5, 16) : '';
+      tr.appendChild(el('td', 'abnTime', t1 + (t2 ? ' ~ ' + t2 : '')));
       tr.appendChild(el('td', 'abnAmt', fmt1(x.amount)));
       tb.appendChild(tr);
     });
