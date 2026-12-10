@@ -2496,7 +2496,7 @@ const hqRowIssue = (r) => {
 };
 
 async function hqShopIssues(shopId) {
-  const rg = rangeOf();
+  const rg = S.hqRange || null;      // 总部页的区间，别跟核对页的 S.range 串
   const day = S.hqDay || S.day;
   const out = [];
   for (const [kind, label] of [['pusher', '推币机'], ['pachinko', '弹珠机']]) {
@@ -2564,25 +2564,25 @@ async function toggleHqIssues(btn) {
       const row = el('div', 'hqIss__row');
       row.appendChild(el('span', 'hqIss__k', it.label));
       row.appendChild(el('span', 'hqIss__n', r.name || ''));
+      // 三个数值格固定占位，缺的那格留空，右边缘才对得齐
       const vd = el('span', 'hqIss__v', '误差 ' + (signed(r.diff) || '—'));
       if (r.diff !== null && r.diff !== undefined && Math.abs(r.diff) >= diffTol()) {
         vd.dataset.tone = 'bad';
       }
       row.appendChild(vd);
-      if ((r.kind || 'pusher') !== 'pachinko'
-        && r.payout !== null && r.payout !== undefined) {
-        const vp = el('span', 'hqIss__v', '返奖率 ' + (r.payout * 100).toFixed(1) + '%');
-        if (payoutBad(r.payout)) vp.dataset.tone = 'bad';
-        row.appendChild(vp);
-      }
-      if (r.abn) {
-        const ap = abnRatio(r.abn, r.down);
-        const vA = el('span', 'hqIss__v hqIss__abn',
-          '异常币 ' + (ap !== null ? (ap * 100).toFixed(1) + '%' : '—'));
-        vA.title = fmt1(r.abn) + ' 币';
-        row.appendChild(vA);
-      }
-      row.appendChild(statusTag(r.status || ''));
+      const hasPay = (r.kind || 'pusher') !== 'pachinko'
+        && r.payout !== null && r.payout !== undefined;
+      const vp = el('span', 'hqIss__v', hasPay ? '返奖率 ' + (r.payout * 100).toFixed(1) + '%' : '');
+      if (hasPay && payoutBad(r.payout)) vp.dataset.tone = 'bad';
+      row.appendChild(vp);
+      const ap = r.abn ? abnRatio(r.abn, r.down) : null;
+      const vA = el('span', 'hqIss__v hqIss__abn',
+        r.abn ? '异常币 ' + (ap !== null ? (ap * 100).toFixed(1) + '%' : '—') : '');
+      if (r.abn) vA.title = fmt1(r.abn) + ' 币';
+      row.appendChild(vA);
+      const stTag = statusTag(r.status || '');
+      stTag.classList.add('hqIss__st');
+      row.appendChild(stTag);
       list.appendChild(row);
     });
     panel.appendChild(list);
