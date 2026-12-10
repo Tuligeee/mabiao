@@ -2511,6 +2511,47 @@ const hqRowIssue = (r) => {
   return r.diff !== null && r.diff !== undefined && Math.abs(r.diff) >= diffTol();
 };
 
+// 机台名去掉尾部「 P2/P3…」：幸运财神 + P2+P3+P4 是同一台机
+const baseMachine = (n) => String(n || '').replace(/\s*P\d+\s*$/, '').trim() || String(n || '');
+
+// 展开列表按机台合并：误差相加，返奖率用合计重算，状态取最严重的那个
+function mergeRowsByMachine(rows, kind) {
+  const g = new Map();
+  (rows || []).forEach((r) => {
+    const key = baseMachine(r.name);
+    let m = g.get(key);
+    if (!m) {
+      m = { name: key, kind, pn: 0, diff: null, up: 0, down: 0, abn: 0, list: [], filled: 0 };
+      g.set(key, m);
+    }
+    m.pn += 1;
+    if (r.diff !== null && r.diff !== undefined) m.diff = (m.diff || 0) + r.diff;
+    m.up += r.up || 0;
+    m.down += r.down || 0;
+    m.abn += r.abn || 0;
+    m.list.push(r.status);
+    if (r.status !== '今天还没填' && r.status !== '区间内还没填') m.filled += 1;
+  });
+  const out = [];
+  g.forEach((m) => {
+    const bad = (s) => s && s !== '正常' && s !== '有误差';
+    let status = '正常';
+    if (!m.filled) status = S.hqSpan ? '区间内还没填' : '今天还没填';
+    else if (m.list.indexOf('码表比昨天小') >= 0) status = '码表比昨天小';
+    else if (m.list.indexOf('返奖率异常') >= 0) status = '返奖率异常';
+    else if (m.diff !== null && Math.abs(m.diff) >= diffTol()) status = '有误差';
+    else {
+      const other = m.list.filter(bad)[0];
+      if (other) status = other;
+    }
+    m.status = status;
+    m.payout = (kind !== 'pachinko' && m.up > 0 && m.down > 0)
+      ? 1 - m.down / m.up : null;
+    out.push(m);
+  });
+  return out;
+}
+
 async function hqShopIssues(shopId) {
   const rg = S.hqRange || null;      // 总部页的区间，别跟核对页的 S.range 串
   const day = S.hqDay || S.day;
@@ -2528,7 +2569,10 @@ async function hqShopIssues(shopId) {
       out.push({ label, err: String(e.message || e) });
       continue;
     }
-    (dd.rows || []).forEach((r) => { if (hqRowIssue(r)) out.push({ label, row: r }); });
+    // 一台机 4 个 P 位：先按机台合并，再看这台机有没有问题
+    mergeRowsByMachine(dd.rows || [], kind).forEach((r) => {
+      if (hqRowIssue(r)) out.push({ label, row: r });
+    });
   }
   out.sort((a, b) => Math.abs((b.row && b.row.diff) || 0) - Math.abs((a.row && a.row.diff) || 0));
   return out;
@@ -2556,7 +2600,7 @@ async function toggleHqIssues(btn) {
   tr.setAttribute('data-open', 'true');
   btn.setAttribute('aria-expanded', 'true');
 
-  const rg = rangeOf();
+  const rg = S.hqRange || null;
   const key = btn.dataset.hqToggle + '|'
     + (rg ? rg.from + '~' + rg.to : (S.hqDay || S.day));
   S.hqIssueCache = S.hqIssueCache || {};
@@ -2624,7 +2668,7 @@ const ABN_TIER = {
 };
 
 async function openAbnList(shopId, shopName) {
-  const rg = rangeOf();
+  const rg = S.hqRange || null;
   const q = rg
     ? `&from=${encodeURIComponent(rg.from)}&to=${encodeURIComponent(rg.to)}`
     : `&day=${encodeURIComponent(S.hqDay || S.day)}`;
