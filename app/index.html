@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>码表核对</title>
 <link rel="stylesheet" href="theme.css?v=189">
-<link rel="stylesheet" href="app.css?v=230">
+<link rel="stylesheet" href="app.css?v=241">
 </head>
 <body>
 <a class="skip" href="#main">跳到主内容</a>
@@ -65,7 +65,7 @@
   </header>
 
   <main class="main" id="main">
-    <!-- ============ 扫码填写 ============ -->
+    <!-- ============ 填写 ============ -->
     <!-- ============ 首页 ============ -->
     <!-- ============ 录入 ============ -->
     <section class="pane" id="view-entry" hidden>
@@ -144,8 +144,9 @@
               <th>门店</th>
               <th class="num hq-w1">机台</th>
               <th class="num hq-w1">已填</th>
-              <th class="num hq-w2">差异合计</th>
-              <th class="num hq-w2">最大一台</th>
+              <th class="num hq-w1" title="卡头比码表多的那些台，合计多少">正差</th>
+              <th class="num hq-w1" title="卡头比码表少的那些台，合计多少">负差</th>
+              <th class="num hq-w2" title="同一个 P 位：下分的人不是上一次上分的人，这笔整笔算异常币；括号里是占正常币的比例">异常币</th>
               <th class="hq-w3">状态</th>
               <th class="hq-w4"></th>
             </tr>
@@ -299,7 +300,7 @@
 </div>
 
   <script src="ui.js?v=122"></script>
-<script src="app.js?v=249"></script>
+<script src="app.js?v=265"></script>
 
   <nav class="tabbar" id="tabbar" aria-label="底部导航">
     <button class="tabbar__b" type="button" data-view="entry" aria-current="page">

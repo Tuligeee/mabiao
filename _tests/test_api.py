@@ -341,17 +341,6 @@ def t_api_kinds():
     eq(by["pusher"]["units"], 1, "推币机 1 台")
 
 
-def t_api_unit_by_code():
-    sid = mk_shop("接口店-扫码")
-    uid = mk_unit(sid, "卯弹珠机-001", comm="MC001")
-    with S.conn() as c:
-        code = c.execute("SELECT code FROM units WHERE id=?", (uid,)).fetchone()["code"]
-    d = S.api_unit({"c": [code]})
-    truth(d.get("machine"), "扫码应找到机台")
-    eq(d["machine"]["code"], code, "找对机台编号")
-    truth(d.get("rows"), "应带出这块码表的行")
-
-
 def t_api_overview():
     sid = mk_shop("接口店-全链")
     uid = mk_unit(sid, "辰弹珠机-001", comm="MD001")
@@ -362,6 +351,99 @@ def t_api_overview():
     mine = [r for r in d["rows"] if r["shop"] == "接口店-全链"]
     truth(mine, "全链里应有这家店")
     eq(mine[0]["units"], 1, "台数 1")
+
+
+def t_overview_split():
+    """各店核对：正差、负差分开合计，不能拿净额把两边糊在一起。"""
+    sid = mk_shop("接口店-正负差")
+    u1 = mk_unit(sid, "凤凰城 P1", kind="pusher", brand=None, comm="CP01")
+    u2 = mk_unit(sid, "凤凰城 P2", kind="pusher", brand=None, comm="CP02")
+    S.save_readings(sid, "2026-02-08", [{"unit_id": u1, "in_r": 0, "out_r": 0},
+                                        {"unit_id": u2, "in_r": 0, "out_r": 0}])
+    S.save_readings(sid, "2026-02-09", [{"unit_id": u1, "in_r": 300, "out_r": 0},
+                                        {"unit_id": u2, "in_r": 500, "out_r": 0}])
+    with S.conn() as c:
+        for comm, up in (("CP01", 400), ("CP02", 200)):
+            c.execute("INSERT INTO card_daily(shop_id,day,comm_id,up_native,up_give,"
+                      "up_a,up_b,down_qty,fetched_at) VALUES(?,?,?,?,0,0,0,0,?)",
+                      (sid, "2026-02-09", comm, up, S.now()))
+    d = S.api_overview("2026-02-09")
+    mine = [r for r in d["rows"] if r["shop"] == "接口店-正负差"][0]
+    eq(mine["pos_sum"], 100, "正差合计 +100")
+    eq(mine["neg_sum"], -300, "负差合计 −300")
+    eq(mine["diff_ok"], -200, "净额 = 正 + 负")
+    eq(d["total"]["pos_sum"], round(sum(x["pos_sum"] for x in d["rows"]), 1), "总正差")
+    eq(d["total"]["neg_sum"], round(sum(x["neg_sum"] for x in d["rows"]), 1), "总负差")
+
+
+def t_abn_flow_rule():
+    """异常币：下分的人必须是「上一次上分」的人；不是就算串卡，并分 A/B/C 三档。"""
+    sid = mk_shop("接口店-串卡流水")
+    ups = [
+        {"commId": "P1", "createTime": "2026-12-09T10:00:00", "memberPhone": "A",
+         "actualNativeCoinNum": 100},
+        {"commId": "P2", "createTime": "2026-12-09T11:00:00", "memberPhone": "A",
+         "actualNativeCoinNum": 100},
+        {"commId": "P4", "createTime": "2026-12-08T20:00:00", "memberPhone": "A",
+         "actualNativeCoinNum": 100},
+        {"commId": "P5", "createTime": "2026-12-09T10:00:00", "memberPhone": "A",
+         "actualNativeCoinNum": 100},
+        {"commId": "P5", "createTime": "2026-12-09T11:00:00", "memberPhone": "B",
+         "actualNativeCoinNum": 100},
+        {"commId": "P6", "createTime": "2026-12-09T10:00:00", "memberPhone": "D",
+         "actualNativeCoinNum": 100},
+    ]
+    downs = [
+        {"commId": "P1", "createTime": "2026-12-09T10:05:00", "memberPhone": "B",
+         "integralQuantity": 500},
+        {"commId": "P2", "createTime": "2026-12-09T11:05:00", "memberPhone": "A",
+         "integralQuantity": 1500},
+        {"commId": "P3", "createTime": "2026-12-09T12:30:00", "memberPhone": "C",
+         "integralQuantity": 300},
+        {"commId": "P4", "createTime": "2026-12-09T09:00:00", "memberPhone": "A",
+         "integralQuantity": 800},
+        {"commId": "P5", "createTime": "2026-12-09T11:30:00", "memberPhone": "A",
+         "integralQuantity": 200},
+        # P6：D 在 P6 上过分，但 B 来下分（B 在 P5 投过）→ B 档
+        {"commId": "P6", "createTime": "2026-12-09T10:30:00", "memberPhone": "B",
+         "integralQuantity": 400},
+    ]
+    m = S.day_abn(sid, "2026-12-09", ups, downs)
+    eq(m["P1"], 50, "别人上分我下分 → 异常 50")
+    eq(m.get("P2", 0), 0, "自己上分自己下分 → 正常")
+    eq(m["P3"], 30, "没人上分就下分 → 异常 30")
+    eq(m.get("P4", 0), 0, "前一天上分、今天下分 → 正常")
+    eq(m["P5"], 20, "中途别人上过分，自己再来下 → 异常 20")
+    eq(m["P6"], 40, "P6 上分的是 D，B 来下分 → 异常 40")
+
+    with S.conn() as c:
+        segs = [dict(r) for r in c.execute(
+            "SELECT comm_id, member, tier, amount FROM abn_seg WHERE shop_id=? ORDER BY comm_id",
+            (sid,))]
+    by = {x["comm_id"]: x for x in segs}
+    eq(by["P1"]["tier"], "B", "B 只在 P5 投过 → B")
+    eq(by["P3"]["tier"], "A", "C 全店没投过 → A")
+    eq(by["P6"]["tier"], "B", "B 只在 P5 投过 → B")
+    eq(by["P5"]["tier"], "C", "A 在本机台投过 → C")
+
+def t_abn_reads_card_daily():
+    """核对行/汇总的异常币来自 card_daily.abn（取数时按流水算好）。"""
+    sid = mk_shop("接口店-异常币汇总")
+    u1 = mk_unit(sid, "凤凰城 P1", kind="pusher", brand=None, comm="CZ01")
+    S.save_readings(sid, "2026-02-08", [{"unit_id": u1, "in_r": 0, "out_r": 0}])
+    S.save_readings(sid, "2026-02-09", [{"unit_id": u1, "in_r": 100, "out_r": 0}])
+    with S.conn() as c:
+        c.execute("INSERT INTO card_daily(shop_id,day,comm_id,up_native,up_give,up_a,up_b,"
+                  "down_qty,abn,fetched_at) VALUES(?,?,?,?,0,0,0,?,?,?)",
+                  (sid, "2026-02-09", "CZ01", 100, 5000, 400, S.now()))
+    d = S.recon(sid, "2026-02-09", "pusher")
+    row = [r for r in d["rows"] if r["name"] == "凤凰城 P1"][0]
+    eq(row["abn"], 400, "行里的异常币")
+    eq(d["summary"]["abn"], 400, "汇总异常币")
+    eq(d["summary"]["abn_n"], 1, "1 台串卡")
+    ov = S.api_overview("2026-02-09")
+    shop = [r for r in ov["rows"] if r["shop"] == "接口店-异常币汇总"][0]
+    eq(shop["abn"], 400, "各店列表里的异常币")
 
 
 def t_store_cannot_overview():
@@ -447,21 +529,6 @@ def t_overview_day_bounds():
         pass
 
 
-def t_recon_frozen_readonly():
-    """冻结后，区间导出也拿冻结值。"""
-    sid = mk_shop("接口店-冻结区间")
-    uid = mk_unit(sid, "未弹珠机-001", comm="MG001")
-    S.save_readings(sid, "2026-02-12", [{"unit_id": uid, "in_r": 100, "p_tokens": 900}])
-    S.save_readings(sid, "2026-02-13", [{"unit_id": uid, "in_r": 300, "p_tokens": 1200}])
-    S.recon_freeze(sid, "2026-02-13")
-    S.save_readings(sid, "2026-02-12", [{"unit_id": uid, "in_r": 50, "p_tokens": 900}])
-    d = S.api_recon_range({"shop_id": [sid], "kind": ["pachinko"],
-                          "from": ["2026-02-13"], "to": ["2026-02-13"]})
-    row = [r for r in d["rows"] if r["day"] == "2026-02-13"]
-    truth(row, "应有这一天的行")
-    eq(row[0]["meter_in"], 200, "冻结后导出仍是冻结时的数")
-
-
 CASES = [
     ("门店新建与重名去重", t_save_shop),
     ("门店珠值/卡值/一币几珠", t_save_shop_values),
@@ -479,9 +546,11 @@ CASES = [
     ("改读数留痕可查", t_audit),
     ("机台清单确认", t_confirm_units),
     ("分类统计", t_api_kinds),
-    ("按编号扫码查机台", t_api_unit_by_code),
     ("全链概览", t_api_overview),
     ("门店不能看全链", t_store_cannot_overview),
+    ("各店正负差分开合计", t_overview_split),
+    ("异常币按流水判串卡", t_abn_flow_rule),
+    ("异常币进汇总", t_abn_reads_card_daily),
     ("引导数据结构", t_bootstrap_shape),
     ("切店写 meta", t_switch_shop),
     ("初始化进度结构", t_setup_shape),
@@ -490,7 +559,6 @@ CASES = [
     ("引导确认接口", t_welcome_done),
     ("重置宝点会话", t_baodian_reset),
     ("区间超过 62 天被拒", t_overview_day_bounds),
-    ("冻结后区间导出不变", t_recon_frozen_readonly),
 ]
 
 

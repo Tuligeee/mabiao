@@ -600,6 +600,19 @@ class Baodian:
             "memberLevelIds": []}, shop)
         return b.get("listData") or []
 
+    def fetch_up_events(self, shop: dict, day: str, day_to: str = "") -> list:
+        """上分逐笔（机台消费明细，带会员/时间）：只用来判串卡。
+
+        coinoutplay 是「一机一行」的汇总，没有会员和时间；这个接口是逐笔的，
+        字段有 createTime / commId / consoleNo / memberPhone / memberCardCode /
+        actualNativeCoinNum / actualGiveCoinNum（2026-12-09 抓包确认）。
+        """
+        end = day_to or day
+        return _bd_page(self, shop, "/datahandlers/backstage/machine/consumption/details",
+                        {"filters": [{"field": "CreateTime", "fieldType": 1, "operator": 0,
+                                      "relation": 0, "value": f"{day} ~ {end}"}],
+                         "sort": "asc", "sortField": "CreateTime"})
+
     def fetch_down(self, shop: dict, day: str, day_to: str = "") -> list:
         """机台获分明细 → 下币（逐笔）。
 
@@ -781,15 +794,24 @@ CREATE TABLE IF NOT EXISTS units(
 CREATE TABLE IF NOT EXISTS comms(
   comm_id TEXT PRIMARY KEY, unit_id INTEGER NOT NULL, console_no TEXT, team TEXT,
   device TEXT, updated_at TEXT);
--- 核对结果冻结：总部锁定后这一天不再随数据变化
-CREATE TABLE IF NOT EXISTS recon_frozen(
-  shop_id TEXT, day TEXT, unit_id INTEGER, payload TEXT, frozen_at TEXT, frozen_by TEXT,
-  PRIMARY KEY(shop_id, day, unit_id));
 -- 鲸舰机台日汇总：机器维度，没有卡头
 CREATE TABLE IF NOT EXISTS machine_daily(
   shop_id TEXT, day TEXT, machine_name TEXT,
   coins REAL, play_count REAL, raw TEXT, fetched_at TEXT,
   PRIMARY KEY(shop_id, day, machine_name));
+-- 卡头最后一次上分：谁、什么时候（判串卡只认这个；不存全量流水）
+CREATE TABLE IF NOT EXISTS card_last_up(
+  shop_id TEXT, comm_id TEXT, member TEXT, ts TEXT,
+  PRIMARY KEY(shop_id, comm_id));
+-- 谁在哪个卡头上过（首次时间）：异常币分层要用（本机台投过 / 只在别处投过 / 没投过）
+CREATE TABLE IF NOT EXISTS card_member(
+  shop_id TEXT, comm_id TEXT, member TEXT, first_ts TEXT,
+  PRIMARY KEY(shop_id, comm_id, member));
+-- 异常币名单：一笔出票拆多行合成一段，带分层 A/B/C
+CREATE TABLE IF NOT EXISTS abn_seg(
+  shop_id TEXT, day TEXT, comm_id TEXT, ts TEXT, ts_to TEXT, member TEXT,
+  amount REAL, tier TEXT, n INTEGER,
+  PRIMARY KEY(shop_id, day, comm_id, ts, member));
 -- 码表归零：这天起读数从 0 算，不再减前一天
 CREATE TABLE IF NOT EXISTS unit_resets(
   unit_id INTEGER, day TEXT, by TEXT, at TEXT, PRIMARY KEY(unit_id, day));
@@ -902,9 +924,15 @@ def init_db():
         # 下分三路（蓝票/红票/币）原始值与折币合计：只加列，不动 readings/photos/notes。
         # 老库的历史行这四列为 NULL，核对时按旧的「down_qty/10」解释，历史结果不变。
         dcols = [r["name"] for r in c.execute("PRAGMA table_info(card_daily)")]
-        for col in ("down_blue", "down_red", "down_coin", "down_total"):
+        for col in ("down_blue", "down_red", "down_coin", "down_total", "abn"):
             if col not in dcols:
                 c.execute("ALTER TABLE card_daily ADD COLUMN %s REAL" % col)
+        # 2026-12-09：只留「这个卡头最后一次上分是谁」，判串卡用；老表顺手清掉
+        tables = [r["name"] for r in c.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'")]
+        for old in ("card_flow",):
+            if old in tables:
+                c.execute("DROP TABLE %s" % old)
 
 
 def meta_get(k, default=None):
@@ -1601,6 +1629,12 @@ def fetch_day(shop_id: str, day: str, day_to: str = "") -> dict:
     red = bd.fetch_tickets(shop, day, day_to)
     time.sleep(0.4)
     coin = bd.fetch_coins(shop, day, day_to)
+    # 上分逐笔（带会员/时间）：只用来判串卡，日汇总还是走 coinoutplay，口径不变
+    try:
+        up_events = bd.fetch_up_events(shop, day, day_to)
+    except Exception:
+        up_events = []
+    ABN = day_abn(shop_id, dst, up_events, blue)
 
     U = {}
     for r in up:
@@ -1638,15 +1672,17 @@ def fetch_day(shop_id: str, day: str, day_to: str = "") -> dict:
             cq = C.get(cid, 0.0)
             total = bq / RATE_BLUE + rq / RATE_RED + cq / RATE_COIN
             c.execute("INSERT INTO card_daily(shop_id,day,comm_id,up_native,up_give,up_a,up_b,"
-                      "down_qty,down_blue,down_red,down_coin,down_total,fetched_at) "
-                      "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) "
+                      "down_qty,down_blue,down_red,down_coin,down_total,abn,fetched_at) "
+                      "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
                       "ON CONFLICT(shop_id,day,comm_id) DO UPDATE SET "
                       "up_native=excluded.up_native, up_give=excluded.up_give, "
                       "up_a=excluded.up_a, up_b=excluded.up_b, "
                       "down_qty=excluded.down_qty, down_blue=excluded.down_blue, "
                       "down_red=excluded.down_red, down_coin=excluded.down_coin, "
-                      "down_total=excluded.down_total, fetched_at=excluded.fetched_at",
-                      (shop_id, dst, cid, u[0], u[1], u[2], u[3], bq, bq, rq, cq, total, ts))
+                      "down_total=excluded.down_total, abn=excluded.abn, "
+                      "fetched_at=excluded.fetched_at",
+                      (shop_id, dst, cid, u[0], u[1], u[2], u[3], bq, bq, rq, cq, total,
+                       ABN.get(cid), ts))
         # 顺带补 consoleNo / 设备名（三路都有 consoleNo）
         for r in blue + red + coin:
             cid = str(r.get("commId") or "")
@@ -1675,6 +1711,107 @@ def _bd_page(bd, shop: dict, path: str, body: dict, limit: int = 20000) -> list:
         if len(rs) < limit:
             break
         page += 1
+    return out
+
+
+
+
+def day_abn(shop_id: str, day: str, up_events: list, down_events: list) -> dict:
+    """按卡头算异常币，并把「异常名单」按段、按层落库。
+
+    判据：一个 P 位同一时间只有一个人玩；下分的人必须是「这个卡头最近一次上分」的人。
+    上次上分是别人、这次下分却落到你头上，整笔算异常（2026-12-09 用户口径）。
+    跨天也算：早上上过分、下午没再上就下分，同样算。
+
+    分层（对着 Excel 版那三档）：
+      A 全店都没投过币 —— 最可疑
+      B 只在别的机台投过 —— 跨机台出分
+      C 本机台此前投过 —— 多是延迟出分，误报为主
+    """
+    ev = {}
+    ups = []
+    for r in up_events:
+        cid = str(r.get("commId") or "")
+        ts = str(r.get("createTime") or "")
+        q = (r.get("actualNativeCoinNum") or 0) + (r.get("actualGiveCoinNum") or 0)
+        mem = str(r.get("memberPhone") or r.get("memberCardCode") or "")
+        if cid and ts and q and mem:
+            ev.setdefault(cid, []).append((ts, 1, mem, float(q)))
+            ups.append((cid, mem, ts))
+    for r in down_events:
+        cid = str(r.get("commId") or "")
+        ts = str(r.get("createTime") or "")
+        q = (r.get("integralQuantity") or 0) / RATE_BLUE
+        mem = str(r.get("memberPhone") or r.get("memberCode") or "")
+        if cid and ts and q:
+            ev.setdefault(cid, []).append((ts, 0, mem, float(q)))
+
+    with conn() as c:
+        prev = {r["comm_id"]: (r["member"], r["ts"]) for r in c.execute(
+            "SELECT comm_id, member, ts FROM card_last_up WHERE shop_id=?", (shop_id,))}
+        member_comm = {(r["comm_id"], r["member"]): r["first_ts"] for r in c.execute(
+            "SELECT comm_id, member, first_ts FROM card_member WHERE shop_id=?", (shop_id,))}
+    # 今天上过分的也并进来，分层才判得准
+    for cid, mem, ts in ups:
+        k = (cid, mem)
+        if k not in member_comm or ts < member_comm[k]:
+            member_comm[k] = ts
+    member_first = {}
+    for (_cid, mem), ts in member_comm.items():
+        if mem not in member_first or ts < member_first[mem]:
+            member_first[mem] = ts
+
+    out, segs, last = {}, [], {}
+    for cid, items in ev.items():
+        items.sort(key=lambda x: x[0])
+        cur = prev.get(cid)                 # 今天之前最后一次上分的人
+        seg = None                          # 正在累积的异常段（同卡头同会员、中间没人上分）
+        for ts, kind, mem, q in items:
+            if kind:
+                cur = (mem, ts)
+                seg = None
+                continue
+            if cur and cur[0] == mem:       # 自己上分自己下分（赢了）
+                seg = None
+                continue
+            out[cid] = round(out.get(cid, 0.0) + q, 1)
+            if seg and seg["member"] == mem:
+                seg["amount"] = round(seg["amount"] + q, 1)
+                seg["n"] += 1
+                seg["ts_to"] = ts
+                continue
+            # 分层按整个区间看这个人投没投过（不是只看这一笔之前）
+            if member_comm.get((cid, mem)):
+                tier = "C"                  # 本机台投过
+            elif member_first.get(mem):
+                tier = "B"                  # 只在别的机台投过
+            else:
+                tier = "A"                  # 全店都没投过
+            seg = {"comm_id": cid, "ts": ts, "ts_to": ts, "member": mem,
+                   "amount": round(q, 1), "n": 1, "tier": tier}
+            segs.append(seg)
+        if cur:
+            last[cid] = cur
+
+    with conn() as c:
+        c.execute("DELETE FROM abn_seg WHERE shop_id=? AND day=?", (shop_id, day))
+        if segs:
+            c.executemany(
+                "INSERT OR REPLACE INTO abn_seg(shop_id,day,comm_id,ts,ts_to,member,amount,tier,n) "
+                "VALUES(?,?,?,?,?,?,?,?,?)",
+                [(shop_id, day, x["comm_id"], x["ts"], x["ts_to"], x["member"],
+                  x["amount"], x["tier"], x["n"]) for x in segs])
+        for cid, mem, ts in ups:
+            c.execute(
+                "INSERT INTO card_member(shop_id,comm_id,member,first_ts) VALUES(?,?,?,?) "
+                "ON CONFLICT(shop_id,comm_id,member) DO UPDATE SET "
+                "first_ts=MIN(card_member.first_ts, excluded.first_ts)", (shop_id, cid, mem, ts))
+        for cid, (mem, ts) in last.items():
+            c.execute(
+                "INSERT INTO card_last_up(shop_id,comm_id,member,ts) VALUES(?,?,?,?) "
+                "ON CONFLICT(shop_id,comm_id) DO UPDATE SET "
+                "member=excluded.member, ts=excluded.ts "
+                "WHERE excluded.ts > card_last_up.ts", (shop_id, cid, mem, ts))
     return out
 
 
@@ -1727,6 +1864,7 @@ def fetch_crossday_day(shop_id: str, day: str) -> dict:
     cids = set(U) | set(B) | set(R) | set(C)
     if not cids:
         raise RuntimeError("这一天没有取到卡头数据，未改动")
+    ABN = day_abn(shop_id, day, up_rows, blue_rows)
     with _CROSSDAY_LOCK, conn() as c:
         c.execute("DELETE FROM card_daily WHERE shop_id=? AND day=?", (shop_id, day))
         for cid in cids:
@@ -1735,9 +1873,10 @@ def fetch_crossday_day(shop_id: str, day: str) -> dict:
             total = bq / RATE_BLUE + rq / RATE_RED + cq / RATE_COIN
             c.execute(
                 "INSERT INTO card_daily(shop_id,day,comm_id,up_native,up_give,up_a,up_b,"
-                "down_qty,down_blue,down_red,down_coin,down_total,fetched_at) "
-                "VALUES(?,?,?,?,?,0,0,?,?,?,?,?,?)",
-                (shop_id, day, cid, u[0], u[1], bq, bq, rq, cq, total, ts))
+                "down_qty,down_blue,down_red,down_coin,down_total,abn,fetched_at) "
+                "VALUES(?,?,?,?,?,0,0,?,?,?,?,?,?,?)",
+                (shop_id, day, cid, u[0], u[1], bq, bq, rq, cq, total,
+                 ABN.get(cid), ts))
         c.execute("INSERT INTO audit(ts,shop_id,day,unit_id,field,old_v,new_v,note) "
                   "VALUES(?,?,?,?,?,?,?,?)",
                   (ts, shop_id, day, None, "crossday", None, None,
@@ -1949,32 +2088,6 @@ def unit_reset_set(unit_id: int, day: str, on: bool = True) -> dict:
     return {"ok": True}
 
 
-def frozen_info(shop_id: str, day: str):
-    with conn() as c:
-        r = c.execute("SELECT frozen_at, frozen_by, COUNT(*) n FROM recon_frozen "
-                      "WHERE shop_id=? AND day=?", (shop_id, day)).fetchone()
-    if not r or not r["n"]:
-        return None
-    return {"at": r["frozen_at"], "by": r["frozen_by"], "n": r["n"]}
-
-
-def recon_freeze(shop_id: str, day: str) -> dict:
-    """把这一天算一遍存下来；以后都读这份。"""
-    d = recon(shop_id, day, None)
-    who = (actor() or {}).get("name") or "?"
-    with conn() as c:
-        c.execute("DELETE FROM recon_frozen WHERE shop_id=? AND day=?", (shop_id, day))
-        for r in d["rows"]:
-            c.execute("INSERT INTO recon_frozen(shop_id,day,unit_id,payload,frozen_at,frozen_by) "
-                      "VALUES(?,?,?,?,?,?)",
-                      (shop_id, day, r["unit_id"], json.dumps(r, ensure_ascii=False), now(), who))
-    return {"ok": True, "rows": len(d["rows"]), "summary": d["summary"]}
-
-
-def recon_unfreeze(shop_id: str, day: str) -> dict:
-    with conn() as c:
-        c.execute("DELETE FROM recon_frozen WHERE shop_id=? AND day=?", (shop_id, day))
-    return {"ok": True}
 
 
 def in_multi_window(shop_id: str, day: str) -> bool:
@@ -2015,30 +2128,7 @@ def recon_ctx(shop_id: str) -> dict:
 
 def recon(shop_id: str, day: str, kind: str | None = None,
           ctx: dict | None = None) -> dict:
-    frz = frozen_info(shop_id, day)
     crossday_ok = not in_multi_window(shop_id, day)
-    if frz:
-        with conn() as c:
-            rows = [json.loads(r["payload"]) for r in c.execute(
-                "SELECT payload FROM recon_frozen WHERE shop_id=? AND day=? ORDER BY unit_id",
-                (shop_id, day))]
-        if kind:
-            rows = [r for r in rows if (r.get("kind") or "pusher") == kind]
-        ok = [r for r in rows if r["status"] in ("正常", "有误差", "返奖率异常")]
-        return {
-            "day": day, "rows": rows, "frozen": frz, "tol": DIFF_TOL, "crossday_ok": crossday_ok,
-            "summary": {
-                "total": len(rows), "ok": len(ok),
-                "diff_all": round(sum(r["diff"] for r in rows if r["diff"] is not None), 1),
-                "diff_ok": round(sum(r["diff"] for r in ok if r["diff"] is not None), 1),
-                "warn": len([r for r in rows if r["status"] in
-                             ("码表比昨天小", "第一次填", "今天还没填",
-                              "卡头今天没有数据", "卡头窗口内没有数据", "卡头取数失败")
-                             or r["status"].startswith("窗口内有")]),
-                "unfilled": len([r for r in rows if r["status"] == "今天还没填"]),
-                "big": len([r for r in rows if r["diff"] is not None and abs(r["diff"]) >= 1000]),
-            },
-        }
     units = units_of(shop_id, kind=kind, day=day)
     ctx = ctx or recon_ctx(shop_id)
     prov = ctx["prov"]
@@ -2096,6 +2186,23 @@ def recon(shop_id: str, day: str, kind: str | None = None,
             "SELECT comm_id, unit_id, from_day, to_day FROM comm_owner "
             "WHERE shop_id=? AND from_day<=? AND (to_day IS NULL OR to_day>?)",
             (shop_id, day, min_start))]
+
+    # 每张卡在某个日子之前累计上过多少币：判断一笔下分之前，这张卡到底有没有上过分
+    # （一个 P 位只能一个人玩：没上过分就下分，说明是别人上分、这张卡下分 → 异常币）
+    _hist_cache = {}
+
+    def hist_before(before_day):
+        if before_day not in _hist_cache:
+            box = {}
+            with conn() as c:
+                for r in c.execute(
+                        "SELECT comm_id, "
+                        "SUM(COALESCE(up_native,0)+COALESCE(up_give,0)) AS u "
+                        "FROM card_daily WHERE shop_id=? AND day < ? GROUP BY comm_id",
+                        (shop_id, before_day)):
+                    box[r["comm_id"]] = r["u"] or 0.0
+            _hist_cache[before_day] = box
+        return _hist_cache[before_day]
 
     # 卡头归属按天摊开：一台机的卡头可能中途被换走，不能拿今天的归属乘天数
     end_next = shift_day(day, 1)
@@ -2250,6 +2357,12 @@ def recon(shop_id: str, day: str, kind: str | None = None,
                 d_blue = d_red = d_coin = 0.0
                 got = hits
 
+        # 异常币：取数时按逐笔流水算好存在 card_daily.abn 里（谁上分、谁下分）
+        abn = None
+        if got:
+            vals = [g.get("abn") for g in got if g.get("abn") is not None]
+            abn = round(sum(vals), 1) if vals else None
+
         # 这天码表归零了：增量直接取当天读数
         reset = (uid in resets)
 
@@ -2391,6 +2504,7 @@ def recon(shop_id: str, day: str, kind: str | None = None,
             "win_from": win_days[0], "win_days": len(win_days), "win_missing": missing,
             "last_fill": last_fill, "last_days": last_days,
             "up": up, "down": down, "head": head, "meter_in": tin, "meter_out": tout,
+            "abn": abn,
             "down_blue": d_blue, "down_red": d_red, "down_coin": d_coin,
             "meter": meter, "diff": diff, "rate": rate,
             "payout": payout, "pay_ratio": pay_ratio,
@@ -2422,7 +2536,6 @@ def recon(shop_id: str, day: str, kind: str | None = None,
     return {
         "day": day,
         "rows": rows,
-        "frozen": None,
         "tol": DIFF_TOL,
         "pay_lo": PAYOUT_LO,
         "pay_hi": PAYOUT_HI,
@@ -2444,6 +2557,8 @@ def recon(shop_id: str, day: str, kind: str | None = None,
             "unfilled": len([r for r in rows if r["status"] == "今天还没填"]),
             "fetch_failed": len([r for r in rows if r["status"] == "卡头取数失败"]),
             "big": len([r for r in rows if r["diff"] is not None and abs(r["diff"]) >= 1000]),
+            "abn": round(sum(r["abn"] for r in rows if r["abn"] is not None), 1),
+            "abn_n": len([r for r in rows if (r["abn"] or 0) > 0]),
         },
     }
 
@@ -2469,7 +2584,7 @@ def _span_agg(tpl: dict, parts: list, days: list, photos: int = 0,
                     "meter_in": None, "meter_out": None, "down_blue": None,
                     "down_red": None, "down_coin": None, "diff": None, "rate": None,
                     "payout": None, "pay_ratio": None, "p": None, "win_missing": 0,
-                    "days_covered": 0, "status": "区间内还没填"})
+                    "days_covered": 0, "abn": None, "status": "区间内还没填"})
         return row
 
     def acc(key, src=None):
@@ -2516,6 +2631,9 @@ def _span_agg(tpl: dict, parts: list, days: list, photos: int = 0,
         acc("down_blue"), acc("down_red"), acc("down_coin"))
     row["diff"] = None if diff is None else (round(diff) or 0)
     row["win_missing"] = missing
+    # 异常币按天累计（某天没卡头数据就当 0，不影响别的天）
+    abn_vals = [p.get("abn") for p in parts if p.get("abn") is not None]
+    row["abn"] = round(sum(abn_vals), 1) if abn_vals else None
     row["days_covered"] = covered
     row["rate"] = (row["diff"] / meter) if (row["diff"] is not None and meter) else None
     row["pay_ratio"] = (down / up) if (not is_p and up and down is not None
@@ -2604,9 +2722,6 @@ def recon_span(shop_id: str, day_from: str, day_to: str,
         ph = {r["unit_id"]: r["n"] for r in c.execute(
             "SELECT unit_id, COUNT(*) n FROM photos WHERE shop_id=? AND day BETWEEN ? AND ? "
             "GROUP BY unit_id", (shop_id, days[0], days[-1]))}
-        frz_days = [r["day"] for r in c.execute(
-            "SELECT day FROM recon_frozen WHERE shop_id=? AND day BETWEEN ? AND ?",
-            (shop_id, days[0], days[-1]))]
 
     # 按「有读数的那些天」各跑一次 recon，再整段相加：
     # 周填的那一笔只在提交那天有一行，跨到区间外也整段计入（约定好的口径）
@@ -2642,9 +2757,8 @@ def recon_span(shop_id: str, day_from: str, day_to: str,
     pay_out = sum(r["down"] for r in pay_rows)
     return {
         "day": days[-1], "from": days[0], "to": days[-1], "span": True,
-        "rows": rows, "frozen": None, "tol": DIFF_TOL,
+        "rows": rows, "tol": DIFF_TOL,
         "pay_lo": PAYOUT_LO, "pay_hi": PAYOUT_HI, "crossday_ok": False,
-        "frozen_days": len(frz_days),
         "summary": {
             "total": len(rows),
             "ok": len(ok),
@@ -2662,6 +2776,8 @@ def recon_span(shop_id: str, day_from: str, day_to: str,
             "unfilled": len([r for r in rows if r["status"] == "区间内还没填"]),
             "fetch_failed": 0,
             "big": len([r for r in rows if r["diff"] is not None and abs(r["diff"]) >= 1000]),
+            "abn": round(sum(r["abn"] for r in rows if r.get("abn") is not None), 1),
+            "abn_n": len([r for r in rows if (r.get("abn") or 0) > 0]),
         },
     }
 
@@ -3177,8 +3293,6 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if p == "/api/public/config":
                 return self._send(200, {"sso": SSO, "login_path": LOGIN_PATH})
-            if p == "/api/unit":
-                return self._send(200, api_unit(q))
             if p == "/api/kinds":
                 return self._send(200, api_kinds(q))
             if p == "/api/me":
@@ -3224,6 +3338,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, api_recon_span(q))
             if p == "/api/recon/range":
                 return self._send(200, api_recon_range(q))
+            if p == "/api/recon/abn":
+                return self._send(200, api_recon_abn(q))
             if p == "/api/recon":
                 return self._send(200, api_recon(q))
             if p == "/api/units":
@@ -3287,8 +3403,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, api_recon_crossday(b))
             if p == "/api/recon/reset":
                 return self._send(200, api_recon_reset(b))
-            if p == "/api/recon/freeze":
-                return self._send(200, api_recon_freeze(b))
             if p == "/api/recon/note":
                 return self._send(200, api_recon_note(b))
             if p == "/api/entry":
@@ -3519,6 +3633,9 @@ def api_overview(day: str, day_from: str = "", day_to: str = "") -> dict:
         # 各店列表要一眼看出「最差是哪台」和「几台真差了」：
         # max_diff 取绝对值最大的那台的差值（带正负），neg/pos 按容忍线分两侧
         diffs = [x["diff"] for x in r["rows"] if x.get("diff") is not None]
+        # 正差/负差分开合计：两家店一正一负相抵，净额会看不出问题（2026-12-09 用户要）
+        pos_sum = round(sum(d for d in diffs if d > 0), 1)
+        neg_sum = round(sum(d for d in diffs if d < 0), 1)
         rows.append({
             "shop_id": sh["id"], "shop": sh["name"], "units": sh["units"],
             "ok": s["ok"], "diff_ok": s["diff_ok"], "diff_all": s["diff_all"],
@@ -3534,6 +3651,11 @@ def api_overview(day: str, day_from: str = "", day_to: str = "") -> dict:
             "max_diff": max(diffs, key=abs) if diffs else None,
             "neg": len([d for d in diffs if d <= -DIFF_TOL]),
             "pos": len([d for d in diffs if d >= DIFF_TOL]),
+            "pos_sum": pos_sum, "neg_sum": neg_sum,
+            # 异常币：上币在别的卡、下币从这张卡出（各卡差额相加）
+            # down_sum = 本店下分折币合计；正常币 = down_sum − abn，占比 = abn ÷ 正常币
+            "abn": round(s.get("abn") or 0, 1), "abn_n": s.get("abn_n") or 0,
+            "down_sum": round(s.get("payout_out") or 0, 1),
         })
     tot = {
         "shops": len(rows),
@@ -3542,6 +3664,11 @@ def api_overview(day: str, day_from: str = "", day_to: str = "") -> dict:
         "diff_ok": round(sum(x["diff_ok"] for x in rows), 1),
         "diff_all": round(sum(x["diff_all"] for x in rows), 1),
         "big": sum(x["big"] for x in rows),
+        "pos_sum": round(sum(x["pos_sum"] for x in rows), 1),
+        "neg_sum": round(sum(x["neg_sum"] for x in rows), 1),
+        "abn": round(sum(x["abn"] for x in rows), 1),
+        "abn_n": sum(x["abn_n"] for x in rows),
+        "down_sum": round(sum(x["down_sum"] for x in rows), 1),
     }
     return {"day": day, "from": day_from if span else day, "to": day,
             "span": span, "rows": rows, "total": tot}
@@ -4027,44 +4154,6 @@ def bd_sync_apply(shop_id: str, items: list) -> dict:
                     pos_n += 1
     return {"ok": True, "created": created, "updated": updated, "pos": pos_n,
             "merged": 0, "skipped": skipped}
-
-
-def api_unit(q) -> dict:
-    """扫码直达：按编号 c= 或 id= 找到机台，返回它的全部码表。"""
-    day = (q.get("day") or [date.today().isoformat()])[0]
-    code = (q.get("c") or [""])[0].strip()
-    uid = (q.get("id") or [""])[0]
-    with conn() as c:
-        if code:
-            row = c.execute("SELECT * FROM units WHERE code=?", (code,)).fetchone()
-        elif uid:
-            row = c.execute("SELECT * FROM units WHERE id=?", (int(uid),)).fetchone()
-        else:
-            raise RuntimeError("缺少机台参数")
-        if not row:
-            raise RuntimeError("这个码没有对应的机台，可能已停用")
-        guard_shop(row["shop_id"])
-        shop = c.execute("SELECT id,name,code FROM shops WHERE id=?", (row["shop_id"],)).fetchone()
-
-    base = re.sub(r"\s+\d{5,}$", "", row["name"]).strip() or row["name"]
-    kind = row["kind"] or "pusher"
-    ev = entry_view(row["shop_id"], day, kind)
-    rows = [r for r in ev["rows"]
-            if (re.sub(r"\s+\d{5,}$", "", r["name"]).strip() or r["name"]) == base
-            and r.get("active") is not False]
-    rows.sort(key=lambda r: r.get("pos") or 99)
-    # 下一台：同店同类里，按编号排在后面那台
-    machines = [m for m in _machine_groups(row["shop_id"]) if m["kind"] == kind]
-    machines.sort(key=lambda m: m["code"] or "")
-    codes = [m["code"] for m in machines]
-    nxt = None
-    if row["code"] in codes:
-        i = codes.index(row["code"])
-        if i + 1 < len(codes):
-            nxt = {"code": codes[i + 1], "name": machines[i + 1]["name"]}
-    return {"day": day, "kind": kind, "shop": dict(shop),
-            "machine": {"name": base, "code": row["code"]},
-            "next": nxt, "rows": rows}
 
 
 def api_kinds(q) -> dict:
@@ -5133,15 +5222,6 @@ def api_recon_reset(b) -> dict:
     return unit_reset_set(uid, day, bool(b.get("on", True)))
 
 
-def api_recon_freeze(b) -> dict:
-    require_hq()
-    sid = guard_shop(b["shop_id"])
-    day = (b.get("day") or "").strip()
-    if not day:
-        raise RuntimeError("缺日期")
-    if b.get("unfreeze"):
-        return recon_unfreeze(sid, day)
-    return recon_freeze(sid, day)
 
 
 def api_recon_note(b) -> dict:
@@ -5214,6 +5294,31 @@ def api_recon_range(q) -> dict:
     return {"from": d0.isoformat(), "to": d1.isoformat(), "kind": kind, "rows": rows}
 
 
+def api_recon_abn(q) -> dict:
+    """异常币名单：按段列出（同一笔出票拆多行合成一段），并按 A/B/C 分层。"""
+    sid = guard_shop((q.get("shop_id") or [""])[0])
+    d1 = (q.get("from") or [""])[0] or (q.get("day") or [date.today().isoformat()])[0]
+    d2 = (q.get("to") or [""])[0] or d1
+    with conn() as c:
+        names = {r["comm_id"]: r["name"] for r in c.execute(
+            "SELECT c.comm_id, u.name FROM comms c JOIN units u ON u.id=c.unit_id "
+            "WHERE u.shop_id=?", (sid,))}
+        rows = [dict(r) for r in c.execute(
+            "SELECT comm_id, ts, ts_to, member, amount, tier, n FROM abn_seg "
+            "WHERE shop_id=? AND day BETWEEN ? AND ? ORDER BY ts DESC", (sid, d1, d2))]
+    for r in rows:
+        r["name"] = names.get(r["comm_id"], "")
+
+    def box(items):
+        return {"segs": len(items),
+                "amount": round(sum(x["amount"] or 0 for x in items), 1),
+                "members": len({x["member"] for x in items if x["member"]})}
+
+    tiers = {k: box([r for r in rows if r["tier"] == k]) for k in ("A", "B", "C")}
+    return {"from": d1, "to": d2, "rows": rows[:500], "tiers": tiers,
+            "total": box(rows), "truncated": len(rows) > 500}
+
+
 def api_recon_crossday(b) -> dict:
     """按营业日重取这一天的卡头数据，再返回核对结果。"""
     sid = guard_shop(b["shop_id"])
@@ -5224,8 +5329,6 @@ def api_recon_crossday(b) -> dict:
         raise RuntimeError("不能修正未来的日期")
     if is_store() and day not in editable_days():
         raise RuntimeError("门店只能修正今天和昨天")
-    if frozen_info(sid, day):
-        raise RuntimeError("这天已冻结，先解冻再修正")
     if in_multi_window(sid, day):
         # 周填的日子，卡头是按整段一次取的合计；单独重取某一天会把合计拆坏
         raise RuntimeError("这天是跨几天一起填的（卡头按整段合计），不能单天重取；"

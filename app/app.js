@@ -1,7 +1,7 @@
 'use strict';
 
 const S = {
-  role: 'store', me: null, kind: 'pusher', pendingUnit: null,
+  role: 'store', me: null, kind: 'pusher',
   brand: null, brandFlags: null, pachFields: ['in_r', 'p_tokens', 'p_out', 'p_cards'],
   meterUnit: 'coin',
   shopId: null, day: null, view: 'entry',
@@ -1403,7 +1403,6 @@ function renderRecon() {
     // 跨天修正只给「一天一填」的日子：周填的卡头是整段合计，单天重取会把合计拆坏
     $('btnCrossday').hidden = isPhone()
       || (S.provider || 'baodian') !== 'baodian'
-      || !!(d && d.frozen)
       || !!(d && d.crossday_ok === false);
   }
   if (!d) return;
@@ -1420,7 +1419,6 @@ function renderRecon() {
     // 周填那一笔跨到区间外了：说清实际覆盖到哪天，别让人以为正好是自然日
     $('reconLede').textContent += ' · 含跨天填报整段计入';
   }
-  if (d.frozen_days) $('reconLede').textContent += ' · 含 ' + d.frozen_days + ' 天已锁定（按现算）';
   if ($('fDiffK')) $('fDiffK').textContent = span ? '区间误差合计 · 可核对行' : '误差合计 · 可核对行';
   $('fDiff').textContent = fmt1(s.diff_ok);
   $('fDiff').dataset.tone = Math.abs(s.diff_ok) >= 1000 ? 'bad' : '';
@@ -1457,12 +1455,6 @@ function renderRecon() {
     }
   }
 
-  // 锁定状态只作为提示显示，锁定/解锁按钮已下线
-  const fz = d.frozen;
-  if (fz) {
-    $('reconLede').textContent = d.day + ' · 已锁定'
-      + (fz.at ? '（' + fz.at.slice(0, 16) + ' ' + (fz.by || '') + '）' : '');
-  }
   // 隔几天才填的店：每行算到哪一天不一样，要说清楚（区间合计时每行都是同一个区间，不用重复）
   if (!span && (d.rows || []).some((r) => (r.win_days || 1) > 1)) {
     $('reconLede').textContent += ' · 每行按各自区间';
@@ -1684,20 +1676,23 @@ function renderRecon() {
       }
       if (c.key === 'status') {
         const st = el('td');
-        st.appendChild(statusTag(r.status));
+        // 状态和「看明细」放一个 flex 里，按钮贴这一列的右边：各行的按钮就对齐了
+        const wrap = el('div', 'st-wrap');
+        wrap.appendChild(statusTag(r.status));
         // 码表倍数不是 1 的机台，行尾标一下，免得下次又有人问为什么对得上
         const mf = Number(r.meter_factor || 1);
         if (mf && mf !== 1) {
           const tag = el('span', 'mfTag');
           tag.textContent = mf >= 1 ? '×' + mf : '÷' + Math.round(1 / mf);
           tag.title = '码表读数 × ' + mf + ' = 币';
-          st.appendChild(tag);
+          wrap.appendChild(tag);
         }
         // 看明细：展开这台机这一段的每一笔（上币/下分/卡头/码表/误差）
         const det = el('button', 'rowbtn recon-det', '看明细');
         det.type = 'button';
         det.setAttribute('aria-expanded', 'false');
-        st.appendChild(det);
+        wrap.appendChild(det);
+        st.appendChild(wrap);
         tr.appendChild(st);
         return;
       }
@@ -1721,9 +1716,12 @@ function renderRecon() {
       if (c.title) td.title = c.title(r);
       tr.appendChild(td);
     });
-    // 手机上每行变卡片，用 data-label 显示列名
+    // 手机上每行变卡片，用 data-label 显示列名；data-k 给手机布局定位用
     [...tr.children].forEach((td, i) => {
-      if (cols[i]) td.dataset.label = cols[i].label;
+      if (cols[i]) {
+        td.dataset.label = cols[i].label;
+        td.dataset.k = cols[i].key;
+      }
     });
       body.appendChild(tr);
     });
@@ -2255,7 +2253,14 @@ async function loadOverview() {
 
 /* ------------------------------------------------------------ 各店核对（总部） */
 // 核对页在总部先出「各店核对」：哪家有问题、差多少，点进店再看这台那台。
-const hqNeed = (r) => (r.neg || 0) + (r.pos || 0) > 0;
+const hqNeed = (r) => (r.neg || 0) + (r.pos || 0) > 0 || (r.abn || 0) > 0;
+// 异常币占「正常币」的比例：正常币 = 下分折币合计 − 异常币（下分里没串卡的那部分）
+const abnRatio = (abn, down) => {
+  const a = Number(abn) || 0;
+  const normal = (Number(down) || 0) - a;
+  if (!(a > 0) || !(normal > 0)) return null;
+  return a / normal;
+};
 const hqTodo = (r) => (r.unfilled || 0) > 0;
 
 function hqStatus(r, span) {
@@ -2263,6 +2268,10 @@ function hqStatus(r, span) {
   if (!(r.filled > 0)) return { tone: 'warn', text: none, act: 'nudge' };
   if ((r.neg || 0) > 0) return { tone: 'bad', text: r.neg + ' 台有误差', act: 'open' };
   if ((r.pos || 0) > 0) return { tone: 'warn', text: r.pos + ' 台差得多', act: 'open' };
+  if ((r.abn || 0) > 0) {
+    const ap = abnRatio(r.abn, r.down_sum);
+    return { tone: 'warn', text: '异常币 ' + (ap !== null ? (ap * 100).toFixed(1) + '%' : '—'), act: 'open' };
+  }
   if ((r.unfilled || 0) > 0) return { tone: 'warn', text: r.unfilled + ' 台没填', act: 'open' };
   return { tone: 'ok', text: '全部对上', act: 'open' };
 }
@@ -2299,15 +2308,26 @@ function paintHq(d) {
 
   const kpi = $('hqKpi');
   kpi.innerHTML = '';
-  const addKpi = (k, v, tone) => {
+  const addKpi = (k, v, tone, note) => {
     const c = el('div', 'kpi');
     if (tone) c.dataset.tone = tone;
     c.appendChild(el('b', '', v));
     c.appendChild(el('span', '', k));
+    if (note) c.appendChild(el('span', 'kpi__note', note));
     kpi.appendChild(c);
   };
-  addKpi('差异合计（币）', fmt1(sum), Math.abs(sum) >= tol ? 'bad' : '');
+  const posAll = rows.reduce((t, r) => t + (r.pos_sum || 0), 0);
+  const negAll = rows.reduce((t, r) => t + (r.neg_sum || 0), 0);
+  addKpi('差异净额（币）', fmt1(sum), Math.abs(sum) >= tol ? 'bad' : '',
+    (posAll || negAll) ? '正 ' + signed(posAll) + ' · 负 ' + signed(negAll) : '');
   addKpi('有差异的店', String(bad.length), bad.length ? 'bad' : '');
+  const abnAll = rows.reduce((t, r) => t + (r.abn || 0), 0);
+  const abnN = rows.reduce((t, r) => t + (r.abn_n || 0), 0);
+  const downAll = rows.reduce((t, r) => t + (r.down_sum || 0), 0);
+  const abnPct = abnRatio(abnAll, downAll);
+  addKpi('异常币占比', abnPct !== null ? (abnPct * 100).toFixed(1) + '%' : '—',
+    abnPct !== null ? 'warn' : '',
+    abnN ? abnN + ' 个卡头有异常' : '');
   addKpi('还没填完', String(todo.length), todo.length ? 'warn' : '');
   addKpi(span ? '区间内已核对' : '今天已核对', filledN + ' / ' + rows.length, '');
 
@@ -2346,16 +2366,35 @@ function paintHq(d) {
     tdRank.appendChild(el('span', 'rank__i', String(i + 1)));
     tr.appendChild(tdRank);
     const tdShop = el('td');
-    tdShop.appendChild(el('span', 'hq-shop', r.shop));
+    const shopBtn = el('button', 'hq-shop hq-shop--btn');
+    shopBtn.type = 'button';
+    shopBtn.dataset.hqToggle = r.shop_id;
+    shopBtn.setAttribute('aria-expanded', 'false');
+    shopBtn.title = '展开看这家店哪台不对';
+    shopBtn.appendChild(el('span', 'hq-shop__t', r.shop));
+    shopBtn.appendChild(el('span', 'hq-shop__chev', '›'));
+    tdShop.appendChild(shopBtn);
     tr.appendChild(tdShop);
     tr.appendChild(el('td', 'num', String(r.units || 0)));
     tr.appendChild(el('td', 'num', String(r.filled || 0)));
-    const tdSum = el('td', 'num');
-    tdSum.appendChild(dif((r.filled || 0) > 0 ? r.diff_ok : null));
-    tr.appendChild(tdSum);
-    const tdMax = el('td', 'num');
-    tdMax.appendChild(dif(r.max_diff));
-    tr.appendChild(tdMax);
+    const filledN = (r.filled || 0) > 0;
+    const tdPos = el('td', 'num');
+    tdPos.appendChild(dif(filledN && r.pos_sum ? r.pos_sum : null));
+    tr.appendChild(tdPos);
+    const tdNeg = el('td', 'num');
+    tdNeg.appendChild(dif(filledN && r.neg_sum ? r.neg_sum : null));
+    tr.appendChild(tdNeg);
+    const tdAbn = el('td', 'num');
+    if (r.abn) {                    // 异常币只看卡头流水，跟码表填没填无关
+      const p = abnRatio(r.abn, r.down_sum);
+      const dAbn = el('div', 'hq-abn', p !== null ? (p * 100).toFixed(1) + '%' : '—');
+      dAbn.title = fmt1(r.abn) + ' 币 · ' + (r.abn_n || 0) + ' 个卡头有异常'
+        + (p !== null ? '，占正常币 ' + (p * 100).toFixed(1) + '%' : '');
+      tdAbn.appendChild(dAbn);
+    } else {
+      tdAbn.appendChild(dif(null));
+    }
+    tr.appendChild(tdAbn);
     const tdSt = el('td');
     const sp = el('span', 'st');
     sp.dataset.tone = st.tone;
@@ -2364,12 +2403,17 @@ function paintHq(d) {
     tdSt.appendChild(sp);
     tr.appendChild(tdSt);
     const tdAct = el('td');
-    const btn = el('button', 'rowbtn', st.act === 'nudge' ? '催一下' : '进店');
+    const btn = el('button', 'rowbtn', '进店');
     btn.type = 'button';
     btn.dataset.shop = r.shop_id;
-    btn.dataset.hqAct = st.act;
+    btn.dataset.hqAct = 'open';
     tdAct.appendChild(btn);
     tr.appendChild(tdAct);
+    // 整行可点：点行里任何空白处都能展开；进店 / 名单这些按钮自己处理
+    tr.addEventListener('click', (e) => {
+      if (e.target.closest('button, a')) return;
+      shopBtn.click();
+    });
     body.appendChild(tr);
   });
 
@@ -2393,18 +2437,20 @@ function paintHq(d) {
         c.appendChild(el('b', '', v));
         grid.appendChild(c);
       };
-      cell('差异合计', signed(r.diff_ok));
-      cell('最大一台', r.max_diff === null || r.max_diff === undefined ? '—' : signed(r.max_diff));
+      cell('正差', r.pos_sum ? signed(r.pos_sum) : '—');
+      cell('负差', r.neg_sum ? signed(r.neg_sum) : '—');
+      cell('异常币', r.abn && abnRatio(r.abn, r.down_sum) !== null
+        ? (abnRatio(r.abn, r.down_sum) * 100).toFixed(1) + '%' : '—');
       card.appendChild(grid);
     }
     const bot = el('div', 'hq-card__bot');
     const tag = el('span', 'm-tag', st.text);
     tag.dataset.t = st.tone;
     bot.appendChild(tag);
-    const go = el('button', 'hq-card__go', st.act === 'nudge' ? '催一下' : '进店');
+    const go = el('button', 'hq-card__go', '进店');
     go.type = 'button';
     go.dataset.shop = r.shop_id;
-    go.dataset.hqAct = st.act;
+    go.dataset.hqAct = 'open';
     bot.appendChild(go);
     card.appendChild(bot);
     cards.appendChild(card);
@@ -2440,19 +2486,219 @@ function hqOpenShop(id) {
   setView('recon');
 }
 
-function hqNudge(id) {
-  const r = (S.hqRows || []).find((x) => x.shop_id === id) || {};
-  const text = (r.shop || '这家店') + ' ' + S.day + ' 的码表还没填，麻烦今天补一下';
-  const done = () => toast('催填文案已复制，发群里就行');
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(done, () => toast(text));
+// 各店列表点店名：就地列出这家店哪几台不对，不用先进店（2026-12-09）
+const hqRowIssue = (r) => {
+  if (!r) return false;
+  if (r.status === '今天还没填' || r.status === '区间内还没填') return false;
+  if (r.status === '有误差' || r.status === '返奖率异常' || r.status === '码表比昨天小') return true;
+  if ((r.abn || 0) > 0) return true;
+  return r.diff !== null && r.diff !== undefined && Math.abs(r.diff) >= diffTol();
+};
+
+async function hqShopIssues(shopId) {
+  const rg = rangeOf();
+  const day = S.hqDay || S.day;
+  const out = [];
+  for (const [kind, label] of [['pusher', '推币机'], ['pachinko', '弹珠机']]) {
+    const q = rg
+      ? `/api/recon/span?shop_id=${encodeURIComponent(shopId)}&kind=${kind}`
+        + `&from=${encodeURIComponent(rg.from)}&to=${encodeURIComponent(rg.to)}`
+      : `/api/recon?shop_id=${encodeURIComponent(shopId)}&kind=${kind}`
+        + `&day=${encodeURIComponent(day)}`;
+    let dd = null;
+    try {
+      dd = await api(q);
+    } catch (e) {
+      out.push({ label, err: String(e.message || e) });
+      continue;
+    }
+    (dd.rows || []).forEach((r) => { if (hqRowIssue(r)) out.push({ label, row: r }); });
+  }
+  out.sort((a, b) => Math.abs((b.row && b.row.diff) || 0) - Math.abs((a.row && a.row.diff) || 0));
+  return out;
+}
+
+async function toggleHqIssues(btn) {
+  const tr = btn.closest('tr');
+  if (!tr) return;
+  const prev = tr.nextElementSibling;
+  if (prev && prev.classList.contains('hq-detail')) {      // 已经展开：收起
+    prev.remove();
+    tr.removeAttribute('data-open');
+    btn.setAttribute('aria-expanded', 'false');
+    return;
+  }
+  const det = el('tr', 'hq-detail');
+  const cell = el('td');
+  cell.colSpan = 9;
+  const panel = el('div', 'hqIss');
+  const wait = el('p', 'hqIss__wait', '正在看是哪台…');
+  panel.appendChild(wait);
+  cell.appendChild(panel);
+  det.appendChild(cell);
+  tr.after(det);
+  tr.setAttribute('data-open', 'true');
+  btn.setAttribute('aria-expanded', 'true');
+
+  const rg = rangeOf();
+  const key = btn.dataset.hqToggle + '|'
+    + (rg ? rg.from + '~' + rg.to : (S.hqDay || S.day));
+  S.hqIssueCache = S.hqIssueCache || {};
+  let items = S.hqIssueCache[key];
+  if (!items) {
+    items = await hqShopIssues(btn.dataset.hqToggle);
+    S.hqIssueCache[key] = items;
+  }
+  if (!det.isConnected) return;               // 等回来时已经被收起
+  wait.remove();
+
+  const errs = items.filter((x) => x.err);
+  const bad = items.filter((x) => x.row);
+  if (errs.length) panel.appendChild(el('p', 'hqIss__err', errs[0].err));
+  if (!bad.length) {
+    if (!errs.length) panel.appendChild(el('p', 'hqIss__none', '这家店没有差的机台'));
   } else {
-    toast(text);
+    const list = el('div', 'hqIss__list');
+    bad.slice(0, 30).forEach((it) => {
+      const r = it.row;
+      const row = el('div', 'hqIss__row');
+      row.appendChild(el('span', 'hqIss__k', it.label));
+      row.appendChild(el('span', 'hqIss__n', r.name || ''));
+      const vd = el('span', 'hqIss__v', '误差 ' + (signed(r.diff) || '—'));
+      if (r.diff !== null && r.diff !== undefined && Math.abs(r.diff) >= diffTol()) {
+        vd.dataset.tone = 'bad';
+      }
+      row.appendChild(vd);
+      if ((r.kind || 'pusher') !== 'pachinko'
+        && r.payout !== null && r.payout !== undefined) {
+        const vp = el('span', 'hqIss__v', '返奖率 ' + (r.payout * 100).toFixed(1) + '%');
+        if (payoutBad(r.payout)) vp.dataset.tone = 'bad';
+        row.appendChild(vp);
+      }
+      if (r.abn) {
+        const ap = abnRatio(r.abn, r.down);
+        const vA = el('span', 'hqIss__v hqIss__abn',
+          '异常币 ' + (ap !== null ? (ap * 100).toFixed(1) + '%' : '—'));
+        vA.title = fmt1(r.abn) + ' 币';
+        row.appendChild(vA);
+      }
+      row.appendChild(statusTag(r.status || ''));
+      list.appendChild(row);
+    });
+    panel.appendChild(list);
+    if (bad.length > 30) {
+      panel.appendChild(el('p', 'hqIss__none',
+        '还有 ' + (bad.length - 30) + ' 台，进店看全部'));
+    }
+  }
+  // 异常币名单：按 A/B/C 分层，点开看是哪几段、谁出的
+  const shopRow = (S.hqRows || []).find((x) => x.shop_id === btn.dataset.hqToggle) || {};
+  if (shopRow.abn) {
+    const more = el('button', 'abnLink', '异常币名单 · 按分层看');
+    more.type = 'button';
+    more.addEventListener('click', () => openAbnList(btn.dataset.hqToggle, shopRow.shop || ''));
+    panel.appendChild(more);
   }
 }
 
+const ABN_TIER = {
+  A: '全店没投过币',
+  B: '只在别的机台投过',
+  C: '本机台此前投过',
+};
+
+async function openAbnList(shopId, shopName) {
+  const rg = rangeOf();
+  const q = rg
+    ? `&from=${encodeURIComponent(rg.from)}&to=${encodeURIComponent(rg.to)}`
+    : `&day=${encodeURIComponent(S.hqDay || S.day)}`;
+  let d = null;
+  try {
+    d = await api(`/api/recon/abn?shop_id=${encodeURIComponent(shopId)}${q}`);
+  } catch (e) {
+    toast(String(e.message || e), 'bad');
+    return;
+  }
+  const scrim = el('div', 'scrim');
+  const dlg = el('div', 'dlg abnDlg');
+  dlg.setAttribute('role', 'dialog');
+  dlg.setAttribute('aria-modal', 'true');
+  dlg.setAttribute('aria-label', '异常币名单');
+  dlg.appendChild(el('h2', 'dlg__t', '异常币名单'));
+  dlg.appendChild(el('p', 'dlg__d', shopName + ' · ' + d.from + (d.to !== d.from ? ' ~ ' + d.to : '')
+    + ' · 共 ' + d.total.segs + ' 段 / ' + fmt1(d.total.amount) + ' 币'));
+
+  const tabs = el('div', 'seg abnTabs');
+  const body = el('div', 'abnBody');
+  const order = ['all', 'A', 'B', 'C'];
+  const label = (k) => {
+    if (k === 'all') return '全部 ' + d.total.segs;
+    const t = d.tiers[k];
+    return k + ' ' + (ABN_TIER[k]) + ' ' + t.segs;
+  };
+  let cur = d.total.segs && d.tiers.A.segs ? 'A' : 'all';
+  const paint = () => {
+    tabs.querySelectorAll('.seg__b').forEach((b) => {
+      b.setAttribute('aria-selected', String(b.dataset.k === cur));
+    });
+    body.innerHTML = '';
+    const rows = (d.rows || []).filter((x) => cur === 'all' || x.tier === cur);
+    if (!rows.length) {
+      body.appendChild(el('p', 'abnEmpty', '这一类没有记录'));
+      return;
+    }
+    const tbl = el('table', 'abnTbl');
+    const hd = el('tr');
+    ['会员', '机台 · 卡头', '时间', '金额（币）'].forEach((t) => {
+      const th = el('th', '', t);
+      th.setAttribute('scope', 'col');
+      hd.appendChild(th);
+    });
+    const thead = el('thead');
+    thead.appendChild(hd);
+    tbl.appendChild(thead);
+    const tb = el('tbody');
+    rows.forEach((x) => {
+      const tr = el('tr');
+      tr.appendChild(el('td', 'abnTierCell', x.member || '—'));
+      tr.appendChild(el('td', '', (x.name || '') + (x.comm_id ? ' · ' + x.comm_id : '')));
+      tr.appendChild(el('td', 'abnTime', String(x.ts || '').replace('T', ' ').slice(5, 16)));
+      tr.appendChild(el('td', 'abnAmt', fmt1(x.amount)));
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    body.appendChild(tbl);
+    if (cur !== 'all') {
+      const t = d.tiers[cur];
+      body.appendChild(el('p', 'abnSum',
+        ABN_TIER[cur] + ' · ' + t.segs + ' 段 · ' + t.members + ' 个会员 · 合计 '
+        + fmt1(t.amount) + ' 币'));
+    }
+  };
+  order.forEach((k) => {
+    const b = el('button', 'seg__b', label(k));
+    b.type = 'button';
+    b.dataset.k = k;
+    b.addEventListener('click', () => { cur = k; paint(); });
+    tabs.appendChild(b);
+  });
+  dlg.appendChild(tabs);
+  dlg.appendChild(body);
+  const acts = el('div', 'dlg__acts');
+  const close = el('button', 'btn', '关闭');
+  close.type = 'button';
+  close.addEventListener('click', () => scrim.remove());
+  acts.appendChild(close);
+  dlg.appendChild(acts);
+  scrim.appendChild(dlg);
+  scrim.addEventListener('click', (e) => { if (e.target === scrim) scrim.remove(); });
+  document.body.appendChild(scrim);
+  paint();
+  close.focus();
+}
+
 function hqExport() {
-  const cols = ['门店', '机台', '已填', '差异合计', '最大一台', '状态'];
+  const cols = ['门店', '机台', '已填', '正差', '负差', '异常币', '异常占比', '状态'];
   const cell = (v) => {
     const t = String(v === null || v === undefined ? '' : v);
     return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
@@ -2462,8 +2708,11 @@ function hqExport() {
   (S.hqRows || []).forEach((r) => {
     lines.push([
       r.shop, r.units, r.filled,
-      (r.filled || 0) > 0 ? signed(r.diff_ok) : '',
-      r.max_diff === null || r.max_diff === undefined ? '' : signed(r.max_diff),
+      (r.filled || 0) > 0 && r.pos_sum ? signed(r.pos_sum) : '',
+      (r.filled || 0) > 0 && r.neg_sum ? signed(r.neg_sum) : '',
+      (r.filled || 0) > 0 && r.abn ? fmt1(r.abn) : '',
+      abnRatio(r.abn, r.down_sum) !== null
+        ? (abnRatio(r.abn, r.down_sum) * 100).toFixed(1) + '%' : '',
       hqStatus(r, span).text,
     ].map(cell).join(','));
   });
@@ -4148,20 +4397,6 @@ async function boot() {
     return;
   }
 
-  // 扫机台码进来：不直达单台机，落到它所在的机台列表，再高亮那一台。
-  const qsScan = new URLSearchParams(location.search);
-  const scanCode = qsScan.get('c');
-  const scanId = qsScan.get('u');
-  let scanHit = null;
-  if (scanCode || scanId) {
-    try {
-      scanHit = await api('/api/unit?' + (scanCode
-        ? 'c=' + encodeURIComponent(scanCode)
-        : 'id=' + encodeURIComponent(scanId)));
-    } catch (e) {
-      toast(String(e.message || e), 'bad');
-    }
-  }
 
   const b = await api('/api/bootstrap');
   S.shopId = b.shop_id;
@@ -4290,32 +4525,15 @@ await loadEntry();
   if (!b.units_confirmed && !isPhone() && S.shopId && S.view !== 'settings')
     welcomeDialog(b);
 
-  if (scanHit) {
-    if (S.role === 'hq' && scanHit.shop && scanHit.shop.id) {
-      S.shopId = scanHit.shop.id;
-      const sp = S.shops.find((x) => x.id === S.shopId);
-      shopPicker.set(sp ? sp.name : (scanHit.shop.name || ''));
-    }
-    S.kind = scanHit.kind;
-    const firstRow = (scanHit.rows || [])[0];
-    if (firstRow) S.pendingUnit = firstRow.unit_id;
-    history.replaceState({ view: 'entry', nav: true }, '', location.pathname + '#entry');
-  }
+  // 刷新回原页：地址栏里的 #view 优先
+  let startView = viewFromHash() || 'entry';
 
-  // 刷新回原页：地址栏里的 #view 优先，其次是扫码进来的填写页
-  let startView = (S.pendingUnit ? 'entry' : null) || viewFromHash() || 'entry';
   // 手机上不提供设置页：地址栏带着 #settings 也直接回填写页
   if (startView === 'settings' && isPhone()) startView = 'entry';
   initHistory(startView);
-  if (S.pendingUnit) {
-    setView('entry', { silent: true });
-    await loadEntry();
-    focusUnit(S.pendingUnit);
-    S.pendingUnit = null;
-  } else {
-    setView(startView, { silent: true });
-    await loadEntry();
-  }
+  setView(startView, { silent: true });
+  await loadEntry();
+
 }
 
 async function refreshBdState() {
@@ -4502,10 +4720,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const hqPane = $('view-hq');
   if (hqPane) {
     hqPane.addEventListener('click', (e) => {
+      const tog = e.target.closest('[data-hq-toggle]');
+      if (tog) {
+        toggleHqIssues(tog);
+        return;
+      }
       const act = e.target.closest('[data-hq-act]');
       if (act) {
-        if (act.dataset.hqAct === 'nudge') hqNudge(act.dataset.shop);
-        else hqOpenShop(act.dataset.shop);
+        hqOpenShop(act.dataset.shop);
         return;
       }
       const seg = e.target.closest('#hqSeg .seg__b');

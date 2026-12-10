@@ -559,25 +559,6 @@ def t_jingjian_match():
 
 
 # ================================================================= 七、冻结
-def t_freeze():
-    sid = mk_shop("测试店-冻结")
-    uid = mk_unit(sid, "申弹珠机-001", brand="申")
-    put_reading(sid, uid, "2026-08-01", in_r=100, p_tokens=1000)
-    put_reading(sid, uid, "2026-08-02", in_r=300, p_tokens=1200)
-    S.recon_freeze(sid, "2026-08-02")
-    before, d1 = row_of(sid, "2026-08-02", "申弹珠机-001")
-    eq(before["meter_in"], 200, "冻结时的数")
-    assert d1["frozen"], "应带 frozen 标记"
-    # 改读数：冻结后核对结果不能变
-    put_reading(sid, uid, "2026-08-01", in_r=50, p_tokens=1000)
-    after, _ = row_of(sid, "2026-08-02", "申弹珠机-001")
-    eq(after["meter_in"], 200, "冻结后改读数不影响核对")
-    S.recon_unfreeze(sid, "2026-08-02")
-    live, _ = row_of(sid, "2026-08-02", "申弹珠机-001")
-    eq(live["meter_in"], 250, "解冻后回到实时")
-
-
-# ================================================================= 八、权限
 def t_store_isolation():
     sid_a = mk_shop("测试店-甲店")
     sid_b = mk_shop("测试店-乙店")
@@ -1452,7 +1433,6 @@ CASES = [
     ("纯手工门店不取数", t_manual_skip),
     ("鲸舰取数落机台日汇总", t_jingjian_fetch),
     ("鲸舰按机台名对上上币", t_jingjian_match),
-    ("冻结后改读数不影响核对", t_freeze),
     ("店长只能碰自己店", t_store_isolation),
     ("同号卡头不被别家店抢走", t_comm_not_stolen),
     ("店长不能改取数方式", t_store_cannot_set_provider),

@@ -825,7 +825,7 @@ body {
   font-weight: var(--weight-medium); box-shadow: var(--shadow-card);
 }
 
-/* 扫码定位到的那一台 */
+/* 定位到的那一台（保存后滚过去高亮） */
 .lrow[data-hit="true"] {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
@@ -1359,6 +1359,38 @@ body {
   .tbl td.name::before { display: none; }
   .tbl td.reason { justify-content: flex-start; }
   #view-recon .figure__v { font-size: var(--text-4xl); }
+
+  /* 核对页的卡片压成三行：机台 / 四个数并排 / 状态+原因
+     （原来卡头收币、码表收币、误差、返奖率、状态、原因各占一行，一屏只能放 2 台） */
+  #view-recon .tbl tr[data-uid] {
+    display: flex; flex-wrap: wrap; align-items: baseline;
+    gap: 8px 10px;
+  }
+  #view-recon .tbl tr[data-uid] > td { display: block; padding: 0; border: 0; }
+  #view-recon .tbl tr[data-uid] > td[data-k="name"] { flex: 1 0 100%; padding-block-end: 0; }
+  #view-recon .tbl tr[data-uid] > td.num {
+    flex: 0 0 calc((100% - 30px) / 4);
+    display: flex; flex-direction: column; gap: 1px;
+    text-align: start; font-size: 14px; line-height: 1.25;
+  }
+  #view-recon .tbl tr[data-uid] > td.num::before {
+    content: attr(data-label);
+    font-size: 10.5px; line-height: 1.2; color: var(--ink-3);
+  }
+  #view-recon .tbl tr[data-uid] > td[data-k="status"] {
+    flex: 0 1 auto; min-inline-size: 0;
+    display: flex; align-items: center;
+  }
+  #view-recon .tbl tr[data-uid] > td[data-k="status"]::before { content: none; }
+  #view-recon .tbl tr[data-uid] > td[data-k="status"] .recon-det { margin-inline-start: 4px; }
+  #view-recon .tbl tr[data-uid] > td.reason {
+    flex: 1 1 0; margin-inline-start: 8px;
+    font-size: 12px; color: var(--ink-3);
+  }
+  #view-recon .tbl tr[data-uid] > td.reason::before { content: none; }
+  #view-recon .tbl tr[data-uid] > td.reason .btn {
+    block-size: 24px; padding: 0 8px; font-size: 12px; border-radius: 6px;
+  }
 }
 
 @media (max-width: 767px) {
@@ -1371,11 +1403,6 @@ body {
 @media (max-width: 767px) {
   .tbl td { white-space: normal; }
   .tbl th, .tbl td { inline-size: auto; }
-}
-
-@media (max-width: 767px) {
-  /* 手机上不提供打印二维码（要打印在电脑上做） */
-  #btnQr, #qrHint { display: none; }
 }
 
 /* 新增机台面板 */
@@ -2896,6 +2923,7 @@ body {
   letter-spacing: -.02em; font-variant-numeric: tabular-nums;
 }
 .kpi span { font-size: 12px; color: var(--ink-3); }
+.kpi span.kpi__note { display: block; margin-block-start: 2px; font-size: 11px; font-variant-numeric: tabular-nums; }
 .kpi[data-tone="bad"] b { color: var(--bad); }
 .kpi[data-tone="warn"] b { color: var(--warn); }
 .kpi[data-tone="ok"] b { color: var(--ok); }
@@ -2946,6 +2974,51 @@ body {
 .hq-dif[data-s="neg"] { color: var(--bad); }
 .hq-dif[data-s="pos"] { color: var(--ok); }
 .hq-dif[data-s="zero"], .hq-dif[data-s="none"] { color: var(--ink-3); font-weight: 400; }
+.hq-abn { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--warn); }
+
+/* 点店名就地展开：这家店哪几台不对（2026-12-09） */
+.hq-shop--btn {
+  display: inline-flex; align-items: center; gap: 6px; max-inline-size: 100%;
+  padding: 0; border: 0; background: transparent; font: inherit; font-weight: 500;
+  color: var(--ink); cursor: pointer; text-align: start;
+}
+.hq-shop--btn:hover { color: var(--accent); }
+.hq-shop--btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.hq-shop__t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hq-shop__chev {
+  flex: none; color: var(--ink-4); font-size: 15px; line-height: 1;
+  transition: transform .16s ease;
+}
+.hq-shop--btn[aria-expanded="true"] .hq-shop__chev { transform: rotate(90deg); color: var(--accent); }
+
+.hq-tbl tr.hq-detail td {
+  block-size: auto; padding: 0; background: var(--hover);
+  border-block-end: 1px solid var(--line);
+}
+.hqIss { padding: 10px 14px 12px 52px; }
+.hqIss__wait, .hqIss__none, .hqIss__err {
+  margin: 0; font-size: 12px; color: var(--ink-3); line-height: 1.6;
+}
+.hqIss__err { color: var(--bad); }
+.hqIss__list { display: flex; flex-direction: column; }
+.hqIss__row {
+  display: flex; align-items: baseline; gap: 12px; padding: 7px 0;
+  border-block-end: 1px dashed var(--line-2); font-size: 13px;
+}
+.hqIss__row:last-child { border-block-end: 0; }
+.hqIss__k { flex: none; inline-size: 40px; font-size: 11px; color: var(--ink-3); }
+.hqIss__n {
+  flex: 1; min-inline-size: 0; font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.hqIss__v { flex: none; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.hqIss__v[data-tone="bad"] { color: var(--bad); font-weight: 600; }
+.hqIss__abn { color: var(--warn); font-weight: 600; }
+@media (max-width: 767px) {
+  .hq-tbl tr.hq-detail td { display: block; background: var(--card); padding: 0; }
+  .hqIss { padding: 8px 10px 10px; }
+  .hqIss__n { white-space: normal; }
+}
 
 .hqpage .rowbtn {
   block-size: 26px; padding: 0 10px;
@@ -3163,6 +3236,8 @@ body {
 body[data-gate="1"] .tabbar { display: none; }
 
 /* 核对页行内「看明细」：展开这台机这一段的每一笔 */
+#view-recon .st-wrap { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+#view-recon .st-wrap .recon-det { margin-inline-start: auto; flex: none; }
 #view-recon .recon-det {
   margin-inline-start: 8px; block-size: 24px; padding: 0 8px;
   font-size: 12px; line-height: 22px; color: var(--accent);
@@ -3349,3 +3424,34 @@ body[data-gate="1"] .tabbar { display: none; }
 }
 /* 照片格选中态（电脑上点一下选中，Ctrl+V 粘贴到这里） */
 .pic.is-target { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+/* 异常币名单弹窗（A/B/C 分层） */
+#view-hq .abnLink {
+  margin-block-start: 10px; padding: 0; border: 0; background: transparent;
+  font: inherit; font-size: 12px; color: var(--accent); cursor: pointer;
+}
+#view-hq .abnLink:hover { text-decoration: underline; }
+.abnDlg { inline-size: min(660px, calc(100vw - 32px)); }
+.abnTabs { margin-block: 12px 8px; }
+.abnBody { max-block-size: 52vh; overflow: auto; }
+.abnTbl { inline-size: 100%; border-collapse: collapse; font-size: 12.5px; }
+.abnTbl th {
+  position: sticky; top: 0; z-index: 1; background: var(--hover);
+  color: var(--ink-3); font-weight: 500; text-align: start;
+  padding: 6px 8px; font-size: 11.5px; white-space: nowrap;
+}
+.abnTbl td { padding: 6px 8px; border-block-end: 1px solid var(--line-2); }
+.abnTbl th:last-child, .abnTbl .abnAmt {
+  text-align: end; font-variant-numeric: tabular-nums;
+}
+.abnTbl .abnAmt { color: var(--bad); }
+.abnTbl .abnTime { color: var(--ink-3); white-space: nowrap; }
+.abnSum, .abnEmpty { margin: 8px 0 0; font-size: 12px; color: var(--ink-3); }
+@media (max-width: 767px) {
+  .abnDlg { inline-size: calc(100vw - 20px); }
+  .abnBody { max-block-size: 60vh; }
+}
+
+/* 各店列表：整行都能点开（展开看哪台不对） */
+#view-hq #hqBody tr[data-shop] { cursor: pointer; }
+#view-hq #hqBody tr[data-shop] td { user-select: none; }
