@@ -3471,3 +3471,18 @@ body[data-gate="1"] .tabbar { display: none; }
 
 /* 异常币名单：合并了几个 P 位 */
 .abnComms { color: var(--ink-3); font-size: 11px; }
+
+/* 各店列表加载中：转圈 + 旧内容压暗 */
+.hq-loading {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 28px 16px; color: var(--ink-3); font-size: 13px;
+}
+.hq-loading .spin {
+  inline-size: 16px; block-size: 16px; flex: none;
+  border: 2px solid var(--line-2); border-block-start-color: var(--accent);
+  border-radius: 50%; animation: hqspin .7s linear infinite;
+}
+@keyframes hqspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .hq-loading .spin { animation: none; }
+}

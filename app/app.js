@@ -2276,9 +2276,29 @@ function hqStatus(r, span) {
   return { tone: 'ok', text: '全部对上', act: 'open' };
 }
 
+function setHqLoading(on, text) {
+  const box = $('hqLoading');
+  if (!box) return;
+  box.hidden = !on;
+  if (text) {
+    const t = $('hqLoadingT');
+    if (t) t.textContent = text;
+  }
+  const wrap = $('view-hq');
+  if (wrap) wrap.setAttribute('aria-busy', on ? 'true' : 'false');
+  const body = $('hqBody');
+  const cards = $('hqCards');
+  if (body) body.style.opacity = on ? '0.35' : '';
+  if (cards) cards.style.opacity = on ? '0.35' : '';
+}
+
 async function loadHqList() {
+  const rg = rangeOf();
+  setHqLoading(true, rg
+    ? '正在算 ' + rg.from.slice(5) + ' ~ ' + rg.to.slice(5) + ' 这 ' +
+      ((Date.parse(rg.to) - Date.parse(rg.from)) / 86400000 + 1) + ' 天的核对结果…'
+    : '正在算今天各店的核对结果…');
   try {
-    const rg = rangeOf();
     const q = rg
       ? ('?from=' + encodeURIComponent(rg.from) + '&to=' + encodeURIComponent(rg.to))
       : ('?day=' + encodeURIComponent(S.day));
@@ -2286,6 +2306,8 @@ async function loadHqList() {
     paintHq(d);
   } catch (e) {
     toast(String(e.message || e), 'bad');
+  } finally {
+    setHqLoading(false);
   }
 }
 

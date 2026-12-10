@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>码表核对</title>
 <link rel="stylesheet" href="theme.css?v=189">
-<link rel="stylesheet" href="app.css?v=244">
+<link rel="stylesheet" href="app.css?v=245">
 </head>
 <body>
 <a class="skip" href="#main">跳到主内容</a>
@@ -154,6 +154,10 @@
           </thead>
           <tbody id="hqBody"></tbody>
         </table>
+        <div class="hq-loading" id="hqLoading" role="status" aria-live="polite" hidden>
+          <span class="spin" aria-hidden="true"></span>
+          <span id="hqLoadingT">正在算这段时间的核对结果…</span>
+        </div>
         <p class="hq-empty" id="hqEmpty" hidden></p>
         <div class="fold" id="hqFold" data-fold hidden>
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -301,7 +305,7 @@
 </div>
 
   <script src="ui.js?v=122"></script>
-<script src="app.js?v=271"></script>
+<script src="app.js?v=273"></script>
 
   <nav class="tabbar" id="tabbar" aria-label="底部导航">
     <button class="tabbar__b" type="button" data-view="entry" aria-current="page">
