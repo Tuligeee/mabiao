@@ -1193,8 +1193,10 @@ async function openDayPhotos(r) {
 }
 
 function refreshNote() {
-  const bad = S.entry.filter((r) => (r.in_r !== null && r.prev_in !== null && r.in_r < r.prev_in)
-    || (r.out_r !== null && r.prev_out !== null && r.out_r < r.prev_out));
+  // 标了码表清零的机台读数本来就会变小，不算异常
+  const bad = S.entry.filter((r) => !r.reset
+    && ((r.in_r !== null && r.prev_in !== null && r.in_r < r.prev_in)
+      || (r.out_r !== null && r.prev_out !== null && r.out_r < r.prev_out)));
   const note = $('entryNote');
   if (!bad.length) { note.hidden = true; return; }
   note.hidden = false;
@@ -1893,7 +1895,10 @@ function reconColumns(rows, pach, mode = 'page') {
   return cols;
 }
 
-const REASONS = ['换码表或归零重计', '机器故障没走系统', '未下完分断电',
+// 「码表清零 / 换码表」这两个原因会改变当天的算法：码表取今天读数，不减上次。
+// 与 server.py 的 RESET_REASONS 保持一致。
+const RESET_REASONS = ['码表清零', '换码表'];
+const REASONS = ['码表清零', '换码表', '机器故障没走系统', '未下完分断电',
   '人为抄错已改', '其他'];
 
 function reasonCell(r) {
@@ -1927,22 +1932,35 @@ function reasonDialog(r) {
   sub.textContent = '误差 ' + fmt(r.diff) + '，说明一下原因';
   dlg.appendChild(sub);
 
+  const hint = el('p', 'dlg__hint');
+  hint.hidden = true;
+  const paintHint = () => {
+    hint.hidden = RESET_REASONS.indexOf(picked) < 0;
+    hint.textContent = '码表从 0 重新计：这一天按今天的读数算，不减上次。';
+  };
+
   const list = el('div', 'reason-list');
   let picked = r.reason || '';
+  // 老数据里存的原因（如「换码表或归零重计」）已不在选项里，但在改这行时得能保留
+  const opts = REASONS.slice();
+  if (picked && opts.indexOf(picked) < 0) opts.unshift(picked);
   const btns = [];
-  REASONS.forEach((txt) => {
+  opts.forEach((txt) => {
     const b = el('button', 'reason-opt', txt);
     b.type = 'button';
     b.setAttribute('aria-pressed', txt === picked ? 'true' : 'false');
     b.addEventListener('click', () => {
       picked = txt;
       btns.forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+      paintHint();
       note.focus();
     });
     btns.push(b);
     list.appendChild(b);
   });
   dlg.appendChild(list);
+  dlg.appendChild(hint);
+  paintHint();
 
   const lab = el('label', 'reason-label', '补充说明（可选，不填也行）');
   const note = el('input', 'input');
@@ -1976,7 +1994,8 @@ function reasonDialog(r) {
       r.reason_note = note.value.trim();
       untrackDlg(closeAll);
       scrim.remove();
-      renderRecon();
+      // 选「码表清零/换码表」会改变这一天的算法，必须重新取数，不能只重画旧结果
+      await loadRecon();
       toast('已记录');
     } catch (e) {
       toast(String(e.message || e), 'bad');
@@ -4942,13 +4961,16 @@ function reconRowDetail(r) {
   metrics.forEach((m) => {
     const today = r[m[1]];
     const prev = r[m[2]];
-    const dd = (today !== null && today !== undefined
-      && prev !== null && prev !== undefined) ? today - prev : null;
+    // 码表清零这天「差」就是今天的读数；其余照旧 today − 上次
+    const dd = (today === null || today === undefined) ? null
+      : (r.reset ? today
+        : ((prev === null || prev === undefined) ? null : today - prev));
     difTr.appendChild(el('td', dd !== null && dd < 0 ? 'bad' : 'ok', sg(dd)));
   });
   tbody.appendChild(difTr);
   tbl.appendChild(tbody);
   col.appendChild(tbl);
+  if (r.reset) col.appendChild(el('p', 'detNote', '这一天标了码表清零：按今天读数算，不减上次'));
   wrap.appendChild(col);
 
   // 中：照片（上次 / 今天各取一张）
@@ -5418,15 +5440,20 @@ function entryFields(r) {
 
 // 码表收币 =（今天入 − 上次入）−（今天出 − 上次出），和核对页的「码表收币」同口径。
 // 弹珠机没有出币，就是投币增量（核对页叫「码表投币」）。
+// 这天标了「码表清零/换码表」：读数从 0 重新计，直接取今天读数，不减上次（2026-12-11）。
 function entryRowDiff(r) {
   if (r.kind !== 'pachinko') {
-    if (r.in_r == null || r.prev_in == null || r.out_r == null || r.prev_out == null) return null;
+    if (r.in_r == null || r.out_r == null) return null;
+    if (r.reset) return r.in_r - r.out_r;
+    if (r.prev_in == null || r.prev_out == null) return null;
     return (r.in_r - r.prev_in) - (r.out_r - r.prev_out);
   }
   const f = entryFields(r)[0];
   const now = r[f];
+  if (now === null || now === undefined) return null;
+  if (r.reset) return now;
   const pv = r[ENTRY_PREV[f]];
-  if (now === null || now === undefined || pv === null || pv === undefined) return null;
+  if (pv === null || pv === undefined) return null;
   return now - pv;
 }
 
@@ -5439,7 +5466,8 @@ function entryReadingBack(r) {
 function entryRowState(r) {
   if (S.canEdit === false) return { k: 'none', t: '只读' };
   if (!hasReading(r)) return { k: 'warn', t: '待填' };
-  if (entryReadingBack(r)) return { k: 'bad', t: '要确认' };
+  // 标了码表清零的这天，读数变小是预期的，不用再让人确认
+  if (entryReadingBack(r) && !r.reset) return { k: 'bad', t: '要确认' };
   return { k: 'ok', t: '已保存' };
 }
 
@@ -5920,6 +5948,8 @@ function paintEntryRow(r, holder) {
         ? (r.kind === 'pachinko' ? '投币 ' : '收币 ') : '';
       dif.textContent = lab + signed(d);
       dif.dataset.s = d > 0 ? 'pos' : (d < 0 ? 'neg' : 'zero');
+      // 这天的差是从 0 起算的，标一下，免得对着「上次」那列以为算错了
+      if (r.reset) dif.appendChild(el('small', '', ' 码表清零'));
     }
   }
   const stBox = holder.querySelector('.js-st');

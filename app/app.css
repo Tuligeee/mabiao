@@ -903,6 +903,14 @@ body {
 }
 .reason-opt:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
 
+/* 选了会改算法的原因（码表清零/换码表）：一句话说清怎么算 */
+.dlg__hint {
+  margin: calc(var(--space-1) * -1) 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm); color: var(--ink-2);
+  background: var(--accent-bg); border-radius: var(--radius-md);
+}
+
 /* 日期上限：超出的一律置灰 */
 .dp__day[data-off="true"] {
   color: var(--ink-4); cursor: not-allowed; background: transparent;
@@ -3375,6 +3383,7 @@ body[data-gate="1"] .tabbar { display: none; }
 #view-recon .detPic figcaption { margin-top: 5px; font-size: 11px; color: var(--ink-3); }
 #view-recon .detPics__note { grid-column: 1 / -1; margin: 0; font-size: 11px; color: var(--ink-3); line-height: 1.5; }
 #view-recon .detWhy { align-self: center; }
+#view-recon .detNote { margin: 6px 0 0; font-size: 11px; color: var(--ink-3); line-height: 1.5; }
 #view-recon .detWhy b { display: block; font-size: 14px; color: var(--ink); margin-bottom: 6px; line-height: 1.4; }
 #view-recon .detWhy p { margin: 0 0 14px; font-size: 13px; color: var(--ink-2); line-height: 1.6; }
 

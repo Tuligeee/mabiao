@@ -2055,8 +2055,17 @@ def fetch_window(shop_id: str, day: str, max_days: int = 31) -> dict:
 
 # 抄表在次日早上做：码表读数是当天日终值，第二天来填。
 # 所以门店只能填「昨天」，过了就锁死；总部不限。
-EDIT_REASONS = ["换码表或归零重计", "机器故障没走系统", "未下完分断电",
+EDIT_REASONS = ["码表清零", "换码表", "机器故障没走系统", "未下完分断电",
                 "人为抄错已改", "其他"]
+
+# 选了这两个原因，当天码表按「从 0 重新计」算：增量直接取当天读数，不再减上次。
+# 老原因「换码表或归零重计」不在此列——那时候读数往往已被人工改成差额，
+# 回头再按归零算会二次扣减（2026-12-11）。
+RESET_REASONS = ("码表清零", "换码表")
+
+
+def is_reset_reason(reason: str | None) -> bool:
+    return (reason or "").strip() in RESET_REASONS
 
 
 def edit_day() -> str:
@@ -2106,6 +2115,8 @@ def unit_reset_set(unit_id: int, day: str, on: bool = True) -> dict:
                       (unit_id, day, (actor() or {}).get("name") or "?", now()))
         else:
             c.execute("DELETE FROM unit_resets WHERE unit_id=? AND day=?", (unit_id, day))
+    # 归零会改当天的算法，缓存必须一起清（以前只在原因保存时清）
+    ov_cache_clear()
     return {"ok": True}
 
 
@@ -2399,8 +2410,13 @@ def _recon(shop_id: str, day: str, kind: str | None = None,
             vals = [g.get("abn") for g in got if g.get("abn") is not None]
             abn = round(sum(vals), 1) if vals else None
 
-        # 这天码表归零了：增量直接取当天读数
-        reset = (uid in resets)
+        # 这天码表归零了：增量直接取当天读数。两种来源——
+        # 老的总部标记（unit_resets），或核对原因选了「码表清零/换码表」（2026-12-11）。
+        # 共用码表的机台整台一起看：原因可能填在另一块占位表上。
+        reset_ids = {uid} | set(fam or [])
+        reset = (any(x in resets for x in reset_ids)
+                 or any(is_reset_reason((notes.get(x) or {}).get("reason"))
+                        for x in reset_ids))
 
         is_p = (u.get("kind") == "pachinko")
         # 码表倍率：按分计的机台（读数 1,101,400 其实只有 11,014 币）在这里折成币，
@@ -2610,6 +2626,8 @@ def _span_agg(tpl: dict, parts: list, days: list, photos: int = 0,
     row["span_to"] = days[-1]
     row["photos"] = photos
     row["photos_expired"] = False
+    # 区间行是多次填报相加，不是某一天的「归零后读数」，别把最后一天的归零标带上来
+    row["reset"] = False
     # 区间行不是某一天的读数，读数对比/明细走「按天展开」，这里不留单日字段
     row["in_r"] = row["out_r"] = None
     row["p_tokens"] = row["p_out"] = row["p_cards"] = None
@@ -2903,8 +2921,18 @@ def entry_view(shop_id: str, day: str, kind: str | None = None) -> dict:
         mach = {r["id"]: dict(r) for r in c.execute("SELECT * FROM machines")}
         cno = {str(r["comm_id"]): (r["console_no"] or "")
                for r in c.execute("SELECT comm_id, console_no FROM comms")}
+        # 这天标了码表清零的机台：老的总部标记，或原因里选了「码表清零/换码表」
+        resets = {r["unit_id"] for r in c.execute(
+            "SELECT unit_id FROM unit_resets WHERE day=?", (day,))}
+        reset_reason = {r["unit_id"]: r["reason"] for r in c.execute(
+            "SELECT unit_id, reason FROM recon_notes WHERE shop_id=? AND day=?",
+            (shop_id, day))}
     rows = []
     seen_shared = set()
+    fam_units = {}
+    for x in units:
+        if x.get("machine_id"):
+            fam_units.setdefault(x["machine_id"], []).append(x["id"])
     for u in units:
         m = mach.get(u.get("machine_id")) or {}
         if m.get("shared"):
@@ -2931,9 +2959,14 @@ def entry_view(shop_id: str, day: str, kind: str | None = None) -> dict:
                       for x in u["comms"] if x.get("comm_id")]
         else:
             pcomms = pcomms_of([x["comm_id"] for x in u["comms"] if x.get("comm_id")])
+        # 这台机当天算不算归零：共用码表整台一起看（原因可能填在另一块占位表上）
+        reset_ids = {u["id"]} | set(fam_units.get(m.get("id")) or [])
+        is_reset = (any(x in resets for x in reset_ids)
+                    or any(is_reset_reason(reset_reason.get(x)) for x in reset_ids))
         rows.append({
             "unit_id": u["id"], "name": u["name"], "team": u["team"], "shared": bool(u["shared"]),
             "active": bool(u["active"]),
+            "reset": is_reset,
             "kind": u.get("kind") or "pusher",
             "brand": brand_of(u) if (u.get("kind") == "pachinko") else None,
             "fields": brand_flags(brand_of(u))["fields"] if (u.get("kind") == "pachinko") else None,
