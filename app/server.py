@@ -72,6 +72,10 @@ class AuthError(Exception):
     pass
 
 
+class NotFound(Exception):
+    """要操作的东西不存在了（机台被删、归属悬空）：回 404 给前端提示，别当 500。"""
+
+
 def cwsj_login(account: str, pwd: str) -> dict:
     """用任务平台的账号登录，换回它的 JWT。"""
     import requests as _rq
@@ -3471,6 +3475,8 @@ class Handler(BaseHTTPRequestHandler):
             code = 403 if ("只有总部" in msg or "绑定" in msg
                            or "只能操作自己门店" in msg) else 401
             return self._send(code, {"error": msg})
+        except NotFound as e:
+            return self._send(404, {"error": str(e)})
         except Exception as e:
             return self._send(500, {"error": str(e)[:400]})
 
@@ -3645,6 +3651,8 @@ class Handler(BaseHTTPRequestHandler):
             code = 403 if ("只有总部" in msg or "绑定" in msg
                            or "只能操作自己门店" in msg) else 401
             return self._send(code, {"error": msg})
+        except NotFound as e:
+            return self._send(404, {"error": str(e)})
         except Exception as e:
             return self._send(500, {"error": str(e)[:400]})
 
@@ -4717,6 +4725,10 @@ def manage_units(shop_id: str) -> list:
                     u["comms"] = [{"comm_id": x, "console_no": None}
                                   for x in machine_comms(m["id"])]
                     u["name"] = m["name"]
+            else:
+                # 机台行已经不在了（删机台/重建留下的悬空引用）：清掉，
+                # 界面别把它当有效机台——否则「码表倍数」按钮会拿坏机台号去提交
+                u["machine_id"] = None
             out.append(u)
     return out
 
@@ -5367,7 +5379,7 @@ def api_machine_factor(b) -> dict:
     with conn() as c:
         m = c.execute("SELECT shop_id FROM machines WHERE id=?", (mid,)).fetchone()
     if not m:
-        raise RuntimeError("找不到这台机台")
+        raise NotFound("这台机台已经不存在了，先在设置页同步或重新建一台")
     sid = guard_shop(m["shop_id"])          # 门店只能改自己店，别店机台 403
     who = "门店" if (actor() or {}).get("type") == "store" else "总部"
     with conn() as c:

@@ -662,6 +662,21 @@ def t_store_can_set_factor():
     eq(row["meter_factor"], 1, "填写页带当前倍数")
 
 
+def t_dangling_machine():
+    """机台行被删后 units.machine_id 悬空：设置页不再当有效机台，改倍数回 404。"""
+    sid = mk_shop("测试店-悬空归属")
+    uid = mk_unit(sid, "悬空机", kind="pusher")
+    with S.conn() as c:
+        c.execute("UPDATE units SET machine_id=999999 WHERE id=?", (uid,))
+    rows = S.manage_units(sid)
+    eq(rows[0]["machine_id"], None, "悬空的机台号被清掉")
+    try:
+        S.api_machine_factor({"machine_id": 999999, "factor": 2})
+        eq(True, False, "悬空机台不该改得了")
+    except S.NotFound:
+        pass
+
+
 # ================================================================= 九、其他
 # 二维码出图用例随功能一起下线（2026-12-03 删掉了 qr_label_png），不再有 case
 
@@ -1469,6 +1484,7 @@ CASES = [
     ("同号卡头不被别家店抢走", t_comm_not_stolen),
     ("店长不能改取数方式", t_store_cannot_set_provider),
     ("门店能改自己店的码表倍数", t_store_can_set_factor),
+    ("悬空机台归属不当有效机台", t_dangling_machine),
     ("取数方式非法值被拒", t_provider_validation),
     ("录入接口返回机台行", t_entry_payload),
     ("核对汇总台数正确", t_summary_counts),
