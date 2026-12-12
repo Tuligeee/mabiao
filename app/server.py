@@ -2518,7 +2518,9 @@ def _recon(shop_id: str, day: str, kind: str | None = None,
             status = "码表比昨天小"
         elif missing:
             status = "窗口内有 %d 天没取到数" % missing
-        elif not got and prov == "manual":
+        elif not got and (prov == "manual" or not comms):
+            # 没有卡头的机台一律「只抄表」，不看门店取数方式：
+            # 一家店里可能既有取数比对的机台、也有纯抄表的（嘻哈卡卡 2026-12-12）
             status = "只抄表（无卡头）"
         elif not got:
             # 取数失败和「机器没玩」要分开：失败过的日子单独报，别让人以为没营业
@@ -4978,10 +4980,10 @@ def save_unit(b: dict, pos_map: dict | None = None) -> dict:
         comms = [str(x).strip() for x in raw if str(x).strip()]
     else:
         comms = [x.strip() for x in str(raw).replace("，", ",").split(",") if x.strip()]
-    # 手工店没有卡头：允许建一台「只抄表」的码表位
+    # 不填通讯ID 就是「只抄表」的码表位。一家店里可能两种机并存
+    # （嘻哈卡卡：20 台带卡头取数 + 36 台双胞胎纯抄表，2026-12-12），
+    # 所以不再因为「本店取了数」就拒绝建无卡头机台。
     no_comm = not comms
-    if no_comm and ((shop_row(shop_id) or {}).get("provider") or "baodian") != "manual":
-        raise RuntimeError("至少要填一个通讯ID")
 
     skipped = []
     with conn() as c:

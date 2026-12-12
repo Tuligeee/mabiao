@@ -3670,9 +3670,9 @@ function addMachineForm(kind) {
   f1.appendChild(name);
   form.appendChild(f1);
 
-  // 卡头：P1 / P2 / … 一行一个
+  // 卡头：P1 / P2 / … 一行一个。填了才跟后台比对；留空就是只抄表的机台
   const f2 = el('div', 'field');
-  f2.appendChild(el('span', 'field__label', '卡头'));
+  f2.appendChild(el('span', 'field__label', '卡头通讯ID（留空＝只抄表，不比对）'));
   const ul = el('ul', 'mf__chips');
   ul.setAttribute('aria-label', '卡头通讯ID');
   f2.appendChild(ul);
@@ -3745,13 +3745,8 @@ function addMachineForm(kind) {
     const nm = name.value.trim();
     const parts = [...ul.querySelectorAll('.chip__in')].map((i) => i.value.trim()).filter(Boolean);
     if (!nm) { toast('填机台名', 'bad'); if (name) name.focus(); return; }
-    const needComm = (MSHOP || {}).provider !== 'manual';
-    if (needComm && !parts.length) {
-      toast('填至少一个卡头', 'bad');
-      const ci = ul.querySelector('.chip__in');
-      if (ci) ci.focus();
-      return;
-    }
+    // 卡头可以留空：这家店里可能既有取数比对的机台，也有纯抄表的
+    // （嘻哈卡卡 20 台带卡头 + 36 台双胞胎，2026-12-12）
     if (new Set(parts).size !== parts.length) { toast('卡头有重复', 'bad'); return; }
     const br = getBrand();
     if (kind === 'pachinko' && !br) { toast('先选品牌', 'bad'); return; }

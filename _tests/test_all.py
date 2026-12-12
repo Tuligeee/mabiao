@@ -677,6 +677,18 @@ def t_factor_refresh_recon():
     S.api_machine_factor({"machine_id": mid, "factor": 1})
 
 
+def t_mixed_manual_unit():
+    """一家店里可以既有取数机台、也有只抄表的机台（嘻哈卡卡 2026-12-12）。"""
+    sid = mk_shop("测试店-混合机台", provider="jingjian")
+    S.save_unit({"shop_id": sid, "name": "带卡头机", "kind": "pachinko", "comms": "903301"})
+    r2 = S.save_unit({"shop_id": sid, "name": "只抄表机", "kind": "pachinko", "comms": ""})
+    eq(bool(r2.get("id")), True, "取数店也能建无卡头机台")
+    put_reading(sid, r2["id"], "2026-07-02", p_tokens=100, p_out=50, p_cards=1)
+    put_reading(sid, r2["id"], "2026-07-03", p_tokens=200, p_out=50, p_cards=1)
+    row, _ = row_of(sid, "2026-07-03", "只抄表机")
+    eq(row["status"], "只抄表（无卡头）", "无卡头机台仍标只抄表")
+
+
 def t_dangling_machine():
     """机台行被删后 units.machine_id 悬空：设置页不再当有效机台，改倍数回 404。"""
     sid = mk_shop("测试店-悬空归属")
@@ -1501,6 +1513,7 @@ CASES = [
     ("门店能改自己店的码表倍数", t_store_can_set_factor),
     ("悬空机台归属不当有效机台", t_dangling_machine),
     ("改倍数核对页立刻变", t_factor_refresh_recon),
+    ("一店兼容取数机与只抄表机", t_mixed_manual_unit),
     ("取数方式非法值被拒", t_provider_validation),
     ("录入接口返回机台行", t_entry_payload),
     ("核对汇总台数正确", t_summary_counts),
