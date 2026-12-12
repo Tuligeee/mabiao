@@ -2850,6 +2850,14 @@ body {
 .mcard__dif[data-s="neg"] { color: var(--bad); }
 .mcard__ph { flex: none; }
 .mcard__st { font-size: 12px; }
+/* 手机端改码表倍数的入口：小、靠右，不抢抄表字段的地方 */
+.mcard__fac {
+  flex: none; font-size: 11px; line-height: 18px; padding: 2px 6px;
+  border: 0; border-radius: 4px; background: #F2F3F5; color: var(--ink-2);
+  font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.mcard__fac:active { background: #E9EBEE; }
+.mcard__fac:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mcards > .mgroup + .mcard:last-child { margin-block-end: 0; }
 
 

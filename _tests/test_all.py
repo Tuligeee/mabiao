@@ -623,15 +623,47 @@ def t_provider_validation():
         pass
 
 
-# ================================================================= 九、其他
-def t_qr():
+def t_store_can_set_factor():
+    """码表倍数：门店能改自己店的机台，别家店拒绝；按机台真实归属放行。"""
+    a = mk_shop("测试店-倍数甲")
+    b = mk_shop("测试店-倍数乙")
+    ra = S.save_unit({"shop_id": a, "name": "甲推币机", "kind": "pusher", "comms": "903101"})
+    rb = S.save_unit({"shop_id": b, "name": "乙推币机", "kind": "pusher", "comms": "903102"})
+    mid_a, mid_b = ra["machine_id"], rb["machine_id"]
+    S.ACTOR.me = {"id": "ST05", "name": "测试店-倍数甲", "type": "store", "shop": a}
     try:
-        import qrcode  # noqa: F401
-    except ImportError:
-        raise Skip("本机没装 qrcode（服务器上有）")
-    png = S.qr_label_png("https://mancado.cn/cwsj/meter/#u=abc", "测试弹珠机-001")
-    assert png[:8] == b"\x89PNG\r\n\x1a\n", "应返回 PNG"
-    assert len(png) > 2000, "二维码图片太小，可能没画上"
+        r = S.api_machine_factor({"shop_id": a, "machine_id": mid_a, "factor": 0.01})
+        eq(r["factor"], 0.01, "门店能改自己店的倍数")
+        with S.conn() as c:
+            f = c.execute("SELECT meter_factor FROM machines WHERE id=?", (mid_a,)).fetchone()[0]
+            note = c.execute("SELECT note FROM audit WHERE field='meter_factor' "
+                             "ORDER BY rowid DESC LIMIT 1").fetchone()[0]
+        eq(f, 0.01, "倍数落库")
+        eq(note, "门店设置码表倍数", "audit 记明是门店改的")
+        # 前端把门店选错也不影响：一律按机台真实归属判
+        S.api_machine_factor({"shop_id": b, "machine_id": mid_a, "factor": 1})
+        with S.conn() as c:
+            eq(c.execute("SELECT meter_factor FROM machines WHERE id=?",
+                         (mid_a,)).fetchone()[0], 1, "传错 shop_id 也能改自己的机台")
+        try:
+            S.api_machine_factor({"shop_id": a, "machine_id": mid_b, "factor": 2})
+            eq(True, False, "不该改得了别家店的机台")
+        except S.AuthError:
+            pass
+    finally:
+        S.ACTOR.me = None
+    S.api_machine_factor({"machine_id": mid_b, "factor": 2})
+    with S.conn() as c:
+        eq(c.execute("SELECT meter_factor FROM machines WHERE id=?",
+                     (mid_b,)).fetchone()[0], 2, "总部仍能改")
+    # 填写页行上带出机台号和倍数，手机端才能点开
+    row = S.entry_view(a, "2026-07-03", "pusher")["rows"][0]
+    eq(row["machine_id"], mid_a, "填写页带机台号")
+    eq(row["meter_factor"], 1, "填写页带当前倍数")
+
+
+# ================================================================= 九、其他
+# 二维码出图用例随功能一起下线（2026-12-03 删掉了 qr_label_png），不再有 case
 
 
 def t_entry_payload():
@@ -1436,8 +1468,8 @@ CASES = [
     ("店长只能碰自己店", t_store_isolation),
     ("同号卡头不被别家店抢走", t_comm_not_stolen),
     ("店长不能改取数方式", t_store_cannot_set_provider),
+    ("门店能改自己店的码表倍数", t_store_can_set_factor),
     ("取数方式非法值被拒", t_provider_validation),
-    ("二维码输出 PNG", t_qr),
     ("录入接口返回机台行", t_entry_payload),
     ("核对汇总台数正确", t_summary_counts),
     ("门店可填今天和昨天", t_store_can_edit),

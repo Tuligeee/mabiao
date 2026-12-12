@@ -2967,6 +2967,9 @@ def entry_view(shop_id: str, day: str, kind: str | None = None) -> dict:
             "unit_id": u["id"], "name": u["name"], "team": u["team"], "shared": bool(u["shared"]),
             "active": bool(u["active"]),
             "reset": is_reset,
+            # 手机端卡片上要能改码表倍数：带出机台号和当前倍数
+            "machine_id": m.get("id"),
+            "meter_factor": float(m.get("meter_factor") or 1),
             "kind": u.get("kind") or "pusher",
             "brand": brand_of(u) if (u.get("kind") == "pachinko") else None,
             "fields": brand_flags(brand_of(u))["fields"] if (u.get("kind") == "pachinko") else None,
@@ -3552,18 +3555,7 @@ class Handler(BaseHTTPRequestHandler):
                                    "meter_scale", None, ms, "总部设置码表倍率"))
                 return self._send(200, {"ok": True})
             if p == "/api/machine/factor":
-                require_hq()
-                mid = int(b["machine_id"])
-                f = float(b.get("factor") or 1)
-                if f <= 0:
-                    raise RuntimeError("倍数要大于 0")
-                with conn() as c:
-                    c.execute("UPDATE machines SET meter_factor=? WHERE id=?", (f, mid))
-                    c.execute("INSERT INTO audit(ts,shop_id,day,unit_id,field,old_v,new_v,note) "
-                              "VALUES(?,?,?,?,?,?,?,?)",
-                              (now(), b.get("shop_id"), date.today().isoformat(), None,
-                               "meter_factor", None, f, "总部设置码表倍数"))
-                return self._send(200, {"ok": True, "factor": f})
+                return self._send(200, api_machine_factor(b))
             if p == "/api/shop/welcome":
                 guard_shop(b["shop_id"])
                 return self._send(200, api_welcome_done(b))
@@ -5359,6 +5351,32 @@ def api_entry(q):
     out["edit_day"] = edit_day()
     out["max_day"] = date.today().isoformat()
     return out
+
+
+def api_machine_factor(b) -> dict:
+    """码表倍数 = 币 ÷ 码表读数。门店能改自己店的机台，总部能改全部。
+
+    机台归属一律以库里的 machines.shop_id 为准，不信前端传的 shop_id：
+    设置页进的门店和顶栏选的门店可能不是同一家（2026-12-12）。
+    倍数设错会把误差按倍数放大，所以每次改都写 audit，注明是门店还是总部改的。
+    """
+    mid = int(b["machine_id"])
+    f = float(b.get("factor") or 1)
+    if f <= 0:
+        raise RuntimeError("倍数要大于 0")
+    with conn() as c:
+        m = c.execute("SELECT shop_id FROM machines WHERE id=?", (mid,)).fetchone()
+    if not m:
+        raise RuntimeError("找不到这台机台")
+    sid = guard_shop(m["shop_id"])          # 门店只能改自己店，别店机台 403
+    who = "门店" if (actor() or {}).get("type") == "store" else "总部"
+    with conn() as c:
+        c.execute("UPDATE machines SET meter_factor=? WHERE id=?", (f, mid))
+        c.execute("INSERT INTO audit(ts,shop_id,day,unit_id,field,old_v,new_v,note) "
+                  "VALUES(?,?,?,?,?,?,?,?)",
+                  (now(), sid, date.today().isoformat(), None,
+                   "meter_factor", None, f, who + "设置码表倍数"))
+    return {"ok": True, "factor": f}
 
 
 PROVIDERS = [("baodian", "宝点"), ("jingjian", "鲸舰"), ("shiruan", "世软"), ("manual", "纯手工")]

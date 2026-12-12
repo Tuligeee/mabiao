@@ -5727,7 +5727,7 @@ function updateProgress() {
 
 
 /* 码表倍数弹窗：讲清「币 = 码表读数 × 倍数」，并用这台机的真实数字预览 */
-async function openFactorDialog(mid, cur) {
+async function openFactorDialog(mid, cur, onSaved) {
   // 顶栏选的门店和设置页里进的门店可能不是同一家，所以按机台号全局找
   window.__MF = window.__MF || {};
   async function askOne(sid) {
@@ -5840,7 +5840,9 @@ async function openFactorDialog(mid, cur) {
     const r1 = el('div', 'mfPreview__line');
     r1.innerHTML = '<span>现在的码表读数</span><b>' + fmt(sample.meter) + '</b>';
     const r2 = el('div', 'mfPreview__line mfPreview__line--hi');
-    r2.innerHTML = '<span>换算成币（× ' + f + '）</span><b>' + fmt(got) + '</b>';
+    // 倍数写成 ×2 / ÷100，别写「（× 0.01）」：手机弹窗里那串会折行
+    const fstr = f >= 1 ? '×' + f : '÷' + Math.round(1 / f);
+    r2.innerHTML = '<span>换算成币 ' + fstr + '</span><b>' + fmt(got) + '</b>';
     const r3 = el('div', 'mfPreview__line');
     r3.innerHTML = '<span>卡头收币</span><b>' + fmt(sample.head) + '</b>'
       + '<em class="mfPreview__ok" data-on="' + (same ? '1' : '0') + '">'
@@ -5865,7 +5867,8 @@ async function openFactorDialog(mid, cur) {
     try {
       await api('/api/machine/factor', { shop_id: S.shopId, machine_id: mid, factor: f });
       scrim.remove();
-      renderUnits();
+      if (typeof onSaved === 'function') onSaved(f);
+      else renderUnits();
     } catch (e) {
       ok.disabled = false;
       ok.textContent = '保存';
@@ -6156,6 +6159,20 @@ function entryCardEl(r) {
   ph.appendChild(photoBox(r, S.shopId, S.day, shopName(), S.canEdit === false));
   foot.appendChild(ph);
   foot.appendChild(el('span', 'mcard__st js-st'));
+
+  // 码表倍数：手机上也能改（设置页在手机上不提供）。币 = 码表读数 × 倍数。
+  if (r.machine_id) {
+    const facText = (n) => {
+      const v = Number(n) || 1;
+      return '倍数 ' + (v >= 1 ? '×' + v : '÷' + Math.round(1 / v));
+    };
+    const bf = el('button', 'mcard__fac', facText(r.meter_factor));
+    bf.type = 'button';
+    bf.setAttribute('aria-label', entryMachName(r) + ' 码表倍数');
+    bf.addEventListener('click', () => openFactorDialog(r.machine_id, Number(r.meter_factor || 1),
+      (f) => { r.meter_factor = f; bf.textContent = facText(f); toast('码表倍数已改为 ' + facText(f).replace('倍数 ', '')); }));
+    foot.appendChild(bf);
+  }
   card.appendChild(foot);
 
   paintEntryRow(r, card);
