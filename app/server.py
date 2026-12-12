@@ -4233,6 +4233,8 @@ def delete_machine(shop_id: str, machine_id: int) -> dict:
                   (now(), shop_id, date.today().isoformat(), None, "machine_delete",
                    m["name"], None, "删除机台：%s（读数 %d 条、照片 %d 张）"
                    % (m["name"], n_read, n_photo)))
+    # 删完不清缓存，核对页还会列出这台机（2026-12-12）
+    ov_cache_clear()
     return {"ok": True, "name": m["name"], "units": len(uids),
             "readings": n_read, "photos": n_photo}
 
@@ -4802,6 +4804,8 @@ def save_shop_values(b: dict) -> dict:
         c.execute("UPDATE shops SET bead_value=?, card_value=?, beads_per_coin=? WHERE id=?",
                   (num(b.get("bead_value")), num(b.get("card_value")),
                    num(b.get("beads_per_coin")), shop_id))
+    # 珠值/卡值/一币几珠都会改核对页的率，缓存跟着清
+    ov_cache_clear()
     return {"ok": True, "bead_value": num(b.get("bead_value")),
             "card_value": num(b.get("card_value")),
             "beads_per_coin": num(b.get("beads_per_coin"))}
@@ -5388,6 +5392,8 @@ def api_machine_factor(b) -> dict:
                   "VALUES(?,?,?,?,?,?,?,?)",
                   (now(), sid, date.today().isoformat(), None,
                    "meter_factor", None, f, who + "设置码表倍数"))
+    # 核对结果是缓存 1 小时的，不在这里清掉，改完倍数核对页还是旧数（2026-12-12）
+    ov_cache_clear()
     return {"ok": True, "factor": f}
 
 

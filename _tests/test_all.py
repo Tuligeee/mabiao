@@ -662,6 +662,21 @@ def t_store_can_set_factor():
     eq(row["meter_factor"], 1, "填写页带当前倍数")
 
 
+def t_factor_refresh_recon():
+    """改倍数要立刻反映到核对页：核对结果缓存 1 小时，不清缓存就一直看旧数。"""
+    sid = mk_shop("测试店-倍数刷新")
+    r = S.save_unit({"shop_id": sid, "name": "刷新推币机", "kind": "pusher", "comms": "903201"})
+    uid, mid = r["id"], r["machine_id"]
+    put_reading(sid, uid, "2026-07-02", in_r=1000, out_r=0)
+    put_reading(sid, uid, "2026-07-03", in_r=2000, out_r=0)
+    r1, _ = row_of(sid, "2026-07-03", "刷新推币机", kind="pusher")
+    eq(r1["meter"], 1000, "先按 ×1 算")
+    S.api_machine_factor({"machine_id": mid, "factor": 2})
+    r2, _ = row_of(sid, "2026-07-03", "刷新推币机", kind="pusher")
+    eq(r2["meter"], 2000, "改完倍数核对立刻变（缓存已清）")
+    S.api_machine_factor({"machine_id": mid, "factor": 1})
+
+
 def t_dangling_machine():
     """机台行被删后 units.machine_id 悬空：设置页不再当有效机台，改倍数回 404。"""
     sid = mk_shop("测试店-悬空归属")
@@ -1485,6 +1500,7 @@ CASES = [
     ("店长不能改取数方式", t_store_cannot_set_provider),
     ("门店能改自己店的码表倍数", t_store_can_set_factor),
     ("悬空机台归属不当有效机台", t_dangling_machine),
+    ("改倍数核对页立刻变", t_factor_refresh_recon),
     ("取数方式非法值被拒", t_provider_validation),
     ("录入接口返回机台行", t_entry_payload),
     ("核对汇总台数正确", t_summary_counts),
