@@ -3194,7 +3194,7 @@ async function openBdSync(btn) {
       return;
     }
     desc.textContent = '后台共 ' + p.devices + ' 台要写码表 · P位取到 ' + p.pos_have
-      + ' 个卡头（近 ' + p.days + ' 天）· 没勾的不会动';
+      + ' 个卡头（近 ' + p.days + ' 天，缺的往前补到 180 天）· 没勾的不会动';
     renderTable(p.rows || [], p.orphan || []);
   };
   tick();
