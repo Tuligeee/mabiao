@@ -3907,14 +3907,22 @@ def _bd_pos_day(bd, shop: dict, day: str) -> list:
 
     下「币」的机台（动力火车这类）在获分汇总里一行都没有，只扫那一路会显示未标，
     同步时只能按设备清单顺序摆，P 位就错位了（2026-12-02 泰安二）。
+
+    宝点偶发超时/空返回：失败重试一次，别把这一天静默丢掉——
+    用户看到的就是「P 位没了」，会以为后台没配（2026-12-13 滁州小鸟天堂）。
     """
     out = []
     for fn in (bd.fetch_down, bd.fetch_coins):
-        try:
-            rows = fn(shop, day)
-        except Exception:
-            continue
-        for r in rows:
+        rows = None
+        for attempt in (1, 2):
+            try:
+                rows = fn(shop, day)
+                break
+            except Exception:
+                rows = None
+                if attempt == 1:
+                    time.sleep(0.3)
+        for r in (rows or []):
             cid = str(r.get("commId") or "")
             cn = (r.get("consoleNo") or "").strip()
             if cid and cn:
@@ -4147,19 +4155,16 @@ def bd_sync_start(shop_id: str, days: int = 14) -> dict:
             devices = bd_device_list(shop_id)
             job["total"] = len(devices)
             job["pos"] = 0
-            store = shop_of(shop_row(shop_id))
-            bd = baodian(shop_id)
-            pos: dict = {}
             need = {c for d in devices for c in d["comms"]}
-            for i in range(1, max(1, days) + 1):
-                day = (date.today() - timedelta(days=i)).isoformat()
-                for cid, cn in _bd_pos_day(bd, store, day):
-                    pos.setdefault(cid, cn)
-                job["pos"] = len(pos)
-                job["done"] = sum(1 for d in devices if any(c in pos for c in d["comms"]))
+            # 和「只同步 P 位」走同一套（并发 + 缓存），别再自己串行扫一遍：
+            # 串行扫 14 天时某天超时就被吞掉，弹窗里 P 位凭空少了（2026-12-13 滁州）
+            _BD_POS_CACHE.pop(shop_id, None)
+            pos = bd_pos_matrix(shop_id, max(1, days))
+            job["pos"] = len(pos)
+            job["done"] = sum(1 for d in devices if any(c in pos for c in d["comms"]))
             miss = need - set(pos)
-            if miss and len(miss) * 10 > len(need) * 4:
-                pos = bd_pos_deep(shop_id, need, 60)
+            if miss:
+                pos = bd_pos_deep(shop_id, need, 180)
                 job["pos"] = len(pos)
                 job["done"] = sum(1 for d in devices if any(c in pos for c in d["comms"]))
             out = _preview_rows(shop_id, devices, pos)
