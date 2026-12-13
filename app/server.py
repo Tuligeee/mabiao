@@ -1517,6 +1517,7 @@ def fetch_jingjian_day(shop_id: str, day: str, day_to: str = "") -> dict:
                       (shop_id, dst, name, r["coins"], r["count"],
                        json.dumps(r, ensure_ascii=False), ts))
     card_fetch_set(shop_id, dst, 1, len(rows))
+    ov_cache_clear()
     return {"ok": True, "provider": "jingjian", "machines": len(rows)}
 
 
@@ -1610,6 +1611,7 @@ def fetch_shiruan_day(shop_id: str, day: str) -> dict:
                       (shop_id, day, cid, float(r.get("coins") or 0), ticks, total, ts))
             # P 位以设置页为准，取数不覆盖
     card_fetch_set(shop_id, day, 1, len(rows))
+    ov_cache_clear()
     return {"ok": True, "provider": "shiruan", "machines": len(rows)}
 
 
@@ -1906,6 +1908,9 @@ def fetch_crossday_day(shop_id: str, day: str) -> dict:
                   (ts, shop_id, day, None, "crossday", None, None,
                    "跨天修正：%d 个卡头，%s" % (len(cids), win)))
     card_fetch_set(shop_id, day, 1, len(cids))
+    # 换掉了这一天的卡头数，核对结果缓存必须一起清，否则页面还是旧的误差
+    # （2026-12-13 成都凯德：补回一笔下分后 diff 已归零，页面仍显示 10,586）
+    ov_cache_clear()
     return {"ok": True, "day": day, "window": win, "rows": len(cids),
             "up_rows": len(U), "blue_rows": len(B), "red_rows": len(R), "coin_rows": len(C)}
 
