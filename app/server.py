@@ -3968,13 +3968,17 @@ def bd_pos_deep(shop_id: str, need: set, days: int = 180) -> dict:
         return pos
     shop = shop_of(shop_row(shop_id))
     bd = baodian(shop_id)
-    for i in range(31, max(31, days) + 1):
-        day = (date.today() - timedelta(days=i)).isoformat()
-        for cid, cn in _bd_pos_day(bd, shop, day):
-            pos.setdefault(cid, cn)
+    # 逐天串行太慢（150 天要一分半），按 20 天一批并发扫，缺的补齐就停
+    from concurrent.futures import ThreadPoolExecutor
+    for start in range(31, max(31, days) + 1, 20):
+        chunk = [(date.today() - timedelta(days=i)).isoformat()
+                 for i in range(start, min(start + 20, max(31, days) + 1))]
+        with ThreadPoolExecutor(max_workers=6) as ex:
+            for pairs in ex.map(lambda d: _bd_pos_day(bd, shop, d), chunk):
+                for cid, cn in pairs:
+                    pos.setdefault(cid, cn)
         if missing <= set(pos):
             break
-        time.sleep(0.2)
     _BD_POS_CACHE[shop_id] = (time.time(), dict(pos))
     return pos
 
