@@ -1291,8 +1291,8 @@ async function submitDay(btn) {
 /* ------------------------------------------------------------ 核对 */
 const TONE = {
   '正常': 'ok',                    // 绿
-  '有误差': 'warn',                // 黄：两边都有数但差不为 0
-  '返奖率异常': 'bad',             // 红：返奖率出了 4%~40% 区间
+  '有误差': 'bad',                 // 红：两边都有数但差不为 0（2026-12-13 与返奖率对调）
+  '返奖率异常': 'warn',            // 黄：返奖率出了 4%~40% 区间（是偏向，不是差错）
   '码表比昨天小': 'bad',           // 红：读数倒退，要人查
   '卡头窗口内没有数据': 'mute',     // 灰：宝点没数，不是错
   '卡头今天没有数据': 'mute',
@@ -1713,7 +1713,8 @@ function renderRecon() {
       } else {
         td.textContent = String(v);
       }
-      if (c.bad && c.bad(r)) td.dataset.tone = 'bad';
+      // 列可以自带 tone：误差用红（bad），返奖率只是偏向、用黄（warn）
+      if (c.bad && c.bad(r)) td.dataset.tone = c.tone || 'bad';
       if (c.flag && c.bad && c.bad(r)) td.appendChild(el('span', 'tbl__flag', c.flag));
       if (c.title) td.title = c.title(r);
       tr.appendChild(td);
@@ -1874,7 +1875,7 @@ function reconColumns(rows, pach, mode = 'page') {
     });
     // 返奖率 = 100% − 下票折币÷上币；负数是出奖超过投币。低于 4% 或高于 40% 标「不正常」
     cols.push({
-      key: 'payout', label: '返奖率', cls: 'num', raw: true,
+      key: 'payout', label: '返奖率', cls: 'num', raw: true, tone: 'warn',
       hint: '100% − 下票折币÷上币（负数为出奖超过投币）',
       text: (r) => pct(r.payout),
       bad: (r) => payoutBad(r.payout),

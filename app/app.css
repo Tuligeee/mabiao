@@ -2065,6 +2065,7 @@ body {
 #view-recon .figure__meta[data-tone="bad"] { color: var(--bad); font-weight: 600; }
 #view-recon .figure--pay { flex: none; min-inline-size: 84px; }
 #view-recon .tbl td[data-tone="bad"] { color: var(--bad); }
+#view-recon .tbl td[data-tone="warn"] { color: var(--warn); }
 #view-recon .tbl__flag { margin-left: 4px; font-size: 11px; font-weight: 600; }
 #view-recon .recon-filter { margin-left: auto; }
 
