@@ -93,16 +93,19 @@ def cwsj_login(account: str, pwd: str) -> dict:
     return {"token": tok}
 
 
-def cwsj_me(token: str) -> dict:
+def cwsj_me(token: str, store: str = "") -> dict:
     """拿 token 去任务平台换身份，60 秒缓存。"""
     import requests as _rq
     now_ts = time.time()
-    hit = _ME_CACHE.get(token)
+    _ck = token + "|" + store
+    hit = _ME_CACHE.get(_ck)
     if hit and hit[0] > now_ts:
         return hit[1]
     try:
-        r = _rq.get(CWSJ_BASE + "/api/bootstrap",
-                    headers={"Authorization": "Bearer " + token}, timeout=20)
+        _h = {"Authorization": "Bearer " + token}
+        if store:
+            _h["X-CWSJ-Store"] = store
+        r = _rq.get(CWSJ_BASE + "/api/bootstrap", headers=_h, timeout=20)
     except Exception as e:
         raise AuthError("连不上任务平台：%s" % e)
     if r.status_code != 200:
@@ -110,7 +113,7 @@ def cwsj_me(token: str) -> dict:
     me = (r.json() or {}).get("me") or {}
     if not me:
         raise AuthError("任务平台没返回身份")
-    _ME_CACHE[token] = (now_ts + 60, me)
+    _ME_CACHE[_ck] = (now_ts + 60, me)
     return me
 
 
@@ -276,9 +279,33 @@ def actor() -> dict | None:
     return getattr(ACTOR, "me", None)
 
 
+def is_store_actor(a=None) -> bool:
+    """门店身份：老门店账号 type=store；新「一人一账号」看档位（店长/管理组/技术）。
+    2026-12-11：人员账号的 tier 决定能不能按门店身份进码表。"""
+    a = a if a is not None else actor()
+    if not a:
+        return False
+    if a.get("type") == "store" or a.get("isStore"):
+        return True
+    if a.get("type") == "staff" and not a.get("isHq"):
+        return a.get("tier") in ("店长", "管理组", "技术")
+    return False
+
+
+def shop_identity(a):
+    """人员账号的 id/name 是人，要换成 storeId/storeName 才能对上码表的店。"""
+    a = a or {}
+    if a.get("type") == "store" or not (a.get("isStore") or a.get("storeId")):
+        return a
+    b = dict(a)
+    b["id"] = a.get("storeId") or a.get("id")
+    b["name"] = a.get("storeName") or a.get("name")
+    return b
+
+
 def is_store() -> bool:
     a = actor()
-    return bool(a and a.get("type") == "store")
+    return is_store_actor(a)
 
 
 def one(v) -> str:
@@ -296,9 +323,9 @@ def one(v) -> str:
 def guard_shop(shop_id: str) -> str:
     """门店身份只能碰自己的店；总部放行。"""
     a = actor()
-    if not a or a.get("type") != "store":
+    if not is_store_actor(a):
         return shop_id
-    own = resolve_shop(a)
+    own = resolve_shop(shop_identity(a))
     if not own:
         raise AuthError("门店未绑定：任务平台里是「%s」" % (a.get("name") or "?") + "，请联系总部")
     if shop_id and str(shop_id) != str(own):
@@ -308,7 +335,7 @@ def guard_shop(shop_id: str) -> str:
 
 def require_hq():
     a = actor()
-    if a and a.get("type") == "store":
+    if is_store_actor(a):
         raise AuthError("只有总部能操作")
 SCOPE_CLASS = "推币机"          # 参与码表核对的机台大类
 # 对外地址：二维码要编这个，而不是反代回源时的 IP
@@ -3361,7 +3388,7 @@ class Handler(BaseHTTPRequestHandler):
         if not tok:
             return None
         try:
-            return cwsj_me(tok)
+            return cwsj_me(tok, self.headers.get("X-CWSJ-Store") or "")
         except AuthError:
             return None
 
@@ -4212,7 +4239,7 @@ def delete_machine(shop_id: str, machine_id: int) -> dict:
 
     只有总部能删 —— 门店误删无法挽回，2026-11-30 用户口径。
     """
-    if (actor() or {}).get("type") == "store":
+    if is_store_actor():
         raise AuthError("只有总部能删除机台，请联系总部")
     shop_id = guard_shop(shop_id)
     with conn() as c:
@@ -4334,7 +4361,10 @@ def api_me() -> dict:
     a = actor()
     if not a:
         raise AuthError("未登录")
-    own = resolve_shop(a) if a.get("type") == "store" else None
+    if a.get("type") == "staff" and not a.get("isHq") and not is_store_actor(a):
+        raise AuthError("当前身份不能进码表：只有店长 / 管理组 / 技术可以")
+    is_st = is_store_actor(a)
+    own = resolve_shop(shop_identity(a)) if is_st else None
     shop = None
     if own:
         with conn() as c:
@@ -4343,10 +4373,11 @@ def api_me() -> dict:
             shop = dict(r) if r else None
     return {
         "type": a.get("type"),
+        "isStore": is_st,
         "name": a.get("name"),
-        "cwsj_name": a.get("name"),
+        "cwsj_name": a.get("storeName") or a.get("name"),
         "shop": shop,
-        "bound": bool(own) if a.get("type") == "store" else True,
+        "bound": bool(own) if is_st else True,
     }
 
 

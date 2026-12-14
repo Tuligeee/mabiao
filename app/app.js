@@ -4488,14 +4488,14 @@ async function boot() {
     return;
   }
   S.me = me;
-  S.role = me.type === 'store' ? 'store' : 'hq';
+  S.role = (me.type === 'store' || me.isStore) ? 'store' : 'hq';
   $('gate').hidden = true;
   const box = $('gateBlock');
   if (box) box.hidden = true;
   document.querySelector('.app').hidden = false;
   delete document.body.dataset.gate;
 
-  if (me.type === 'store' && !me.bound) {
+  if ((me.type === 'store' || me.isStore) && !me.bound) {
     const m = '任务平台里你的门店是「' + (me.cwsj_name || '?')
       + '」，还没和码表系统对上，请联系总部';
     // 已经登录过了，只是门店没对上：只给一张提示卡，别再摆账号密码
