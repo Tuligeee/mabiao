@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>码表核对</title>
 <link rel="stylesheet" href="theme.css?v=189">
-<link rel="stylesheet" href="app.css?v=248">
+<link rel="stylesheet" href="app.css?v=250">
 </head>
 <body>
 <a class="skip" href="#main">跳到主内容</a>
@@ -28,6 +28,7 @@
       <button class="nav__item" type="button" data-view="entry" aria-current="page">填写</button>
       <button class="nav__item" type="button" data-view="recon">核对</button>
       <button class="nav__item" type="button" data-view="overview" hidden>概览</button>
+      <button class="nav__item" type="button" data-view="logs" id="navLogs">日志</button>
       <button class="nav__item" type="button" data-view="settings" id="navSettings">设置</button>
     </nav>
     <div class="tools" id="tools" hidden>
@@ -265,6 +266,71 @@
       </div>
     </section>
 
+    <!-- ============ 操作日志（总部） ============ -->
+    <section class="pane" id="view-logs" hidden>
+      <div class="hd">
+        <h1 class="hd__t">操作日志</h1>
+        <span class="hd__sub" id="logSub">谁在什么时候改了什么，按时间倒序</span>
+      </div>
+
+      <div class="logbar">
+        <div class="logbar__f">
+          <span class="logbar__l" id="logTimeL">操作时间</span>
+          <div class="logbar__dates" role="group" aria-labelledby="logTimeL">
+            <input type="date" id="logFrom" aria-label="开始日期">
+            <span class="logbar__sep" aria-hidden="true">至</span>
+            <input type="date" id="logTo" aria-label="结束日期">
+            <div class="logbar__quick" role="group" aria-label="快捷时间">
+              <button class="logbar__q" type="button" data-days="0">今天</button>
+              <button class="logbar__q" type="button" data-days="6">近 7 天</button>
+              <button class="logbar__q" type="button" data-days="29">近 30 天</button>
+            </div>
+          </div>
+        </div>
+        <label class="logbar__f">
+          <span class="logbar__l">操作人</span>
+          <select id="logWho"><option value="">全部</option></select>
+        </label>
+        <label class="logbar__f logbar__f--grow">
+          <span class="logbar__l">操作内容</span>
+          <input type="search" id="logQ" placeholder="搜机台、门店或动作" autocomplete="off">
+        </label>
+        <div class="logbar__acts">
+          <button class="btn btn--primary" type="button" id="logQuery">查询</button>
+          <button class="btn btn--quiet" type="button" id="logReset">重置</button>
+        </div>
+      </div>
+
+      <p class="log-count" id="logTotal" aria-live="polite">共 0 条</p>
+
+      <div class="log-sheet">
+        <div class="log-scroll">
+          <table class="log-tbl">
+            <caption class="sr-only">系统操作日志</caption>
+            <colgroup>
+              <col class="c-time"><col class="c-who"><col class="c-shop"><col>
+            </colgroup>
+            <thead>
+              <tr><th scope="col">操作时间</th><th scope="col">操作人</th>
+                <th scope="col">门店</th><th scope="col">操作内容</th></tr>
+            </thead>
+            <tbody id="logBody"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="logEmpty" hidden>
+          <p class="empty__t">这段时间没有操作记录</p>
+          <p class="empty__d">换个时间范围，或清空操作人和内容筛选</p>
+        </div>
+      </div>
+
+      <div class="log-foot" id="logFoot">
+        <span class="log-foot__n" id="logPageN"></span>
+        <span class="sp"></span>
+        <button class="btn btn--sm" type="button" id="logPrev">上一页</button>
+        <button class="btn btn--sm" type="button" id="logNext">下一页</button>
+      </div>
+    </section>
+
     <!-- ============ 设置 ============ -->
     <section class="pane" id="view-settings" hidden>
 
@@ -305,7 +371,7 @@
 </div>
 
   <script src="ui.js?v=122"></script>
-<script src="app.js?v=278"></script>
+<script src="app.js?v=282"></script>
 
   <nav class="tabbar" id="tabbar" aria-label="底部导航">
     <button class="tabbar__b" type="button" data-view="entry" aria-current="page">

@@ -89,7 +89,7 @@ const toast = UI.toast;
 
 /* ------------------------------------------------------------ 历史栈
    视图 = 一条历史；面板只登记，不占历史（返回先关面板再退视图）。 */
-const VIEWS = ['entry', 'recon', 'hq', 'overview', 'settings'];
+const VIEWS = ['entry', 'recon', 'hq', 'overview', 'settings', 'logs'];
 const HIST = { promptTs: 0, ready: false };
 const DLGS = [];                      // 打开着的面板，后进先出
 
@@ -188,6 +188,8 @@ function setView(v, opts) {
   opts = opts || {};
   // 手机上不提供设置页：机台/门店维护只在电脑上做
   if (v === 'settings' && isPhone()) v = 'entry';
+  // 操作日志只在电脑上给总部看
+  if (v === 'logs' && (isPhone() || S.role === 'store')) v = 'entry';
   // 手机只填数据，全链（总览）也不提供
   if (v === 'overview' && isPhone()) v = 'entry';
   // 各店核对只给总部；门店点进来直接看自己那家
@@ -204,7 +206,7 @@ function setView(v, opts) {
     if (S.range && rangeView()) dayPicker.setRange(S.range.from, S.range.to);
     else dayPicker.set(S.day);
   }
-  ['entry', 'recon', 'hq', 'overview', 'settings'].forEach((k) => {
+  ['entry', 'recon', 'hq', 'overview', 'settings', 'logs'].forEach((k) => {
     $('view-' + k).hidden = k !== v;
   });
   const navKey = v === 'hq' ? 'recon' : v;
@@ -219,14 +221,15 @@ function setView(v, opts) {
   // 总部从各店列表进店后，留一条回去的路
   if ($('btnHqBack')) $('btnHqBack').hidden = !(v === 'recon' && S.role !== 'store');
   // 各店列表看的是全部店，单选一家店的控件先收起来；门店维护页自己有门店列表，也不用顶部再选一次
-  if ($('shopPick')) $('shopPick').hidden = (S.role === 'store') || v === 'hq' || v === 'settings';
-  // 取数状态是「这家店」的，各店列表上没有单店，不显示
-  if ($('conn')) $('conn').hidden = v === 'hq';
+  if ($('shopPick')) $('shopPick').hidden = (S.role === 'store') || v === 'hq' || v === 'settings' || v === 'logs';
+  // 取数状态是「这家店」的，各店列表和日志页上没有单店，不显示
+  if ($('conn')) $('conn').hidden = v === 'hq' || v === 'logs';
   if (v === 'entry') loadEntry();
   if (v === 'recon') loadRecon();
   if (v === 'hq') loadHqList();
   if (v === 'overview') loadOverview();
   if (v === 'settings') loadSettings();
+  if (v === 'logs') loadLogs();
   if (!opts.silent) pushView(v, opts.replace);
 }
 
@@ -1224,7 +1227,7 @@ async function saveDraft(btn) {
   btn.disabled = true;
   btn.textContent = '保存中';
   try {
-    const res = await api('/api/entry', { shop_id: S.shopId, day: S.day, items });
+    const res = await api('/api/entry', { shop_id: S.shopId, day: S.day, items, mode: 'save' });
     $('saveHint').textContent = '已暂存 ' + res.saved + ' 台，还没提交';
     toast('已保存');
     return true;
@@ -1266,7 +1269,7 @@ async function submitDay(btn) {
   btn.disabled = true;
   $('saveHint').textContent = '提交中';
   try {
-    await api('/api/entry', { shop_id: S.shopId, day: S.day, items: filledItems(filled) });
+    await api('/api/entry', { shop_id: S.shopId, day: S.day, items: filledItems(filled), mode: 'submit' });
     if (S.provider === 'manual') {
       $('saveHint').textContent = '已提交';
       toast('已提交 ' + filled.length + ' 台');
@@ -4636,6 +4639,8 @@ await loadEntry();
 
   // 手机上不提供设置页：地址栏带着 #settings 也直接回填写页
   if (startView === 'settings' && isPhone()) startView = 'entry';
+  // 操作日志只给电脑上的总部
+  if (startView === 'logs' && (isPhone() || S.role === 'store')) startView = 'entry';
   initHistory(startView);
   setView(startView, { silent: true });
   await loadEntry();
@@ -4797,6 +4802,8 @@ function applyRole() {
   if (navSet) navSet.textContent = store ? '设置' : '门店';
   const navOv = document.querySelector('.nav__item[data-view="overview"]');
   if (navOv) navOv.hidden = true;   // 概览并进「核对」：核对页就是各店总览
+  const navLogs = $('navLogs');
+  if (navLogs) navLogs.hidden = store;   // 操作日志只给总部
   const shopPick = $('shopPick');
   if (shopPick) shopPick.hidden = store;   // 门店只有一家店，不用选
   $('shopBtn').disabled = store;
@@ -5408,6 +5415,158 @@ async function openAuditDrawer() {
 
 document.addEventListener('click', (e) => {
   if (e.target.closest('#btnAudit')) openAuditDrawer();
+});
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   操作日志（2026-12-14）：谁、哪家店、什么时候、干了什么
+   ══════════════════════════════════════════════════════════════════════ */
+const LOG = { page: 1, size: 50, total: 0, rows: [], ready: false, actors: '' };
+
+function logYmd(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+function logInitFilter() {
+  if (LOG.ready) return;
+  LOG.ready = true;
+  const to = S.today || logYmd(new Date());
+  const d = new Date(to + 'T00:00:00');
+  d.setDate(d.getDate() - 6);
+  $('logFrom').value = logYmd(d);
+  $('logTo').value = to;
+  $('logFrom').max = to;
+  $('logTo').max = to;
+}
+
+function logFillActors(list) {
+  const sel = $('logWho');
+  const sig = (list || []).join('|');
+  if (sel.dataset.sig === sig) return;
+  sel.dataset.sig = sig;
+  const cur = sel.value;
+  sel.innerHTML = '';
+  sel.appendChild(new Option('全部', ''));
+  (list || []).forEach((n) => sel.appendChild(new Option(n, n)));
+  sel.value = (list || []).indexOf(cur) >= 0 ? cur : '';
+}
+
+async function loadLogs() {
+  logInitFilter();
+  const from = $('logFrom').value || '';
+  const to = $('logTo').value || '';
+  if (from && to && from > to) {
+    toast('开始日期不能晚于结束日期', 'bad');
+    return;
+  }
+  const who = $('logWho').value || '';
+  const q = $('logQ').value.trim();
+  const qs = new URLSearchParams({
+    from, to, actor: who, q, page: String(LOG.page), size: String(LOG.size),
+  });
+  const body = $('logBody');
+  body.innerHTML = '';
+  const tr = el('tr');
+  const td = el('td', '', '加载中…');
+  td.colSpan = 4;
+  tr.appendChild(td);
+  body.appendChild(tr);
+  $('logEmpty').hidden = true;
+  try {
+    const d = await api('/api/oplog?' + qs.toString());
+    LOG.total = d.total || 0;
+    LOG.rows = d.rows || [];
+    LOG.page = d.page || 1;
+    LOG.size = d.size || LOG.size;
+    logFillActors(d.actors || []);
+    renderLogs();
+  } catch (e) {
+    body.innerHTML = '';
+    $('logEmpty').hidden = false;
+    $('logEmpty').querySelector('.empty__t').textContent = '日志没取到';
+    $('logEmpty').querySelector('.empty__d').textContent = String(e.message || e);
+    toast(String(e.message || e), 'bad');
+  }
+}
+
+function renderLogs() {
+  const body = $('logBody');
+  body.innerHTML = '';
+  const pages = Math.max(1, Math.ceil(LOG.total / LOG.size));
+  if (LOG.page > pages) LOG.page = pages;
+  $('logTotal').textContent = '共 ' + nf.format(LOG.total) + ' 条';
+  $('logPageN').textContent = pages > 1 ? '第 ' + LOG.page + ' / ' + pages + ' 页' : '';
+  $('logPrev').disabled = LOG.page <= 1;
+  $('logNext').disabled = LOG.page >= pages;
+  $('logFoot').hidden = pages <= 1;
+  $('logEmpty').hidden = LOG.rows.length > 0;
+  if (!LOG.rows.length) {
+    const em = $('logEmpty');
+    em.querySelector('.empty__t').textContent = '这段时间没有操作记录';
+    em.querySelector('.empty__d').textContent = '换个时间范围，或清空操作人和内容筛选';
+  }
+
+  LOG.rows.forEach((r) => {
+    const tr = el('tr');
+    tr.appendChild(el('td', 'c-time', r.ts || ''));
+    const who = el('td', 'c-who');
+    who.appendChild(el('span', 'log-who', r.actor || '—'));
+    if (r.role) who.appendChild(el('span', 'log-role', r.role));
+    tr.appendChild(who);
+    const shopCell = el('td', 'c-shop', r.shop_name || '—');
+    if (r.shop_name) shopCell.title = r.shop_name;
+    tr.appendChild(shopCell);
+    const what = el('td', 'c-what');
+    if (r.group) what.appendChild(el('span', 'log-tag', r.group));
+    what.appendChild(document.createTextNode(r.detail || ''));
+    tr.appendChild(what);
+    body.appendChild(tr);
+  });
+}
+
+function logQuick(days) {
+  const to = S.today || logYmd(new Date());
+  const d = new Date(to + 'T00:00:00');
+  d.setDate(d.getDate() - Number(days || 0));
+  $('logFrom').value = logYmd(d);
+  $('logTo').value = to;
+  LOG.page = 1;
+  loadLogs();
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#logQuery')) {
+    LOG.page = 1;
+    loadLogs();
+    return;
+  }
+  if (e.target.closest('#logReset')) {
+    $('logQ').value = '';
+    $('logWho').value = '';
+    LOG.page = 1;
+    logQuick(6);
+    return;
+  }
+  const quick = e.target.closest('.logbar__q');
+  if (quick) { logQuick(quick.dataset.days); return; }
+  if (e.target.closest('#logPrev')) {
+    if (LOG.page > 1) { LOG.page -= 1; loadLogs(); }
+    return;
+  }
+  if (e.target.closest('#logNext')) {
+    LOG.page += 1;
+    loadLogs();
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  if (e.target && e.target.id === 'logQ') {
+    e.preventDefault();
+    LOG.page = 1;
+    loadLogs();
+  }
 });
 
 

@@ -114,6 +114,7 @@ def cwsj_me(token: str, store: str = "") -> dict:
     if not me:
         raise AuthError("任务平台没返回身份")
     _ME_CACHE[_ck] = (now_ts + 60, me)
+    note_visit(me, token)
     return me
 
 
@@ -858,6 +859,12 @@ CREATE TABLE IF NOT EXISTS readings(
 CREATE TABLE IF NOT EXISTS audit(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, shop_id TEXT, day TEXT,
   unit_id INTEGER, field TEXT, old_v REAL, new_v REAL, note TEXT);
+-- 系统操作日志：谁、在哪家店、什么时候、干了什么（给「日志」页看，一条操作一行）
+CREATE TABLE IF NOT EXISTS oplog(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, day TEXT, shop_id TEXT,
+  actor TEXT, role TEXT, action TEXT, detail TEXT);
+CREATE INDEX IF NOT EXISTS oplog_day ON oplog(day);
+CREATE INDEX IF NOT EXISTS oplog_actor ON oplog(actor);
 CREATE TABLE IF NOT EXISTS card_daily(
   shop_id TEXT, day TEXT, comm_id TEXT, up_native REAL, up_give REAL,
   up_a REAL, up_b REAL, down_qty REAL, fetched_at TEXT,
@@ -1029,6 +1036,84 @@ def ensure_shop(name: str) -> str:
 
 def now() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+# ---------------------------------------------------------------- 操作日志
+# 日志页按这八类分标签；库里只存 code，文案集中在这里改
+OP_GROUPS = {
+    "login": "登录", "entry": "码表", "recon": "核对", "fetch": "取数",
+    "machine": "机台", "shop": "门店", "sync": "同步", "system": "系统",
+}
+
+
+def log_op(action: str, detail: str, shop_id: str = "", day: str = "",
+           who: str = "", role: str = "") -> None:
+    """记一条系统操作日志。写失败不影响主流程：业务已经落库，不能因为日志回滚。"""
+    try:
+        a = actor() or {}
+        name = (who or a.get("name") or a.get("account") or "").strip() or "系统"
+        rl = role or a.get("tier") or (
+            "总部" if (a.get("type") == "hq" or a.get("isHq"))
+            else ("门店" if is_store_actor(a) else "系统"))
+        with conn() as c:
+            c.execute("INSERT INTO oplog(ts,day,shop_id,actor,role,action,detail) "
+                      "VALUES(?,?,?,?,?,?,?)",
+                      (now(), day or date.today().isoformat(), shop_id or "",
+                       name, rl, action, detail))
+    except Exception as e:
+        if not os.environ.get("METER_QUIET"):
+            print("[oplog] %s" % e, flush=True)
+
+
+_VISIT_SEEN: dict[str, float] = {}
+_VISIT_LOCK = threading.Lock()
+
+
+def note_visit(me: dict, token: str) -> None:
+    """每人每天首次进系统记一条「登录」。
+
+    码表自己不登录（走任务平台单点登录），拿到 token 就说明已经在任务平台登录过，
+    所以按 token 首次出现补一条，让日志页能看出今天谁进来了。
+    """
+    key = (token or "")[-20:]
+    name = (me.get("name") or me.get("account") or "").strip()
+    if not key or not name:
+        return
+    t = time.time()
+    with _VISIT_LOCK:
+        if key in _VISIT_SEEN:
+            return
+        _VISIT_SEEN[key] = t
+        if len(_VISIT_SEEN) > 500:
+            for k, ts in list(_VISIT_SEEN.items()):
+                if t - ts > 86400:
+                    _VISIT_SEEN.pop(k, None)
+    day = date.today().isoformat()
+    sid = ""
+    if is_store_actor(me):
+        try:
+            sid = resolve_shop(shop_identity(me)) or ""
+        except Exception:
+            sid = ""
+    try:
+        with conn() as c:
+            if c.execute("SELECT 1 FROM oplog WHERE action='login' AND actor=? AND day=? LIMIT 1",
+                         (name, day)).fetchone():
+                return
+            rl = me.get("tier") or (
+                "总部" if (me.get("type") == "hq" or me.get("isHq")) else "门店")
+            c.execute("INSERT INTO oplog(ts,day,shop_id,actor,role,action,detail) "
+                      "VALUES(?,?,?,?,?,?,?)",
+                      (now(), day, sid, name, rl, "login", "进入码表（今日首次）"))
+    except Exception:
+        pass
+
+
+def cleanup_oplog(days: int = 365) -> int:
+    """操作日志留一年。只删超期行，不动当天的。"""
+    cut = (date.today() - timedelta(days=days)).isoformat()
+    with conn() as c:
+        return c.execute("DELETE FROM oplog WHERE day < ?", (cut,)).rowcount
 
 
 def unique_unit_name(c, shop_id: str, base: str, skip_id=None) -> str:
@@ -1591,6 +1676,8 @@ def sync_jingjian_comms(shop_id: str, days: int = 7) -> dict:
             if len(it["consoles"]) > 1:
                 c.execute("UPDATE units SET shared=1 WHERE id=?", (u["id"],))
             updated.append({"machine": it["machine"], "consoles": len(it["consoles"])})
+    log_op("sync", "从鲸舰同步卡头：补 %d 个、覆盖 %d 台" % (added, len(updated)),
+           shop_id=shop_id)
     return {"ok": True, "machines": len(items), "comms_added": added,
             "updated": updated, "missed": missed, "from": day_from, "to": day_to}
 
@@ -2123,6 +2210,7 @@ def can_edit(day: str) -> bool:
 
 def recon_note(shop_id: str, day: str, unit_id: int, reason: str, note: str) -> dict:
     with conn() as c:
+        u = c.execute("SELECT name FROM units WHERE id=?", (unit_id,)).fetchone()
         c.execute("INSERT INTO recon_notes(shop_id,day,unit_id,reason,note,updated_at,updated_by) "
                   "VALUES(?,?,?,?,?,?,?) ON CONFLICT(shop_id,day,unit_id) DO UPDATE SET "
                   "reason=excluded.reason, note=excluded.note, "
@@ -2130,6 +2218,10 @@ def recon_note(shop_id: str, day: str, unit_id: int, reason: str, note: str) -> 
                   (shop_id, day, unit_id, reason, note, now(),
                    (actor() or {}).get("name") or "?"))
     ov_cache_clear()
+    if reason or note:
+        log_op("recon", "核对原因 %s「%s」：%s%s" % (
+            day, (u["name"] if u else unit_id), reason,
+            ("（%s）" % note) if note else ""), shop_id=shop_id)
     return {"ok": True}
 
 
@@ -2874,7 +2966,7 @@ def recon_span(shop_id: str, day_from: str, day_to: str,
     }
 
 
-def save_readings(shop_id: str, day: str, items: list) -> dict:
+def save_readings(shop_id: str, day: str, items: list, mode: str = "save") -> dict:
     """items: [{unit_id, in_r, out_r, note}] → 保存 + 留痕 + 返回读数下降告警"""
     ov_cache_clear()
     if not can_edit(day):
@@ -2934,6 +3026,10 @@ def save_readings(shop_id: str, day: str, items: list) -> dict:
                 warns.append({"unit_id": uid, "field": "in_r", "prev": pv["in_r"], "now": new_in})
             if pv and new_out is not None and new_out < (pv["out_r"] or 0):
                 warns.append({"unit_id": uid, "field": "out_r", "prev": pv["out_r"], "now": new_out})
+    if items:
+        log_op("entry", "%s %s 读数 %d 台" % (
+            "提交" if mode == "submit" else "保存", day, len(items)),
+            shop_id=shop_id)
     return {"saved": len(items), "warns": warns}
 
 
@@ -3079,6 +3175,10 @@ def photo_gc_loop():
         time.sleep(6 * 3600)
         try:
             cleanup_photos()
+        except Exception:
+            pass
+        try:
+            cleanup_oplog()
         except Exception:
             pass
 
@@ -3501,6 +3601,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, JOB)
             if p == "/api/audit":
                 return self._send(200, api_audit(q))
+            if p == "/api/oplog":
+                return self._send(200, api_oplog(q))
             if p.startswith("/api/"):
                 return self._send(404, {"error": "no such api"})
             return self._static(p)
@@ -3540,7 +3642,8 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/entry":
                 sid = guard_shop(b["shop_id"])
                 return self._send(200, retry_locked(
-                    lambda: save_readings(sid, b["day"], b.get("items") or [])))
+                    lambda: save_readings(sid, b["day"], b.get("items") or [],
+                                          b.get("mode") or "save")))
             if p == "/api/photo":
                 sid = guard_shop(b["shop_id"])
                 return self._send(200, save_photo(sid, int(b["unit_id"]), b["day"],
@@ -3559,6 +3662,9 @@ class Handler(BaseHTTPRequestHandler):
                 # 机台在哪一档（P 位）由设置页同步 + 人工维护决定，取一次不能变一次。
                 r.pop("_up", None)
                 r.pop("_down", None)
+                log_op("fetch", "取数 %s（%s）" % (
+                    day, {"baodian": "宝点", "jingjian": "鲸舰", "shiruan": "世软"}
+                    .get(prov, prov)), shop_id=sid)
                 return self._send(200, {"ok": True, **r})
             if p == "/api/backfill":
                 sid = b["shop_id"]
@@ -3574,7 +3680,10 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/units":
                 sid = guard_shop(b["shop_id"])
                 uid = int(b["unit_id"])
+                note_op = ""
                 with conn() as c:
+                    un = c.execute("SELECT name FROM units WHERE id=?", (uid,)).fetchone()
+                    uname = un["name"] if un else uid
                     c.execute("UPDATE units SET active=? WHERE id=?",
                               (0 if b.get("hide") else 1, uid))
                     if "shared" in b:
@@ -3583,6 +3692,8 @@ class Handler(BaseHTTPRequestHandler):
                         if u and u["machine_id"]:
                             c.execute("UPDATE machines SET shared=? WHERE id=?",
                                       (1 if b.get("shared") else 0, u["machine_id"]))
+                        note_op = "%s共用码表「%s」" % (
+                            "合并成" if b.get("shared") else "拆开", uname)
                     if "meter_scale" in b:
                         # 码表倍率：1 = 按币计；100 = 码表按分计（读数 /100 才是币）
                         ms = float(b.get("meter_scale") or 1)
@@ -3593,6 +3704,9 @@ class Handler(BaseHTTPRequestHandler):
                                   "VALUES(?,?,?,?,?,?,?,?)",
                                   (now(), b["shop_id"], date.today().isoformat(), uid,
                                    "meter_scale", None, ms, "总部设置码表倍率"))
+                        note_op = "码表倍率「%s」→ %g" % (uname, ms)
+                if note_op:
+                    log_op("machine", note_op, shop_id=sid)
                 return self._send(200, {"ok": True})
             if p == "/api/machine/factor":
                 return self._send(200, api_machine_factor(b))
@@ -4278,6 +4392,8 @@ def delete_machine(shop_id: str, machine_id: int) -> dict:
                    % (m["name"], n_read, n_photo)))
     # 删完不清缓存，核对页还会列出这台机（2026-12-12）
     ov_cache_clear()
+    log_op("machine", "删除机台「%s」（读数 %d 条、照片 %d 张）" % (
+        m["name"], n_read, n_photo), shop_id=shop_id)
     return {"ok": True, "name": m["name"], "units": len(uids),
             "readings": n_read, "photos": n_photo}
 
@@ -4308,7 +4424,8 @@ def bd_sync_apply(shop_id: str, items: list) -> dict:
         pos_list = it.get("pos") or []
         pos_map = {cid: p for cid, p in zip(comms, pos_list) if p}
         res = save_unit({"shop_id": shop_id, "id": uid or None, "name": name,
-                         "kind": kind, "comms": comms, "shared": False}, pos_map)
+                         "kind": kind, "comms": comms, "shared": False,
+                         "_sync": True}, pos_map)
         skipped += res.get("skipped") or []
         if res.get("id") is None:
             continue
@@ -4325,6 +4442,8 @@ def bd_sync_apply(shop_id: str, items: list) -> dict:
                               "AND unit_id IN (SELECT id FROM units WHERE shop_id=?)",
                               (p, now(), cid, shop_id))
                     pos_n += 1
+    log_op("sync", "从后台同步机台：新增 %d、更新 %d、补 P 位 %d" % (
+        created, updated, pos_n), shop_id=shop_id)
     return {"ok": True, "created": created, "updated": updated, "pos": pos_n,
             "merged": 0, "skipped": skipped}
 
@@ -4663,6 +4782,11 @@ def save_brand_flags(b: dict) -> dict:
                   (brand, json.dumps({"mode": mode, "out_incl": out_incl,
                                       "hide_in": hide_in, "per_coin": per})))
     brand_cache_clear()
+    log_op("shop", "品牌设置「%s」：%s%s%s" % (
+        brand, dict((k, l) for k, l, _ in PACHINKO_MODES).get(mode, mode),
+        "、含首出珠" if out_incl else "、只计中奖",
+        "、隐藏投币" if hide_in else ""),
+        shop_id=(resolve_shop(actor()) if is_store() else "") or "")
     return {"ok": True, "brand": brand, "flags": brand_flags(brand)}
 
 
@@ -4847,15 +4971,24 @@ def save_shop_values(b: dict) -> dict:
         except Exception:
             return None
 
+    bead, card = num(b.get("bead_value")), num(b.get("card_value"))
+    per = num(b.get("beads_per_coin"))
     with conn() as c:
         c.execute("UPDATE shops SET bead_value=?, card_value=?, beads_per_coin=? WHERE id=?",
-                  (num(b.get("bead_value")), num(b.get("card_value")),
-                   num(b.get("beads_per_coin")), shop_id))
+                  (bead, card, per, shop_id))
     # 珠值/卡值/一币几珠都会改核对页的率，缓存跟着清
     ov_cache_clear()
-    return {"ok": True, "bead_value": num(b.get("bead_value")),
-            "card_value": num(b.get("card_value")),
-            "beads_per_coin": num(b.get("beads_per_coin"))}
+    bits = []
+    if bead is not None:
+        bits.append("珠值 %g" % bead)
+    if card is not None:
+        bits.append("卡值 %g" % card)
+    if per is not None:
+        bits.append("一币 %g 珠" % per)
+    log_op("shop", "门店参数：" + ("、".join(bits) if bits else "已清空"),
+           shop_id=shop_id)
+    return {"ok": True, "bead_value": bead, "card_value": card,
+            "beads_per_coin": per}
 
 
 def save_shop(b: dict) -> dict:
@@ -4878,18 +5011,22 @@ def save_shop(b: dict) -> dict:
             c.execute("INSERT INTO shops(id,name,customer_id,shop_id,created_at) VALUES(?,?,?,?,?) "
                       "ON CONFLICT(id) DO UPDATE SET name=excluded.name",
                       (sid, name, hit["customerId"], hit["id"], now()))
+    log_op("shop", ("修改门店名 →「%s」" if b.get("id") else "新增门店「%s」") % name,
+           shop_id=sid)
     return {"ok": True, "id": sid}
 
 
 def remove_shop(shop_id: str) -> dict:
     require_hq()
     with conn() as c:
+        s = c.execute("SELECT name FROM shops WHERE id=?", (shop_id,)).fetchone()
         c.execute("DELETE FROM comms WHERE unit_id IN (SELECT id FROM units WHERE shop_id=?)",
                   (shop_id,))
         c.execute("DELETE FROM units WHERE shop_id=?", (shop_id,))
         c.execute("DELETE FROM readings WHERE shop_id=?", (shop_id,))
         c.execute("DELETE FROM card_daily WHERE shop_id=?", (shop_id,))
         c.execute("DELETE FROM shops WHERE id=?", (shop_id,))
+    log_op("shop", "删除门店「%s」" % (s["name"] if s else shop_id), shop_id=shop_id)
     return {"ok": True}
 
 
@@ -5148,6 +5285,11 @@ def save_unit(b: dict, pos_map: dict | None = None) -> dict:
                 c.execute("UPDATE units SET active=0 WHERE id=?", (u["id"],))
                 continue
             drop_unit(c, u["id"], first_id)
+    if not b.get("_sync"):
+        # 后台同步会一台一台调 save_unit，只记最后一条汇总（在 bd_sync_apply 里）
+        n_comm = sum(len(cids) for _, cids in plan)
+        log_op("machine", "%s机台「%s」（%d 个卡头）" % (
+            "修改" if uid0 else "新增", base, n_comm), shop_id=shop_id)
     return {"ok": True, "id": first_id, "machine_id": mid,
             "slots": sum(len(cids) for _, cids in plan), "name": base,
             "skipped": skipped}
@@ -5192,6 +5334,8 @@ def merge_units(shop_id: str, ids: list, name: str = "", lock: bool = True) -> d
                               (shop_id, keep["id"], r["day"], r["in_r"], r["out_r"], r["note"], now()))
             c.execute("DELETE FROM readings WHERE unit_id=?", (u["id"],))
             drop_unit(c, u["id"], keep["id"])
+    log_op("machine", "合并机台「%s」等 %d 台 →「%s」" % (
+        units[0]["name"], len(units), new_name), shop_id=shop_id)
     return {"ok": True, "id": keep["id"], "name": new_name, "comms": len(comms)}
 
 
@@ -5295,6 +5439,8 @@ def save_machine(b: dict) -> dict:
                 c.execute("UPDATE units SET active=0 WHERE id=?", (u["id"],))
                 continue
             drop_unit(c, u["id"], home_uid)
+    log_op("machine", "修改机台「%s」（%d 个卡头）" % (base, len(comms)),
+           shop_id=shop_id)
     return {"ok": True, "machine_id": mid, "merged": bool(shared),
             "slots": sum(len(cids) for _, cids in plan)}
 
@@ -5329,6 +5475,8 @@ def split_unit(uid: int) -> dict:
             c.execute("UPDATE comms SET unit_id=? WHERE comm_id=?", (nid, cid))
             # 拆出去的卡头归属也要跟着走，否则核对页仍按原机台合并显示（2026-11-26）
             comm_owner_move(c, cid, nid, shop_id, date.today().isoformat())
+    log_op("machine", "拆分共用码表「%s」为 %d 台" % (first, len(comms)),
+           shop_id=shop_id)
     return {"ok": True, "units": len(comms)}
 
 
@@ -5337,7 +5485,7 @@ def retire_unit(uid: int, day: str | None = None) -> dict:
     ov_cache_clear()
 
     with conn() as c:
-        row = c.execute("SELECT shop_id FROM units WHERE id=?", (uid,)).fetchone()
+        row = c.execute("SELECT shop_id, name FROM units WHERE id=?", (uid,)).fetchone()
         if row:
             guard_shop(row["shop_id"])
         d = day or date.today().isoformat()
@@ -5346,6 +5494,8 @@ def retire_unit(uid: int, day: str | None = None) -> dict:
         c.execute("UPDATE units SET active=0, to_day=? WHERE id=?", (stop, uid))
         c.execute("UPDATE comm_owner SET to_day=? WHERE unit_id=? AND (to_day IS NULL OR to_day>?)",
                   (stop, uid, stop))
+    log_op("machine", "停用码表位「%s」" % (row["name"] if row else uid),
+           shop_id=row["shop_id"] if row else "")
     return {"ok": True, "to_day": d}
 
 
@@ -5356,6 +5506,8 @@ def retire_machine(shop_id: str, machine_id: int, on: bool = True) -> dict:
     """
     shop_id = guard_shop(shop_id)
     with conn() as c:
+        mrow = c.execute("SELECT name FROM machines WHERE id=? AND shop_id=?",
+                         (machine_id, shop_id)).fetchone()
         uids = [r["id"] for r in c.execute(
             "SELECT id FROM units WHERE machine_id=? AND shop_id=?", (machine_id, shop_id))]
         if not uids:
@@ -5372,12 +5524,15 @@ def retire_machine(shop_id: str, machine_id: int, on: bool = True) -> dict:
             c.execute("UPDATE units SET active=1, to_day=NULL WHERE machine_id=? AND shop_id=?",
                       (machine_id, shop_id))
             c.execute("UPDATE machines SET active=1 WHERE id=?", (machine_id,))
+    log_op("machine", "%s机台「%s」" % ("停用" if on else "启用",
+                                      mrow["name"] if mrow else machine_id),
+           shop_id=shop_id)
     return {"ok": True, "on": bool(on), "units": len(uids)}
 
 
 def remove_unit(uid: int) -> dict:
     with conn() as c:
-        row = c.execute("SELECT shop_id FROM units WHERE id=?", (uid,)).fetchone()
+        row = c.execute("SELECT shop_id, name FROM units WHERE id=?", (uid,)).fetchone()
         if row:
             guard_shop(row["shop_id"])
         today = date.today().isoformat()
@@ -5386,6 +5541,8 @@ def remove_unit(uid: int) -> dict:
                   (today, uid))
         c.execute("DELETE FROM comms WHERE unit_id=?", (uid,))
         c.execute("DELETE FROM units WHERE id=?", (uid,))
+    log_op("machine", "删除码表位「%s」" % (row["name"] if row else uid),
+           shop_id=row["shop_id"] if row else "")
     return {"ok": True}
 
 
@@ -5402,6 +5559,7 @@ def confirm_units(shop_id: str, unit_ids: list) -> dict:
         c.execute("UPDATE shops SET units_confirmed=? WHERE id=?", (now(), shop_id))
         n = c.execute("SELECT COUNT(*) n FROM units WHERE shop_id=? AND active=1",
                       (shop_id,)).fetchone()["n"]
+    log_op("machine", "确认机台清单：保留 %d 台" % n, shop_id=shop_id)
     return {"ok": True, "active": n}
 
 
@@ -5428,7 +5586,7 @@ def api_machine_factor(b) -> dict:
     if f <= 0:
         raise RuntimeError("倍数要大于 0")
     with conn() as c:
-        m = c.execute("SELECT shop_id FROM machines WHERE id=?", (mid,)).fetchone()
+        m = c.execute("SELECT shop_id, name FROM machines WHERE id=?", (mid,)).fetchone()
     if not m:
         raise NotFound("这台机台已经不存在了，先在设置页同步或重新建一台")
     sid = guard_shop(m["shop_id"])          # 门店只能改自己店，别店机台 403
@@ -5441,6 +5599,7 @@ def api_machine_factor(b) -> dict:
                    "meter_factor", None, f, who + "设置码表倍数"))
     # 核对结果是缓存 1 小时的，不在这里清掉，改完倍数核对页还是旧数（2026-12-12）
     ov_cache_clear()
+    log_op("machine", "码表倍数「%s」→ %g" % (m["name"], f), shop_id=sid)
     return {"ok": True, "factor": f}
 
 
@@ -5455,7 +5614,12 @@ def api_shop_provider(b) -> dict:
     if prov not in dict(PROVIDERS):
         raise RuntimeError("取数方式只能是 baodian / jingjian / shiruan / manual")
     with conn() as c:
+        old = (c.execute("SELECT provider FROM shops WHERE id=?", (sid,)).fetchone() or {})
         c.execute("UPDATE shops SET provider=? WHERE id=?", (prov, sid))
+    names = dict(PROVIDERS)
+    log_op("shop", "取数方式 %s → %s" % (
+        names.get((old["provider"] if old else None) or "baodian", "宝点"),
+        names.get(prov, prov)), shop_id=sid)
     return {"ok": True, "provider": prov}
 
 
@@ -5468,7 +5632,13 @@ def api_recon_reset(b) -> dict:
     # 只有总部能动
     if (actor() or {}).get("type") != "hq":
         raise AuthError("只有总部能标记码表归零")
-    return unit_reset_set(uid, day, bool(b.get("on", True)))
+    r = unit_reset_set(uid, day, bool(b.get("on", True)))
+    with conn() as c:
+        u = c.execute("SELECT name FROM units WHERE id=?", (uid,)).fetchone()
+    log_op("recon", "%s码表清零：%s「%s」" % (
+        "标记" if b.get("on", True) else "取消", day, u["name"] if u else uid),
+        shop_id=sid)
+    return r
 
 
 
@@ -5612,6 +5782,7 @@ def api_recon_crossday(b) -> dict:
         raise RuntimeError("这天是跨几天一起填的（卡头按整段合计），不能单天重取；"
                            "要重算请让门店重新提交这一天")
     r = fetch_crossday_day(sid, day)
+    log_op("recon", "跨天修正：%s 重新取卡头数" % day, shop_id=sid)
     out = recon(sid, day, (b.get("kind") or "pusher"))
     out["fetch"] = r
     return out
@@ -5631,6 +5802,52 @@ def api_audit(q):
             "SELECT a.*, u.name FROM audit a LEFT JOIN units u ON u.id=a.unit_id "
             "WHERE a.shop_id=? ORDER BY a.id DESC LIMIT 200", (sid,))]
     return {"rows": rs}
+
+
+def api_oplog(q) -> dict:
+    """系统操作日志：按日期 / 操作人 / 内容过滤，倒序分页。只有总部看得到全量。"""
+    require_hq()
+    frm, to = one(q.get("from")), one(q.get("to"))
+    who, kw = one(q.get("actor")), one(q.get("q")).strip()
+    try:
+        page = max(1, int(one(q.get("page")) or 1))
+    except Exception:
+        page = 1
+    try:
+        size = min(200, max(10, int(one(q.get("size")) or 50)))
+    except Exception:
+        size = 50
+
+    where, args = [], []
+    if frm:
+        where.append("o.day>=?")
+        args.append(frm)
+    if to:
+        where.append("o.day<=?")
+        args.append(to)
+    if who and who != "全部":
+        where.append("o.actor=?")
+        args.append(who)
+    if kw:
+        like = "%" + kw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        where.append("(o.detail LIKE ? ESCAPE '\\' OR o.actor LIKE ? ESCAPE '\\' "
+                     "OR COALESCE(s.name,'') LIKE ? ESCAPE '\\')")
+        args += [like, like, like]
+    cond = (" WHERE " + " AND ".join(where)) if where else ""
+    base = "FROM oplog o LEFT JOIN shops s ON s.id=o.shop_id" + cond
+    with conn() as c:
+        total = c.execute("SELECT COUNT(*) " + base, tuple(args)).fetchone()[0]
+        rows = [dict(r) for r in c.execute(
+            "SELECT o.*, COALESCE(s.name,'') AS shop_name " + base
+            + " ORDER BY o.id DESC LIMIT ? OFFSET ?",
+            tuple(args) + (size, (page - 1) * size))]
+        actors = [r["actor"] for r in c.execute(
+            "SELECT actor, MAX(ts) m FROM oplog WHERE actor<>'' GROUP BY actor "
+            "ORDER BY m DESC LIMIT 100")]
+    for r in rows:
+        r["group"] = OP_GROUPS.get(r["action"], r["action"])
+    return {"rows": rows, "total": total, "page": page, "size": size,
+            "actors": actors}
 
 
 def main():
