@@ -60,6 +60,32 @@ class H(BaseHTTPRequestHandler):
                                         "brand": SHOPS.get(name) or name,
                                         "type": "store",
                                         "shop": None if unbound else "x"}})
+        if tok.startswith("staff:"):
+            # 人员账号（2026-12-14 起的真实形态）：staff:<人名>:<档位>:<门店名>
+            # 门店名为空 = 总部身份；人名和门店名都用 base64 编码，避免中文冒号问题
+            import base64
+            parts = tok.split(":")
+
+            def dec(s):
+                try:
+                    return base64.urlsafe_b64decode(s + "===").decode("utf-8")
+                except Exception:
+                    return s
+            person = dec(parts[1]) if len(parts) > 1 else "测试员工"
+            tier = dec(parts[2]) if len(parts) > 2 and parts[2] else "总部"
+            store = dec(parts[3]) if len(parts) > 3 and parts[3] else ""
+            in_hq = not store
+            me = {
+                "id": ("HQ-" + person) if in_hq else ("ST-" + store),
+                "personId": "P-" + person, "name": person, "type": "staff",
+                "tier": tier, "role": tier,
+                "storeId": "HQ" if in_hq else store,
+                "storeName": "总部" if in_hq else store,
+                "isStore": (not in_hq) and tier in ("店长", "管理组", "技术"),
+                "isMgmt": tier == "管理组", "isStaffRole": tier == "店员",
+                "isHq": in_hq,
+            }
+            return self._j(200, {"me": me})
         return self._j(401, {"error": "登录已过期"})
 
     def log_message(self, *a):

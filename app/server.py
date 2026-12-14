@@ -1046,15 +1046,30 @@ OP_GROUPS = {
 }
 
 
+def actor_role(a: dict) -> str:
+    """操作人的身份文案：人员账号用档位（店长/管理组/技术/总部），
+    老门店账号才写「门店账号」。不再把人员账号笼统写成「门店」。"""
+    a = a or {}
+    if a.get("tier"):
+        return str(a["tier"])
+    if a.get("position"):
+        return str(a["position"])
+    if a.get("type") == "hq" or a.get("isHq"):
+        return "总部"
+    if a.get("type") == "store":
+        return "门店账号"
+    if a.get("role"):
+        return str(a["role"])
+    return "员工" if a.get("type") == "staff" else "系统"
+
+
 def log_op(action: str, detail: str, shop_id: str = "", day: str = "",
            who: str = "", role: str = "") -> None:
     """记一条系统操作日志。写失败不影响主流程：业务已经落库，不能因为日志回滚。"""
     try:
         a = actor() or {}
         name = (who or a.get("name") or a.get("account") or "").strip() or "系统"
-        rl = role or a.get("tier") or (
-            "总部" if (a.get("type") == "hq" or a.get("isHq"))
-            else ("门店" if is_store_actor(a) else "系统"))
+        rl = role or actor_role(a)
         with conn() as c:
             c.execute("INSERT INTO oplog(ts,day,shop_id,actor,role,action,detail) "
                       "VALUES(?,?,?,?,?,?,?)",
@@ -1100,8 +1115,7 @@ def note_visit(me: dict, token: str) -> None:
             if c.execute("SELECT 1 FROM oplog WHERE action='login' AND actor=? AND day=? LIMIT 1",
                          (name, day)).fetchone():
                 return
-            rl = me.get("tier") or (
-                "总部" if (me.get("type") == "hq" or me.get("isHq")) else "门店")
+            rl = actor_role(me)
             c.execute("INSERT INTO oplog(ts,day,shop_id,actor,role,action,detail) "
                       "VALUES(?,?,?,?,?,?,?)",
                       (now(), day, sid, name, rl, "login", "进入码表（今日首次）"))
