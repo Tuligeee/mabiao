@@ -5511,8 +5511,9 @@ function renderLogs() {
     const tr = el('tr');
     tr.appendChild(el('td', 'c-time', r.ts || ''));
     const who = el('td', 'c-who');
+    who.title = r.actor || '';
     who.appendChild(el('span', 'log-who', r.actor || '—'));
-    if (r.role) who.appendChild(el('span', 'log-role', r.role));
+    if (r.role) who.appendChild(el('span', 'log-role', '· ' + r.role));
     tr.appendChild(who);
     const shopCell = el('td', 'c-shop', r.shop_name || '—');
     if (r.shop_name) shopCell.title = r.shop_name;

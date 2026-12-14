@@ -3546,7 +3546,7 @@ body[data-gate="1"] .tabbar { display: none; }
 .log-scroll { overflow-x: auto; }
 .log-tbl { inline-size: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13.5px; }
 .log-tbl .c-time { inline-size: 170px; }
-.log-tbl .c-who { inline-size: 150px; }
+.log-tbl .c-who { inline-size: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .log-tbl .c-shop { inline-size: 180px; }
 .log-tbl th {
   padding: 10px 16px; text-align: start; font-weight: 500; font-size: 12px;
