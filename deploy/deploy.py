@@ -62,7 +62,7 @@ BD_VENV = "/opt/日报自动化_服务器部署包/.venv/bin/python"
 FILES = [
     "server.py", "backend_sync.py", "index.html", "app.js", "app.css",
     "ui.js", "theme.css", "tokens.css", "machine_type_map.json",
-    "vendor/jsQR.js", "jingjian.py", "baodian_login.py", "shiruan.py",
+    "vendor/jsQR.js", "jingjian.py", "ocr_vote.py", "baodian_login.py", "shiruan.py",
 ]
 
 # 不在 app 目录里的：本地相对路径 -> 远端相对路径

@@ -1476,6 +1476,98 @@ def t_login_v2():
         BL._post, BL._recognize_gif = orig_post, orig_ocr
 
 
+def t_login_jj_manager():
+    """鲸舰走新登录接口：manager/login/account（不要验证码）→ switch/shop 换门店 token。"""
+    import jingjian as JJ
+
+    calls = []
+
+    def fake_plain(base, path, body, timeout=25):
+        calls.append(("plain", path, dict(body)))
+        return {"success": True, "code": 0,
+                "data": {"token": "acct.tok.en", "shopId": 23549}}
+
+    def fake_request(base, method, path_qs, body=None, token=""):
+        calls.append(("signed", path_qs, dict(body or {})))
+        if path_qs.endswith("/basic/manager/login/switch/shop"):
+            return {"success": True, "code": 0, "data": {"token": "shop.tok.en"}}
+        return {"success": False, "msg": "未预期的接口 " + path_qs}
+
+    orig = (JJ._request, JJ._plain_post, JJ._login_hosts, JJ._creds, JJ._save)
+    JJ._request, JJ._plain_post = fake_request, fake_plain
+    JJ._login_hosts = lambda sid, base: ["http://shop.local"]
+    JJ._creds = lambda: ("u", "p")
+    JJ._save = lambda d: None
+    try:
+        tok = JJ.login_shop("23738", "11141", "http://shop.local")
+        eq(tok, "shop.tok.en", "要换到门店 token")
+        plain = [c for c in calls if c[0] == "plain"][0]
+        assert plain[1].endswith("/basic/manager/login/account"), "先走新登录接口"
+        eq(set(plain[2]), {"userName", "password"}, "新接口只带账密，不带验证码/deviceId")
+        sw = [c for c in calls if c[0] == "signed"][0]
+        eq(sw[2].get("shopId"), 23738, "选门店要带目标门店号")
+    finally:
+        (JJ._request, JJ._plain_post, JJ._login_hosts, JJ._creds, JJ._save) = orig
+
+
+def t_login_jj_captcha():
+    """新接口要是也要验证码：退回旧接口，候选先用 check 验，验中才登录。"""
+    import jingjian as JJ
+
+    caps, logins, checks = [], [], []
+    ocr = [["aaaa"], ["3g2a"]]        # 第一张图候选全错，第二张认出对的
+
+    def fake_plain(base, path, body, timeout=25):
+        if "manager/login/account" in path:
+            return {"success": False, "code": 88, "msg": "请输入安全图形验证码"}
+        return {"success": False, "msg": "未预期的接口 " + path}
+
+    def fake_safetycode(base=""):
+        caps.append(1)
+        return "uid-%d" % len(caps), b"GIF89a"
+
+    def fake_ocr(raw):
+        return ocr.pop(0) if ocr else []
+
+    def fake_check(uid, code, base=""):
+        checks.append((uid, code))
+        return code == "3g2a"
+
+    def fake_request(base, method, path_qs, body=None, token=""):
+        if path_qs.endswith("/basic/login/account"):
+            logins.append(dict(body or {}))
+            ok = body.get("safetyCode") == "3g2a" and body.get("uid") == "uid-2"
+            return {"success": ok, "msg": "" if ok else "安全图形验证码输入错误",
+                    "data": {"token": "acct.tok.en"}}
+        if path_qs.endswith("/basic/login/switch/chain"):
+            return {"success": True, "data": {"token": "acct.tok.en"}}
+        if path_qs.endswith("/basic/login/shop"):
+            return {"success": True, "data": {"authCode": "A1", "url": "http://shop.local"}}
+        if path_qs.endswith("/basic/manager/login/authcode"):
+            return {"success": True, "data": {"token": "shop.tok.en"}}
+        return {"success": False, "msg": "未预期的接口 " + path_qs}
+
+    orig = (JJ._request, JJ._plain_post, JJ._login_hosts, JJ.safetycode,
+            JJ.ocr_candidates, JJ.validate_safetycode, JJ._creds, JJ._save)
+    JJ._request, JJ._plain_post = fake_request, fake_plain
+    JJ._login_hosts = lambda sid, base: ["http://shop.local"]
+    JJ.safetycode, JJ.ocr_candidates = fake_safetycode, fake_ocr
+    JJ.validate_safetycode = fake_check
+    JJ._creds = lambda: ("u", "p")
+    JJ._save = lambda d: None
+    try:
+        tok = JJ.login_shop("23738", "11141", "http://shop.local")
+        eq(tok, "shop.tok.en", "要换到门店 token")
+        eq(len(caps), 2, "候选全对不上要换一张验证码，不能拿它去撞登录")
+        eq(len(logins), 1, "只有验中的那张才提交登录")
+        eq(logins[0].get("safetyCode"), "3g2a", "登录要带验中的 safetyCode")
+        eq(logins[0].get("uid"), "uid-2", "uid 要跟这张验证码配对")
+        assert ("uid-1", "aaaa") in checks, "先验候选再登录"
+    finally:
+        (JJ._request, JJ._plain_post, JJ._login_hosts, JJ.safetycode,
+         JJ.ocr_candidates, JJ.validate_safetycode, JJ._creds, JJ._save) = orig
+
+
 CASES = [
     ("门店编号与机台编码自动分配", t_shops),
     ("加机台后老 P 位不变", t_pos_stable),
@@ -1544,6 +1636,8 @@ CASES = [
     ("取数失败日志一行一条", t_bd_err_log),
     ("登录态续期后缓存要重建", t_bd_cache_reload),
     ("宝点登录走 v2 验证码", t_login_v2),
+    ("鲸舰走新登录接口", t_login_jj_manager),
+    ("鲸舰登录过图形验证码", t_login_jj_captcha),
 ]
 
 
