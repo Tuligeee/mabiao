@@ -209,6 +209,10 @@ def ensure_codes():
                 c.execute("UPDATE units SET pos=? WHERE id=?", (nxt, it["id"]))
                 used.add(nxt)
 
+        # 启用中的码表位不该还留着停用日：停用那天记下的 to_day 会在后来编辑机台
+        # 重新启用时没被清掉，填写页按 active 显示、核对页按 to_day 过滤，两边就分叉了。
+        c.execute("UPDATE units SET to_day=NULL WHERE active=1 AND to_day IS NOT NULL")
+
 
 def machine_of(uid: int) -> str:
     """码表 → 它所属机台的基础名"""
@@ -5267,15 +5271,15 @@ def save_unit(b: dict, pos_map: dict | None = None) -> dict:
                 c.execute("INSERT INTO units(shop_id,name,team,shared,active,locked,kind,pos,"
                           "machine_id,from_day,brand) VALUES(?,?,?,?,1,1,?,?,?,?,?) "
                           "ON CONFLICT(shop_id,name) DO UPDATE SET active=1, locked=1, "
-                          "machine_id=excluded.machine_id, pos=excluded.pos",
+                          "to_day=NULL, machine_id=excluded.machine_id, pos=excluded.pos",
                           (shop_id, nm, b.get("team"), is_shared, kind, pos, mid,
                            "2020-01-01",
                            (b.get("brand") or "").strip() or None))
                 u = dict(c.execute("SELECT * FROM units WHERE shop_id=? AND name=?",
                                    (shop_id, nm)).fetchone())
                 slots.append(u)
-            c.execute("UPDATE units SET active=1, locked=1, machine_id=?, pos=?, shared=? "
-                      "WHERE id=?", (mid, pos, is_shared, u["id"]))
+            c.execute("UPDATE units SET active=1, to_day=NULL, locked=1, machine_id=?, pos=?, "
+                      "shared=? WHERE id=?", (mid, pos, is_shared, u["id"]))
             assigned.add(u["id"])
             if first_id is None:
                 first_id = u["id"]
@@ -5359,6 +5363,7 @@ def save_machine(b: dict) -> dict:
     · 名字改的是「机台」，下面各码表位跟着改成 名字 / 名字 P2 …（不新建机台、不丢编号）
     · 不动合并状态：原来是共用一块表的还是共用，原来分开的还分开
     """
+    ov_cache_clear()
     shop_id = guard_shop(b["shop_id"])
     ids = [int(x) for x in (b.get("ids") or [])]
     name = (b.get("name") or "").strip()
@@ -5420,14 +5425,14 @@ def save_machine(b: dict) -> dict:
                 c.execute("INSERT INTO units(shop_id,name,team,shared,active,locked,kind,pos,"
                           "machine_id,from_day,brand) VALUES(?,?,?,?,1,1,?,?,?,?,?) "
                           "ON CONFLICT(shop_id,name) DO UPDATE SET active=1, locked=1, "
-                          "machine_id=excluded.machine_id, pos=excluded.pos",
+                          "to_day=NULL, machine_id=excluded.machine_id, pos=excluded.pos",
                           (shop_id, nm, None, shared, (b.get("kind") or "pusher"), pos, mid,
                            date.today().isoformat(), (b.get("brand") or "").strip() or None))
                 u = dict(c.execute("SELECT * FROM units WHERE shop_id=? AND name=?",
                                    (shop_id, nm)).fetchone())
                 slots.append(u)
-            c.execute("UPDATE units SET name=?, pos=?, active=1, locked=1, machine_id=?, shared=?, "
-                      "brand=? WHERE id=?",
+            c.execute("UPDATE units SET name=?, pos=?, active=1, to_day=NULL, locked=1, "
+                      "machine_id=?, shared=?, brand=? WHERE id=?",
                       (base if pos == 1 else "%s P%d" % (base, pos), pos, mid, shared,
                        (b.get("brand") or "").strip() or None, u["id"]))
             assigned.add(u["id"])
@@ -5481,7 +5486,7 @@ def split_unit(uid: int) -> dict:
             label = unique_unit_name(c, shop_id, base)
             c.execute("INSERT INTO units(shop_id,name,team,shared,active,kind,brand) "
                       "VALUES(?,?,?,0,1,?,?) "
-                      "ON CONFLICT(shop_id,name) DO UPDATE SET active=1, shared=0, "
+                      "ON CONFLICT(shop_id,name) DO UPDATE SET active=1, to_day=NULL, shared=0, "
                       "kind=excluded.kind, brand=excluded.brand",
                       (shop_id, label, u["team"], u["kind"], u["brand"]))
             nid = c.execute("SELECT id FROM units WHERE shop_id=? AND name=?",
@@ -5518,6 +5523,7 @@ def retire_machine(shop_id: str, machine_id: int, on: bool = True) -> dict:
 
     停用后设置页还看得到（灰着），核对页从次日起不再要求填写；启用即恢复。
     """
+    ov_cache_clear()
     shop_id = guard_shop(shop_id)
     with conn() as c:
         mrow = c.execute("SELECT name FROM machines WHERE id=? AND shop_id=?",
@@ -5545,6 +5551,7 @@ def retire_machine(shop_id: str, machine_id: int, on: bool = True) -> dict:
 
 
 def remove_unit(uid: int) -> dict:
+    ov_cache_clear()
     with conn() as c:
         row = c.execute("SELECT shop_id, name FROM units WHERE id=?", (uid,)).fetchone()
         if row:
@@ -5562,14 +5569,17 @@ def remove_unit(uid: int) -> dict:
 
 def confirm_units(shop_id: str, unit_ids: list) -> dict:
     """店长核对机台清单：勾上的启用，没勾的停用，并记确认时间"""
+    ov_cache_clear()
     shop_id = guard_shop(shop_id)
     keep = set(int(x) for x in (unit_ids or []))
     with conn() as c:
         ids = [r["id"] for r in c.execute(
             "SELECT id FROM units WHERE shop_id=?", (shop_id,))]
         for uid in ids:
-            c.execute("UPDATE units SET active=? WHERE id=?",
-                      (1 if uid in keep else 0, uid))
+            if uid in keep:
+                c.execute("UPDATE units SET active=1, to_day=NULL WHERE id=?", (uid,))
+            else:
+                c.execute("UPDATE units SET active=0 WHERE id=?", (uid,))
         c.execute("UPDATE shops SET units_confirmed=? WHERE id=?", (now(), shop_id))
         n = c.execute("SELECT COUNT(*) n FROM units WHERE shop_id=? AND active=1",
                       (shop_id,)).fetchone()["n"]

@@ -906,6 +906,62 @@ def t_machine_retire_visible():
     eq(row2["to_day"], None, "启用要清停用日")
 
 
+def t_reactivate_clears_to_day():
+    """停用后再编辑机台 / 确认清单重新启用，不能留着停用日；填写页和核对页要一致。"""
+    sid = mk_shop("测试店-重新启用")
+    res = S.save_unit({"shop_id": sid, "name": "凤凰城", "kind": "pusher",
+                       "comms": "T9011,T9012"})
+    mid = res["machine_id"]
+    with S.conn() as c:
+        ids = [r["id"] for r in c.execute(
+            "SELECT id FROM units WHERE machine_id=? ORDER BY id", (mid,))]
+    eq(len(ids), 2, "两个码表位")
+
+    S.retire_machine(sid, mid, True)
+    with S.conn() as c:
+        rows = c.execute("SELECT active,to_day FROM units WHERE machine_id=?",
+                         (mid,)).fetchall()
+    assert all(r["active"] == 0 and r["to_day"] for r in rows), "停用后应 active=0 且有停用日"
+
+    # 停用后编辑机台（保存）会重新启用，必须把停用日清掉
+    S.save_machine({"shop_id": sid, "ids": ids, "name": "凤凰城", "kind": "pusher",
+                    "comms": "T9011,T9012"})
+    with S.conn() as c:
+        rows = c.execute("SELECT active,to_day FROM units WHERE id IN (?,?)",
+                         tuple(ids)).fetchall()
+    assert all(r["active"] == 1 and r["to_day"] is None for r in rows), "编辑机台重新启用要清停用日"
+
+    today = S.date.today().isoformat()
+    rec = sorted(r["unit_id"] for r in S.recon(sid, today, "pusher")["rows"])
+    ent = sorted(r["unit_id"] for r in S.entry_view(sid, today, "pusher")["rows"])
+    eq(rec, ent, "核对页与填写页的机台要一致")
+
+    # 确认清单里重新勾上也要清停用日
+    S.retire_machine(sid, mid, True)
+    S.confirm_units(sid, ids)
+    with S.conn() as c:
+        rows = c.execute("SELECT active,to_day FROM units WHERE id IN (?,?)",
+                         tuple(ids)).fetchall()
+    assert all(r["active"] == 1 and r["to_day"] is None for r in rows), "确认清单重新启用要清停用日"
+
+    # 后台同步走的 save_unit 重新启用，同样要清停用日
+    S.retire_machine(sid, mid, True)
+    S.save_unit({"id": ids[0], "shop_id": sid, "name": "凤凰城", "kind": "pusher",
+                 "comms": "T9011,T9012"})
+    with S.conn() as c:
+        rows = c.execute("SELECT active,to_day FROM units WHERE id IN (?,?)",
+                         tuple(ids)).fetchall()
+    assert all(r["active"] == 1 and r["to_day"] is None for r in rows), "同步重新启用要清停用日"
+
+    # 老数据自愈：启用中的码表位不该还挂着停用日
+    with S.conn() as c:
+        c.execute("UPDATE units SET to_day='2026-12-10' WHERE id=?", (ids[0],))
+    S.ensure_codes()
+    with S.conn() as c:
+        row = c.execute("SELECT to_day FROM units WHERE id=?", (ids[0],)).fetchone()
+    eq(row["to_day"], None, "启动迁移要清掉启用中的陈旧停用日")
+
+
 def t_crossday_fetch():
     """跨天修正：四路按窗口重取，只替换当天 card_daily。"""
     sid = mk_shop("测试店-跨天")
@@ -1617,6 +1673,7 @@ CASES = [
     ("连接用完就关", t_conn_closes),
     ("停用空壳不再出现", t_inactive_unused_hidden),
     ("停用机台仍在设置里", t_machine_retire_visible),
+    ("重新启用清掉停用日", t_reactivate_clears_to_day),
     ("跨天修正四路重取", t_crossday_fetch),
     ("世软红票 ÷50 落库", t_shiruan_ticks),
     ("区间核对覆盖每一天", t_recon_range),
